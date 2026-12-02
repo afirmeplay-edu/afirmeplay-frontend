@@ -1,4 +1,4 @@
-import { ComparisonResponse, EvaluationInfo } from '@/services/evaluation/evaluationComparisonApi';
+import { ComparisonResponse, EvaluationInfo, MediaGeral } from '@/services/evaluation/evaluationComparisonApi';
 import { EvolutionData } from '@/components/evolution/EvolutionChart';
 import { sortEvaluationsByOrder } from '@/utils/evolution/evaluationScopeLabels';
 
@@ -32,6 +32,8 @@ export interface ProcessedEvolutionData {
   evaluationNames: string[];
   /** metadados completos (série, turmas, datas) */
   evaluations: EvaluationInfo[];
+  /** Média das avaliações juntas, como enviada pelo backend (`media_geral`). */
+  mediaGeral?: MediaGeral | null;
   /** Pontos de séries diferentes: textos de "comparação entre séries". */
   seriesDiferentes?: boolean;
   /** Disciplinas presentes em só um ponto de uma comparação. */
@@ -86,6 +88,7 @@ export function processComparisonData(comparison: ComparisonResponse): Processed
     levelsData,
     evaluationNames,
     evaluations,
+    mediaGeral: comparison.media_geral ?? null,
     seriesDiferentes: Boolean(comparison.series_diferentes),
     subjectsWithoutComparison: processSubjectsWithoutComparison(comparison),
   };

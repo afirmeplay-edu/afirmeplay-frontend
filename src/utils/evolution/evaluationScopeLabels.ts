@@ -26,6 +26,55 @@ export function formatEvaluationClassNames(
   );
 }
 
+export type EvaluationClassWithTeachers = {
+  id: string;
+  name: string;
+  teachers: string[];
+};
+
+/** True quando o backend enviou `professores` em ao menos uma turma (campo ausente em backends antigos). */
+export function hasEvaluationTeacherInfo(evaluation: Pick<EvaluationScopeLike, 'classes'>): boolean {
+  return (evaluation.classes ?? []).some((c) => Array.isArray(c.professores));
+}
+
+/** Turmas (sem repetir class_id) com os nomes dos professores atuais de cada uma. */
+export function listEvaluationClassesWithTeachers(
+  evaluation: Pick<EvaluationScopeLike, 'classes'>
+): EvaluationClassWithTeachers[] {
+  const seen = new Set<string>();
+  const result: EvaluationClassWithTeachers[] = [];
+  for (const c of evaluation.classes ?? []) {
+    const name = c.name?.trim();
+    if (!name) continue;
+    const id = c.id?.trim() ?? '';
+    if (id) {
+      const key = id.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+    }
+    const teachers = (c.professores ?? [])
+      .map((p) => p.name?.trim())
+      .filter((n): n is string => Boolean(n));
+    result.push({ id, name, teachers });
+  }
+  return result;
+}
+
+/** "5º Ano A — Prof.: Ana Souza, Carlos Lima" ou "5º Ano A — sem professor vinculado". */
+export function formatClassWithTeachersLine(item: EvaluationClassWithTeachers): string {
+  return item.teachers.length > 0
+    ? `${item.name} — Prof.: ${item.teachers.join(', ')}`
+    : `${item.name} — sem professor vinculado`;
+}
+
+/** Uma linha por turma. Vazio quando não há informação de professores (usar o formato agrupado). */
+export function formatEvaluationClassLinesWithTeachers(
+  evaluation: Pick<EvaluationScopeLike, 'classes'>
+): string[] {
+  if (!hasEvaluationTeacherInfo(evaluation)) return [];
+  return listEvaluationClassesWithTeachers(evaluation).map(formatClassWithTeachersLine);
+}
+
 export function formatEvaluationScopeDate(dateString?: string | null): string {
   if (dateString == null || String(dateString).trim() === '') return '';
   try {
