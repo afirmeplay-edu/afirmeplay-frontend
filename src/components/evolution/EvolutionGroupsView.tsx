@@ -13,6 +13,7 @@ import {
 } from '@/components/ui/table';
 import {
   EvaluationComparisonApiService,
+  type EvaluationTeacherRef,
   type EvolutionCompareScopeFilters,
   type EvolutionGroupBySerie,
   type EvolutionGroupCard,
@@ -34,8 +35,11 @@ import {
   formatSignedEvolutionPercent,
 } from '@/utils/evolution/formatEvolutionMetric';
 import {
+  averageRecorteGrades,
   buildGroupEvaluationColumns,
   buildVariationHeaders,
+  formatTeacherNames,
+  mergeTeachers,
   sortGradeByRecorte,
 } from '@/utils/evolution/evolutionGroupsRecorte';
 
@@ -52,6 +56,11 @@ interface EvolutionGroupsViewProps {
   onViewByChange?: (value: EvolutionGroupViewBy) => void;
   /** Notifica o pai quando os dados ou o estado de carregamento mudam */
   onDataChange?: (data: EvolutionGroupsResponse | null, isLoading: boolean) => void;
+  /**
+   * Professores por turma vindos de POST /test/compare ou /answer-sheets/compare
+   * (compare-groups pode ainda não trazer o campo).
+   */
+  teachersByClassId?: Record<string, EvaluationTeacherRef[]>;
 }
 
 function levelStyles(level: string | null | undefined) {
@@ -69,6 +78,29 @@ function gradeToneClass(percentage: number | null | undefined): string {
   if (percentage > 0) return 'text-emerald-600 dark:text-emerald-400';
   if (percentage < 0) return 'text-red-600 dark:text-red-400';
   return 'text-muted-foreground';
+}
+
+function resolveGroupTeachers(
+  group: EvolutionGroupCard,
+  teachersByClassId?: Record<string, EvaluationTeacherRef[]>
+): EvaluationTeacherRef[] {
+  const fromGroup = mergeTeachers(group.professores);
+  if (fromGroup.length > 0) return fromGroup;
+  if (!teachersByClassId) return [];
+  const classId = group.class_id?.trim() || group.id?.trim();
+  if (!classId) return [];
+  return mergeTeachers(teachersByClassId[classId], teachersByClassId[classId.toLowerCase()]);
+}
+
+function GroupTeachersLine({ teachers }: { teachers: EvaluationTeacherRef[] }) {
+  if (teachers.length === 0) return null;
+  const label = formatTeacherNames(teachers);
+  if (!label) return null;
+  return (
+    <p className="text-xs text-muted-foreground mt-0.5">
+      {teachers.length === 1 ? 'Professor' : 'Professores'}: {label}
+    </p>
+  );
 }
 
 function GroupGradeByRecorteTable({
@@ -103,7 +135,9 @@ function GroupGradeByRecorteTable({
     <div className="mt-5 border-t border-border pt-5">
       <div className="mb-3 flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between">
         <p className="text-base font-semibold text-foreground">Notas por recorte</p>
-        <p className="text-sm text-muted-foreground">Nota na escala de 0 a 10 · variação relativa (%)</p>
+        <p className="text-sm text-muted-foreground">
+          Nota na escala de 0 a 10 · média entre avaliações · variação relativa (%)
+        </p>
       </div>
       <Table className="text-base">
         <TableHeader>
@@ -117,6 +151,9 @@ function GroupGradeByRecorteTable({
                 {column.title}
               </TableHead>
             ))}
+            <TableHead className="h-12 px-4 text-center text-sm font-semibold whitespace-nowrap">
+              Média
+            </TableHead>
             {variationCols.map((pair) => (
               <TableHead
                 key={`${rowKeyPrefix}-hv-${pair.from}-${pair.to}`}
@@ -138,6 +175,9 @@ function GroupGradeByRecorteTable({
                 transition.evolution,
               ])
             );
+            const media = averageRecorteGrades(
+              columns.map((column) => valueByOrder.get(column.order) ?? null)
+            );
 
             return (
               <TableRow key={`${rowKeyPrefix}-${row.recorte}-${row.is_geral ? 'geral' : row.subject_id ?? 'x'}`}>
@@ -157,6 +197,9 @@ function GroupGradeByRecorteTable({
                     </TableCell>
                   );
                 })}
+                <TableCell className="px-4 py-3 text-center text-base tabular-nums font-semibold text-foreground">
+                  {formatEvolutionMetric(media, 'nota')}
+                </TableCell>
                 {variationCols.map((pair) => {
                   const evolution = transitionByPair.get(`${pair.from}-${pair.to}`) ?? null;
                   const percentage = evolution?.percentage ?? null;
@@ -319,6 +362,7 @@ export function EvolutionGroupsView({
   viewBy: controlledViewBy,
   onViewByChange,
   onDataChange,
+  teachersByClassId,
 }: EvolutionGroupsViewProps) {
   const [internalViewBy, setInternalViewBy] = useState<EvolutionGroupViewBy>('turma');
   const viewBy = controlledViewBy ?? internalViewBy;
@@ -579,6 +623,11 @@ export function EvolutionGroupsView({
                           <p className="text-xs text-muted-foreground">
                             {[group.grade_name, group.school_name].filter(Boolean).join(' · ')}
                           </p>
+                          {viewBy === 'turma' && (
+                            <GroupTeachersLine
+                              teachers={resolveGroupTeachers(group, teachersByClassId)}
+                            />
+                          )}
                         </div>
 
                         <GroupTimelineAndTransition

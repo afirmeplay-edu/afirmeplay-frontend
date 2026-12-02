@@ -30,6 +30,7 @@ import { RESULTADOS_ALUNOS_FILTRO_PADRAO } from '@/constants/resultadosAlunosFil
 import { InstrumentPickerModal } from '@/components/filters/InstrumentPickerModal';
 import { buildPickerContextLines, toInstrumentPickerItems } from '@/components/filters/instrumentPickerHelpers';
 import { formatTurmasFromRefs } from '@/utils/evolution/formatTurmasAgrupadas';
+import { buildTeachersByClassId } from '@/utils/evolution/evolutionGroupsRecorte';
 import { UI_MSG } from '@/constants/uiMessages';
 import { toUserFacingErrorMessage } from '@/utils/userFacingError';
 
@@ -869,18 +870,11 @@ export default function Evolution({ hidePageHeading = false, includeGroupsTab = 
 
   // Carregar gráficos automaticamente quando a seleção ou o escopo mudarem (2+ avaliações).
   // Debounce evita cascata de compares ao marcar várias provas rapidamente.
-  // No modo cartão-resposta da aba Escola · Série · Turma, nunca chama POST /test/compare.
+  // No modo cartão-resposta da aba Escola · Série · Turma nunca chama POST /test/compare:
+  // usa POST /answer-sheets/compare só para trazer média geral e professores das turmas
+  // (a tabela por grupos vem do compare-groups, em EvolutionGroupsView).
   useEffect(() => {
     selectedIdsRef.current = comparisonRequestKey;
-
-    if (isCartaoMode) {
-      setComparisonData(null);
-      setProcessedData(null);
-      setComparisonError(null);
-      setIsLoadingComparison(false);
-      lastComparisonIdsRef.current = '';
-      return;
-    }
 
     if (comparisonPoints.length < 2) {
       setComparisonData(null);
@@ -899,6 +893,27 @@ export default function Evolution({ hidePageHeading = false, includeGroupsTab = 
       if (requestedKey === lastComparisonIdsRef.current) return;
 
       lastComparisonIdsRef.current = requestedKey;
+
+      if (isCartaoMode) {
+        // Complemento da tabela por grupos: sem spinner de tela cheia, sem toast de erro
+        // (o EvolutionGroupsView já informa falhas dos próprios dados).
+        setComparisonError(null);
+        try {
+          const gabaritoIds = Array.from(new Set(comparisonPoints.flatMap((point) => point.ids)));
+          const comparison = await AnswerSheetComparisonApiService.compareAnswerSheets(
+            gabaritoIds,
+            scopeFilters
+          );
+          if (selectedIdsRef.current !== requestedKey) return;
+          setComparisonData(comparison);
+        } catch (error) {
+          console.error('Erro ao carregar média geral e professores dos gabaritos:', error);
+          if (selectedIdsRef.current !== requestedKey) return;
+          setComparisonData(null);
+        }
+        return;
+      }
+
       setIsLoadingComparison(true);
       setComparisonError(null);
 
@@ -1107,6 +1122,10 @@ export default function Evolution({ hidePageHeading = false, includeGroupsTab = 
     () => (includeGroupsTab ? comparisonPoints.map((point) => point.ids) : undefined),
     [includeGroupsTab, comparisonPoints]
   );
+  const teachersByClassId = useMemo(
+    () => (includeGroupsTab ? buildTeachersByClassId(comparisonData) : undefined),
+    [includeGroupsTab, comparisonData]
+  );
 
   return (
     <div className={hidePageHeading ? 'space-y-6' : 'container mx-auto px-4 py-6 space-y-6'}>
@@ -1225,9 +1244,12 @@ export default function Evolution({ hidePageHeading = false, includeGroupsTab = 
                         classificationData: {},
                         levelsData: {},
                         evaluationNames,
+                        // Média geral e professores vêm de POST /answer-sheets/compare (quando carregado).
+                        mediaGeral: comparisonData?.media_geral ?? null,
                         evaluations: comparisonPoints.map((point, index) => {
                           const member = point.members[0];
-                          const classesList = pointClasses(point);
+                          const remote = comparisonData?.evaluations?.find((item) => point.ids.includes(item.id));
+                          const classesList = remote?.classes?.length ? remote.classes : pointClasses(point);
                           return {
                             id: member?.id ?? point.ids[0] ?? String(index + 1),
                             title: pointTitle(point),
@@ -1241,7 +1263,7 @@ export default function Evolution({ hidePageHeading = false, includeGroupsTab = 
                       };
                       await generateEvolutionPDFFromHTML(
                         cartaoProcessedData,
-                        null,
+                        comparisonData,
                         evaluationNames,
                         filterInfo,
                         {
@@ -1865,6 +1887,7 @@ export default function Evolution({ hidePageHeading = false, includeGroupsTab = 
               viewBy={groupsViewBy}
               onViewByChange={setGroupsViewBy}
               onDataChange={isCartaoMode ? handleCartaoGroupsDataChange : undefined}
+              teachersByClassId={teachersByClassId}
             />
           )
         : processedData &&

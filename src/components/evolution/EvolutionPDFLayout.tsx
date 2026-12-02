@@ -27,9 +27,13 @@ import {
   type EvolutionComboSeries,
 } from '@/utils/evolution/evolutionSeries';
 import {
+  averageRecorteGrades,
   buildGroupEvaluationColumns,
+  buildTeachersByClassId,
   buildVariationHeaders,
+  formatTeacherNames,
   groupTurmasBySchool,
+  mergeTeachers,
   sortGradeByRecorte,
 } from '@/utils/evolution/evolutionGroupsRecorte';
 
@@ -106,6 +110,7 @@ function PdfGroupRecorteTable({
                 {column.title}
               </th>
             ))}
+            <th style={th}>Média</th>
             {variationCols.map((pair) => (
               <th key={`hv-${rowKeyPrefix}-${pair.from}-${pair.to}`} style={th}>
                 {pair.label}
@@ -124,6 +129,9 @@ function PdfGroupRecorteTable({
                 transition.evolution,
               ])
             );
+            const media = averageRecorteGrades(
+              columns.map((column) => valueByOrder.get(column.order) ?? null)
+            );
             return (
               <tr key={`${rowKeyPrefix}-${row.recorte}-${row.is_geral ? 'g' : row.subject_id ?? 'x'}`}>
                 <td
@@ -140,6 +148,9 @@ function PdfGroupRecorteTable({
                     {formatEvolutionMetric(valueByOrder.get(column.order) ?? null, 'nota')}
                   </td>
                 ))}
+                <td style={{ ...td, fontWeight: 'bold' }}>
+                  {formatEvolutionMetric(media, 'nota')}
+                </td>
                 {variationCols.map((pair) => {
                   const evolution = transitionByPair.get(`${pair.from}-${pair.to}`) ?? null;
                   const percentage = evolution?.percentage ?? null;
@@ -263,6 +274,7 @@ export const EvolutionPDFLayout = ({
       );
   const schoolsWithTurmas = groupTurmasBySchool(groupsData?.groups ?? []);
   const groupEvaluations = groupsData?.evaluations ?? [];
+  const teachersByClassId = buildTeachersByClassId(comparisonData);
 
   const variationColor =
     generalStats?.variacaoTotal == null
@@ -593,6 +605,20 @@ export const EvolutionPDFLayout = ({
                             : `Turma: ${turmaLabel || turma.name}`}
                         </h4>
                       )}
+                      {groupViewBy === 'turma' && (() => {
+                        const classId = turma.class_id?.trim() || turma.id?.trim();
+                        const teachers = mergeTeachers(
+                          turma.professores,
+                          classId ? teachersByClassId[classId] : undefined
+                        );
+                        const teacherLabel = formatTeacherNames(teachers);
+                        if (!teacherLabel) return null;
+                        return (
+                          <p style={{ fontSize: 10, color: '#6b7280', margin: '0 0 10px 0' }}>
+                            {teachers.length === 1 ? 'Professor' : 'Professores'}: {teacherLabel}
+                          </p>
+                        );
+                      })()}
                       <PdfGroupRecorteTable
                         rowKeyPrefix={turma.id}
                         points={turma.points}

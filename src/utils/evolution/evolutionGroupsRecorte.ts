@@ -1,4 +1,6 @@
 import type {
+  ComparisonResponse,
+  EvaluationTeacherRef,
   EvolutionGroupCard,
   EvolutionGroupGradeByRecorte,
   EvolutionGroupsResponse,
@@ -49,6 +51,58 @@ export function buildVariationHeaders(
       label: orders.length === 2 ? 'Variação' : `Variação ${from}→${to}`,
     };
   });
+}
+
+/** Média simples das notas disponíveis no recorte (ignora null). */
+export function averageRecorteGrades(grades: Array<number | null | undefined>): number | null {
+  const values = grades.filter((value): value is number => value != null && !Number.isNaN(Number(value)));
+  if (values.length === 0) return null;
+  return values.reduce((sum, value) => sum + Number(value), 0) / values.length;
+}
+
+/** Junta professores únicos por id (ou nome, se não houver id). */
+export function mergeTeachers(
+  ...lists: Array<EvaluationTeacherRef[] | null | undefined>
+): EvaluationTeacherRef[] {
+  const seen = new Set<string>();
+  const result: EvaluationTeacherRef[] = [];
+  for (const list of lists) {
+    for (const teacher of list ?? []) {
+      const name = teacher.name?.trim();
+      if (!name) continue;
+      const id = teacher.id?.trim();
+      const key = id ? `id:${id.toLowerCase()}` : `name:${name.toLowerCase()}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      result.push({ id: id || name, name });
+    }
+  }
+  return result;
+}
+
+export function formatTeacherNames(teachers: EvaluationTeacherRef[] | null | undefined): string {
+  return (teachers ?? [])
+    .map((teacher) => teacher.name?.trim())
+    .filter(Boolean)
+    .join(', ');
+}
+
+/**
+ * Indexa professores por turma a partir da resposta de compare
+ * (`evaluations[].classes[].professores`).
+ */
+export function buildTeachersByClassId(
+  comparison: ComparisonResponse | null | undefined
+): Record<string, EvaluationTeacherRef[]> {
+  const map: Record<string, EvaluationTeacherRef[]> = {};
+  for (const evaluation of comparison?.evaluations ?? []) {
+    for (const turma of evaluation.classes ?? []) {
+      const classId = turma.id?.trim();
+      if (!classId || !Array.isArray(turma.professores)) continue;
+      map[classId] = mergeTeachers(map[classId], turma.professores);
+    }
+  }
+  return map;
 }
 
 export interface EvolutionSchoolTurmaGroup {

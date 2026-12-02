@@ -3,7 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { EvolutionData } from './EvolutionChart';
-import type { EvaluationInfo, EvolutionCompareScopeFilters } from '@/services/evaluation/evaluationComparisonApi';
+import type { EvaluationInfo, EvolutionCompareScopeFilters, MediaGeral } from '@/services/evaluation/evaluationComparisonApi';
 import { EvolutionEvaluationsScopeList } from './EvolutionEvaluationsScopeList';
 import { EvolutionGroupsView } from './EvolutionGroupsView';
 import { EvolutionComboChart } from '@/components/evolution/EvolutionComboChart';
@@ -61,6 +61,8 @@ export interface ProcessedEvolutionData {
   evaluationNames: string[];
   /** metadados completos (série, turmas, datas) */
   evaluations: EvaluationInfo[];
+  /** Média das avaliações juntas, como enviada pelo backend (`media_geral`). */
+  mediaGeral?: MediaGeral | null;
   /** Pontos de séries diferentes: textos de "comparação entre séries". */
   seriesDiferentes?: boolean;
   /** Disciplinas presentes em só um ponto de uma comparação. */

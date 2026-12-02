@@ -8,9 +8,31 @@ export interface EvolutionMetrics {
   direction: 'increase' | 'decrease' | 'stable';
 }
 
+/** Professor vinculado à turma (vínculo atual; o backend não guarda histórico). */
+export interface EvaluationTeacherRef {
+  id: string;
+  name: string;
+}
+
 export interface EvaluationClassRef {
   id: string;
   name: string;
+  /** Professores atuais da turma. `[]` quando não há vínculo; ausente em backends antigos. */
+  professores?: EvaluationTeacherRef[];
+}
+
+/**
+ * Média das avaliações juntas (bloco único, mesmo com 3+ avaliações).
+ * - `proficiencia`: média simples da proficiência geral de cada avaliação.
+ * - `nota`/`classificacao`: calculadas pelo backend a partir da proficiência média;
+ *   vêm `null` quando `cursos_diferentes` é true.
+ */
+export interface MediaGeral {
+  proficiencia: number | null;
+  nota: number | null;
+  classificacao: string | null;
+  total_avaliacoes: number;
+  cursos_diferentes: boolean;
 }
 
 export interface EvaluationScopeFields {
@@ -246,6 +268,8 @@ export interface EvolutionGroupCard {
   grade_name?: string | null;
   class_id?: string | null;
   class_name?: string | null;
+  /** Professores atuais da turma (visão por turma). Ausente em backends antigos. */
+  professores?: EvaluationTeacherRef[];
   current_level?: string | null;
   points: EvolutionGroupPoint[];
   transitions: EvolutionGroupTransition[];
@@ -284,6 +308,8 @@ export interface ComparisonResponse {
   comparisons: Comparison[];
   total_comparisons: number;
   participation?: ComparisonParticipation;
+  /** Média geral das avaliações juntas. `null` se nenhuma comparação geral pôde ser calculada. */
+  media_geral?: MediaGeral | null;
   /** Pontos de séries diferentes: ordem do usuário e sem comparação de habilidades. */
   series_diferentes?: boolean;
 }
