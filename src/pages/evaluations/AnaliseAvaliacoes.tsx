@@ -31,7 +31,8 @@ import { RelatorioCompleto } from "@/types/evaluation-results";
 import { getClassShiftLabel } from "@/lib/classShift";
 import { useAuth } from "@/context/authContext";
 import { BarChartComponent, DonutChartComponent } from "@/components/ui/charts";
-import { FilterComponentAnalise } from "@/components/filters";
+import { AlunosFiltroSelect, FilterComponentAnalise } from "@/components/filters";
+import { RESULTADOS_ALUNOS_FILTRO_PADRAO, type ResultadosAlunosFiltro } from "@/constants/resultadosAlunosFiltro";
 import { getUserHierarchyContext, getRestrictionMessage, validateReportAccess, UserHierarchyContext, cityIdQueryParamForAdmin } from "@/utils/userHierarchy";
 import { normalizeRelatorioCompletoForAnaliseUI } from "@/utils/report/relatorioCompletoNormalize";
 import { generateRelatorioOrganizadoPdf } from "@/services/reports/analiseAvaliacoesPdf";
@@ -183,6 +184,7 @@ export default function AnaliseAvaliacoes({
   const [selectedSchool, setSelectedSchool] = useState<string>('all');
   const [selectedEvaluation, setSelectedEvaluation] = useState<string>('all');
   const [selectedPeriod, setSelectedPeriod] = useState<string>('all');
+  const [selectedAlunos, setSelectedAlunos] = useState<ResultadosAlunosFiltro>(RESULTADOS_ALUNOS_FILTRO_PADRAO);
 
   // Estados para hierarquia do usuário
   const [userHierarchyContext, setUserHierarchyContext] = useState<UserHierarchyContext | null>(null);
@@ -417,6 +419,7 @@ export default function AnaliseAvaliacoes({
             ...options,
             ...(adminCityIdQuery ? { adminCityIdQuery } : {}),
             ...(reportAnswerSheet ? { reportEntityType: REPORT_ENTITY_TYPE_ANSWER_SHEET } : {}),
+            alunos: selectedAlunos,
           };
           
           // ✅ NOVO: Verificar status antes de buscar (para mostrar feedback visual)
@@ -456,6 +459,7 @@ export default function AnaliseAvaliacoes({
               selectedMunicipality,
               selectedSchool,
               selectedEvaluation,
+              selectedAlunos,
               options
             });
             console.log('  - Dados completos retornados:', relatorio);
@@ -522,7 +526,7 @@ export default function AnaliseAvaliacoes({
     };
 
     loadData();
-  }, [allRequiredFiltersSelected, selectedState, selectedMunicipality, selectedSchool, selectedEvaluation, selectedPeriod, reportAnswerSheet, adminCityIdQuery, toast]);
+  }, [allRequiredFiltersSelected, selectedState, selectedMunicipality, selectedSchool, selectedEvaluation, selectedPeriod, selectedAlunos, reportAnswerSheet, adminCityIdQuery, toast]);
 
   if (isLoading) {
     return (
@@ -609,6 +613,18 @@ export default function AnaliseAvaliacoes({
           setSelectedPeriod(p);
           setApiData(null);
         }}
+        extraFilters={
+          <AlunosFiltroSelect
+            value={selectedAlunos}
+            onChange={(next) => {
+              if (next !== selectedAlunos) {
+                setApiData(null);
+              }
+              setSelectedAlunos(next);
+            }}
+            disabled={isLoadingFilters}
+          />
+        }
       />
 
       {/* Mensagem quando não há filtros suficientes */}

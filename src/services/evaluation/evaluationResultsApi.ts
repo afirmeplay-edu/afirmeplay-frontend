@@ -17,6 +17,36 @@ export type AvaliacaoResourceRequestOptions = {
   periodo?: string;
 };
 
+/** Opções de escopo compartilhadas por `/reports/status` e `/reports/dados-json`. */
+type RelatorioCompletoRequestOptions = {
+  schoolId?: string;
+  cityId?: string;
+  reportEntityType?: ReportEntityTypeQuery;
+  /** Query `city_id` quando admin filtra por escola (token sem cidade). */
+  adminCityIdQuery?: string;
+  /** Filtro de público: regular | regular_adap | adap | todos (mesmo contrato de Resultados). */
+  alunos?: string;
+};
+
+function appendRelatorioCompletoQueryParams(
+  params: URLSearchParams,
+  options?: RelatorioCompletoRequestOptions
+): void {
+  if (options?.schoolId) {
+    params.append('school_id', options.schoolId);
+  }
+  // Query `city_id`: somente admin (demais perfis: tenant no JWT)
+  if (options?.adminCityIdQuery) {
+    params.append('city_id', options.adminCityIdQuery);
+  }
+  if (options?.reportEntityType) {
+    params.append('report_entity_type', options.reportEntityType);
+  }
+  if (isResultadosAlunosFiltro(options?.alunos)) {
+    params.append('alunos', options.alunos);
+  }
+}
+
 // ✅ NOVO: Interfaces para status e processamento de relatórios
 interface ReportStatus {
   status: 'ready' | 'processing' | 'not_found';
@@ -25,6 +55,9 @@ interface ReportStatus {
   is_dirty: boolean;
   ai_analysis_is_dirty: boolean;
   last_update: string | null;
+  filtros_aplicados?: {
+    alunos?: string;
+  };
 }
 
 interface ProcessingResponse {
@@ -3128,26 +3161,10 @@ export class EvaluationResultsApiService {
   // ✅ ATUALIZADO: Verificar status do relatório (não lança erro em HTTP 5xx para permitir retry)
   static async checkReportStatus(
     evaluationId: string,
-    options?: {
-      schoolId?: string;
-      cityId?: string;
-      reportEntityType?: ReportEntityTypeQuery;
-      /** Query `city_id` quando admin filtra por escola (token sem cidade). */
-      adminCityIdQuery?: string;
-    }
+    options?: RelatorioCompletoRequestOptions
   ): Promise<ReportStatus> {
     const params = new URLSearchParams();
-    
-    if (options?.schoolId) {
-      params.append('school_id', options.schoolId);
-    }
-    // Query `city_id`: somente admin (demais perfis: tenant no JWT)
-    if (options?.adminCityIdQuery) {
-      params.append('city_id', options.adminCityIdQuery);
-    }
-    if (options?.reportEntityType) {
-      params.append('report_entity_type', options.reportEntityType);
-    }
+    appendRelatorioCompletoQueryParams(params, options);
     
     const url = `/reports/status/${evaluationId}${params.toString() ? `?${params.toString()}` : ''}`;
     const metaCity = options?.cityId || options?.adminCityIdQuery;
@@ -3169,12 +3186,7 @@ export class EvaluationResultsApiService {
   // ✅ ATUALIZADO: Fazer polling até o relatório ficar pronto (com timeout adequado e tratamento de erros)
   static async pollUntilReady(
     evaluationId: string,
-    options?: {
-      schoolId?: string;
-      cityId?: string;
-      reportEntityType?: ReportEntityTypeQuery;
-      adminCityIdQuery?: string;
-    },
+    options?: RelatorioCompletoRequestOptions,
     maxAttempts: number = 120, // 10 minutos (120 * 5s = 600s)
     pollInterval: number = 5000 // 5 segundos
   ): Promise<RelatorioCompleto> {
@@ -3203,15 +3215,7 @@ export class EvaluationResultsApiService {
           
           // Relatório pronto - buscar dados completos
           const params = new URLSearchParams();
-          if (options?.schoolId) {
-            params.append('school_id', options.schoolId);
-          }
-          if (options?.adminCityIdQuery) {
-            params.append('city_id', options.adminCityIdQuery);
-          }
-          if (options?.reportEntityType) {
-            params.append('report_entity_type', options.reportEntityType);
-          }
+          appendRelatorioCompletoQueryParams(params, options);
           
           const url = `/reports/dados-json/${evaluationId}${params.toString() ? `?${params.toString()}` : ''}`;
           const metaCityPoll = options?.cityId || options?.adminCityIdQuery;
@@ -3271,26 +3275,11 @@ export class EvaluationResultsApiService {
   // ✅ ATUALIZADO: Buscar relatório completo de uma avaliação com suporte a polling
   static async getRelatorioCompleto(
     evaluationId: string, 
-    options?: {
-      schoolId?: string;
-      cityId?: string;
-      reportEntityType?: ReportEntityTypeQuery;
-      adminCityIdQuery?: string;
-    }
+    options?: RelatorioCompletoRequestOptions
   ): Promise<RelatorioCompleto> {
     try {
       const params = new URLSearchParams();
-      
-      // Adicionar parâmetros opcionais baseado no que foi fornecido
-      if (options?.schoolId) {
-        params.append('school_id', options.schoolId);
-      }
-      if (options?.adminCityIdQuery) {
-        params.append('city_id', options.adminCityIdQuery);
-      }
-      if (options?.reportEntityType) {
-        params.append('report_entity_type', options.reportEntityType);
-      }
+      appendRelatorioCompletoQueryParams(params, options);
       
       const url = `/reports/dados-json/${evaluationId}${params.toString() ? `?${params.toString()}` : ''}`;
       const metaCityRel = options?.cityId || options?.adminCityIdQuery;

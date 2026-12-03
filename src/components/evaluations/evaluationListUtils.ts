@@ -121,6 +121,7 @@ export function formatEvaluationListDateTime(iso: string | null | undefined): st
 }
 
 const EVALUATIONS_LIST_CONTEXT_KEY = "afirmeplay:evaluations-list-context";
+const EVALUATIONS_SORT_KEY = "afirmeplay:evaluations-sort";
 
 export type EvaluationsListFilters = {
   subject: string;
@@ -130,6 +131,58 @@ export type EvaluationsListFilters = {
   status: string;
   evaluationMode: string;
 };
+
+export type EvaluationsSortOption =
+  | "created_at"
+  | "title"
+  | "physical_forms_count"
+  | "updated_at";
+
+export type EvaluationsSortState = {
+  sort: EvaluationsSortOption;
+  order: "asc" | "desc";
+};
+
+export const DEFAULT_EVALUATIONS_SORT: EvaluationsSortState = {
+  sort: "created_at",
+  order: "desc",
+};
+
+export function saveEvaluationsSort(state: EvaluationsSortState): void {
+  try {
+    sessionStorage.setItem(EVALUATIONS_SORT_KEY, JSON.stringify(state));
+  } catch {
+    // ignore quota / private mode
+  }
+}
+
+export function peekEvaluationsSort(): EvaluationsSortState | null {
+  try {
+    const raw = sessionStorage.getItem(EVALUATIONS_SORT_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as EvaluationsSortState;
+    if (!parsed || typeof parsed !== "object") return null;
+    const allowed: EvaluationsSortOption[] = [
+      "created_at",
+      "title",
+      "physical_forms_count",
+      "updated_at",
+    ];
+    if (!allowed.includes(parsed.sort)) return null;
+    if (parsed.order !== "asc" && parsed.order !== "desc") return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export function clearEvaluationsSort(): void {
+  try {
+    sessionStorage.removeItem(EVALUATIONS_SORT_KEY);
+  } catch {
+    // ignore
+  }
+}
 
 export type EvaluationsListContext = {
   evaluationsTab: string;

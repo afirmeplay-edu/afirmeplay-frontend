@@ -16,6 +16,8 @@ type EvaluationListFilterShellProps = {
   count?: number;
   countLabel?: { singular: string; plural: string };
   children: ReactNode;
+  /** Controles secundários (ex.: ordenação), alinhados à direita e visualmente separados. */
+  aside?: ReactNode;
   actions?: ReactNode;
   className?: string;
 };
@@ -29,6 +31,7 @@ export function EvaluationListFilterShell({
   count,
   countLabel = { singular: "avaliação", plural: "avaliações" },
   children,
+  aside,
   actions,
   className,
 }: EvaluationListFilterShellProps) {
@@ -55,8 +58,20 @@ export function EvaluationListFilterShell({
             ) : null}
           </div>
         </div>
-        <div className="flex flex-col gap-3 px-4 pb-4 sm:flex-row sm:flex-wrap sm:items-center sm:px-6">
-          {children}
+        <div
+          className={cn(
+            "flex flex-col gap-3 px-4 pb-4 sm:px-6",
+            aside && "sm:flex-row sm:items-start sm:justify-between sm:gap-4"
+          )}
+        >
+          <div className="flex min-w-0 flex-1 flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+            {children}
+          </div>
+          {aside ? (
+            <div className="flex shrink-0 flex-col gap-2 sm:items-end sm:border-l sm:border-primary/15 sm:pl-4">
+              {aside}
+            </div>
+          ) : null}
         </div>
       </div>
     </div>

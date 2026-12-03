@@ -17,6 +17,14 @@ interface RawFilterOptionsResponse {
     formType?: string;
     selectedGrades?: string[];
     selectedClasses?: string[];
+    gradeNames?: string[];
+    grade_names?: string[];
+    schoolsCount?: number;
+    schools_count?: number;
+    responsesCompleted?: number;
+    responses_completed?: number;
+    createdAt?: string;
+    created_at?: string;
   }>;
   escolas?: Array<{ id: string; nome?: string; name?: string; city_id?: string; municipio_id?: string }>;
   series?: Array<{ id: string; nome?: string; name?: string; education_stage_id?: string; educationStageId?: string }>;
@@ -34,6 +42,10 @@ export interface NormalizedFilterOptions {
     formType?: string;
     selectedGrades: string[];
     selectedClasses: string[];
+    gradeNames: string[];
+    schoolsCount: number;
+    responsesCompleted: number;
+    createdAt?: string;
   }>;
   escolas: Array<{ id: string; name: string }>;
   series: Array<{ id: string; name: string }>;
@@ -115,6 +127,10 @@ export class FormResultsFiltersApiService {
             formType: f.formType,
             selectedGrades: f.selectedGrades ?? [],
             selectedClasses: f.selectedClasses ?? [],
+            gradeNames: f.gradeNames ?? f.grade_names ?? [],
+            schoolsCount: f.schoolsCount ?? f.schools_count ?? 0,
+            responsesCompleted: f.responsesCompleted ?? f.responses_completed ?? 0,
+            createdAt: f.createdAt ?? f.created_at,
           };
         }),
         escolas: (data.escolas ?? []).map((e) => ({

@@ -517,10 +517,22 @@ type ResultsEvaluationsListFilters = {
   alunos?: string;
 };
 
+function isResultsFetchAborted(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  const err = error as { code?: string; name?: string; message?: string };
+  return (
+    err.code === "ERR_CANCELED" ||
+    err.name === "CanceledError" ||
+    err.name === "AbortError" ||
+    /abort|cancel/i.test(String(err.message ?? ""))
+  );
+}
+
 async function resultsFetchEvaluationsList(
   page: number,
   perPage: number,
-  filters: ResultsEvaluationsListFilters
+  filters: ResultsEvaluationsListFilters,
+  signal?: AbortSignal
 ): Promise<NovaRespostaAPI> {
   const params = new URLSearchParams({
     page: String(page),
@@ -543,10 +555,13 @@ async function resultsFetchEvaluationsList(
   if (filters.tipo_area && filters.tipo_area !== "all") {
     params.append("tipo_area", filters.tipo_area);
   }
-  const requestConfig =
-    filters.municipio && filters.municipio !== "all"
-      ? { meta: { cityId: filters.municipio } }
-      : {};
+  const requestConfig: { meta?: { cityId: string }; signal?: AbortSignal } = {};
+  if (filters.municipio && filters.municipio !== "all") {
+    requestConfig.meta = { cityId: filters.municipio };
+  }
+  if (signal) {
+    requestConfig.signal = signal;
+  }
   const response = await api.get(`/evaluation-results/avaliacoes?${params}`, requestConfig);
   const data = response.data;
   if (data?.resultados_detalhados?.avaliacoes) {
@@ -1227,9 +1242,16 @@ export default function Results({ hidePageHeading = false }: ResultsProps = {}) 
   // ✅ NOVO: Refs para debounce
   const loadAllDataTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const loadStudentsDataTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  /** Garante que só a resposta do fetch mais recente atualiza o card (evita corrida série→turma). */
+  const loadAllDataRequestIdRef = useRef(0);
+  const loadAllDataAbortRef = useRef<AbortController | null>(null);
 
   // ✅ NOVA IMPLEMENTAÇÃO: CARREGAMENTO SIMPLIFICADO COM A NOVA API UNIFICADA
   const loadAllData = useCallback(async () => {
+    loadAllDataAbortRef.current?.abort();
+    const abortController = new AbortController();
+    loadAllDataAbortRef.current = abortController;
+    const requestId = ++loadAllDataRequestIdRef.current;
 
     try {
       setIsLoadingData(true);
@@ -1248,11 +1270,17 @@ export default function Results({ hidePageHeading = false }: ResultsProps = {}) 
       };
 
       // 🚀 CARREGAMENTO UNIFICADO: tenta buscar já filtrado (inclui escola/série/turma quando selecionados)
-      let evaluationsResponse = await resultsFetchEvaluationsList(currentPage, perPage, filters);
-      
-   
+      const evaluationsResponse = await resultsFetchEvaluationsList(
+        currentPage,
+        perPage,
+        filters,
+        abortController.signal
+      );
+
+      if (requestId !== loadAllDataRequestIdRef.current) return;
+
       if (evaluationsResponse) {
-        let dataToSet = evaluationsResponse;
+        const dataToSet = evaluationsResponse;
 
         // Importante: esta tela não deve derivar/filtrar dados no frontend.
         // O backend é a fonte da verdade para estatísticas e tabelas, inclusive para recortes por escola/série/turma.
@@ -1320,6 +1348,13 @@ export default function Results({ hidePageHeading = false }: ResultsProps = {}) 
         setEvaluationInfo(null);
       }
     } catch (error) {
+      if (
+        abortController.signal.aborted ||
+        requestId !== loadAllDataRequestIdRef.current ||
+        isResultsFetchAborted(error)
+      ) {
+        return;
+      }
       console.error("Erro ao carregar dados:", error);
       const ax = error as { response?: { status?: number; data?: { error?: string } } };
       if (ax.response?.status === 400) {
@@ -1334,7 +1369,9 @@ export default function Results({ hidePageHeading = false }: ResultsProps = {}) 
       setApiData(null);
       setEvaluationInfo(null);
     } finally {
-      setIsLoadingData(false);
+      if (requestId === loadAllDataRequestIdRef.current) {
+        setIsLoadingData(false);
+      }
     }
   }, [
     selectedState,
@@ -1346,9 +1383,6 @@ export default function Results({ hidePageHeading = false }: ResultsProps = {}) 
     selectedAlunos,
     selectedAreaType,
     periodoApi,
-    schools,
-    grades,
-    classes,
     toast,
     currentPage,
     perPage,
@@ -1412,6 +1446,11 @@ export default function Results({ hidePageHeading = false }: ResultsProps = {}) 
       const hasMinimumFilters = selectedState !== 'all' && 
                                 selectedMunicipality !== 'all' && 
                                 selectedEvaluation !== 'all';
+
+      loadAllDataRequestIdRef.current += 1;
+      loadAllDataAbortRef.current?.abort();
+      loadAllDataAbortRef.current = null;
+      setIsLoadingData(false);
       
       if (!hasMinimumFilters) {
         // Só limpar se não temos os filtros mínimos obrigatórios
@@ -1425,19 +1464,33 @@ export default function Results({ hidePageHeading = false }: ResultsProps = {}) 
     if (loadAllDataTimeoutRef.current) {
       clearTimeout(loadAllDataTimeoutRef.current);
     }
+
+    // Esconde o card do recorte anterior enquanto o debounce/fetch do filtro novo roda
+    setIsLoadingData(true);
     
     // Criar novo timeout com debounce de 500ms
     loadAllDataTimeoutRef.current = setTimeout(() => {
       loadAllData();
     }, 500);
     
-    // Cleanup function
+    // Cleanup: cancela timer e invalida fetch em voo para o GET antigo não sobrescrever o card
     return () => {
       if (loadAllDataTimeoutRef.current) {
         clearTimeout(loadAllDataTimeoutRef.current);
       }
+      loadAllDataRequestIdRef.current += 1;
+      loadAllDataAbortRef.current?.abort();
+      loadAllDataAbortRef.current = null;
     };
   }, [loadAllData, selectedState, selectedMunicipality, selectedEvaluation, selectedSchool, selectedPeriod, isRestrictedUser]);
+
+  useEffect(() => {
+    return () => {
+      loadAllDataRequestIdRef.current += 1;
+      loadAllDataAbortRef.current?.abort();
+      loadAllDataAbortRef.current = null;
+    };
+  }, []);
 
   // Descobre se a disciplina é Matemática
   const isMath = useCallback((name?: string) => (name || "").toLowerCase().includes("matem"), []);
