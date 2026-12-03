@@ -3,7 +3,10 @@ export {
   drawRelatorioConsolidadoHeaderLogo,
   RELATORIO_CONSOLIDADO_PDF_COLORS,
   type RelatorioConsolidadoCoverParams,
+  type RelatorioConsolidadoCoverScope,
 } from './drawCoverPage';
+export { buildCoverScopeData } from './buildCoverScopeData';
+export { ensurePdfBodyFont, sanitizePdfText } from './pdfText';
 export {
   buildSumarioSections,
   formatSumarioSubsectionsLine,

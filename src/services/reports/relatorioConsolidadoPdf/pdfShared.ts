@@ -18,6 +18,8 @@ export function formatPdfUpper(value: string): string {
   return value.trim().toLocaleUpperCase('pt-BR');
 }
 
+export { ensurePdfBodyFont, sanitizePdfText } from './pdfText';
+
 export function formatPdfInteger(value: number): string {
   return Math.round(value).toLocaleString('pt-BR');
 }

@@ -34,6 +34,7 @@ import {
   paintPdfWhitePage,
   PDF_MARGIN_X,
 } from './pdfShared';
+import { ensurePdfBodyFont, sanitizePdfText } from './pdfText';
 
 export type AcertosHabilidadePagesParams = {
   report: RelatorioConsolidado;
@@ -321,12 +322,17 @@ function ensurePageSpace(ctx: PageLayoutContext, y: number, needed: number, isCo
   );
 }
 
+function habilidadeLinhaPdf(habilidade: HabilidadeConsolidada): string {
+  return sanitizePdfText(buildHabilidadeLinhaTexto(habilidade));
+}
+
 function measureRowHeight(
   doc: jsPDF,
   habilidade: HabilidadeConsolidada,
   textW: number
 ): number {
-  const lines = doc.splitTextToSize(buildHabilidadeLinhaTexto(habilidade), textW) as string[];
+  ensurePdfBodyFont(doc, 'normal', 8.2);
+  const lines = doc.splitTextToSize(habilidadeLinhaPdf(habilidade), textW) as string[];
   return Math.max(8, lines.length * 4.1 + 3);
 }
 
@@ -346,10 +352,11 @@ function drawCardSegment(
   const pctColW = 14;
   const textW = width - padX * 2 - pctColW - 2;
   const headerH = showHeader ? 9 : 0;
-  const headerText = getHabilidadeMetaCardTitle(variant);
+  const headerText = sanitizePdfText(getHabilidadeMetaCardTitle(variant));
 
+  ensurePdfBodyFont(doc, 'normal', 8.2);
   const rowsH = habilidades.reduce((acc, h) => acc + measureRowHeight(doc, h, textW), 0);
-  
+
   // Ajusta padding: continuação tem menos padding no topo
   const topPad = isContinuation ? 2 : padY;
   const headerBlockH = showHeader ? (topPad + headerH + 2) : topPad;
@@ -366,12 +373,11 @@ function drawCardSegment(
   doc.rect(x, y, 2.5, cardH, 'F');
 
   let cursorY = y + topPad;
-  
+
   // Desenha header apenas se showHeader = true
   if (showHeader) {
     cursorY += 5;
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(9);
+    ensurePdfBodyFont(doc, 'bold', 9);
     doc.setTextColor(...styles.text);
     doc.text(headerText, x + padX + 1, cursorY);
     cursorY += headerH + 2;
@@ -379,11 +385,12 @@ function drawCardSegment(
     cursorY += 2; // Mínimo padding para continuação
   }
 
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8.2);
+  ensurePdfBodyFont(doc, 'normal', 8.2);
+  doc.setTextColor(...styles.text);
 
   for (let i = 0; i < habilidades.length; i++) {
     const h = habilidades[i];
+    ensurePdfBodyFont(doc, 'normal', 8.2);
     const rowH = measureRowHeight(doc, h, textW);
     const rowTop = cursorY;
 
@@ -393,17 +400,18 @@ function drawCardSegment(
       doc.line(x + padX, rowTop, x + width - padX, rowTop);
     }
 
-    const lines = doc.splitTextToSize(buildHabilidadeLinhaTexto(h), textW) as string[];
+    ensurePdfBodyFont(doc, 'normal', 8.2);
+    const lines = doc.splitTextToSize(habilidadeLinhaPdf(h), textW) as string[];
     doc.text(lines, x + padX + 1, rowTop + 4.5);
 
-    doc.setFont('helvetica', 'bold');
+    ensurePdfBodyFont(doc, 'bold', 8.2);
     doc.text(
       formatHabilidadePercentDisplay(h.percentual),
       x + width - padX - 1,
       rowTop + 4.5,
       { align: 'right' }
     );
-    doc.setFont('helvetica', 'normal');
+    ensurePdfBodyFont(doc, 'normal', 8.2);
 
     cursorY += rowH;
   }
@@ -426,6 +434,7 @@ function estimateCardHeight(
   const headerH = showHeader ? 9 : 0;
   const topPad = isContinuation ? 2 : padY;
   const headerBlockH = showHeader ? (topPad + headerH + 2) : topPad;
+  ensurePdfBodyFont(doc, 'normal', 8.2);
   const rowsH = habilidades.reduce((acc, h) => acc + measureRowHeight(doc, h, textW), 0);
   const bottomSpacing = isContinuation ? 0 : 6;
   return headerBlockH + rowsH + padY + bottomSpacing;
@@ -446,6 +455,7 @@ function takeHabilidadesForPage(
 
   const chunk: HabilidadeConsolidada[] = [];
   let used = startY + headerBlock;
+  ensurePdfBodyFont(doc, 'normal', 8.2);
 
   for (const h of habilidades) {
     const rowH = measureRowHeight(doc, h, textW);
