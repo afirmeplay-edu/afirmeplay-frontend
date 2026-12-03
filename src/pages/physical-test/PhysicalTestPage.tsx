@@ -255,7 +255,7 @@ function classStatusLabel(status: TaskStatusClass["status"]) {
     case "completed":
       return "Concluída";
     case "completed_with_errors":
-      return "Concluída com erros";
+      return "Não concluído";
     default:
       return status;
   }
@@ -335,13 +335,33 @@ function GenerationProgressPanel({
   const status = taskStatusData?.status;
   const isCompleted = status === "completed";
   const isFailed = status === "failed";
+  const zeroSuccessWithFailures =
+    !!summary &&
+    summary.successful_students === 0 &&
+    (summary.failed_students ?? 0) > 0;
+  const notCompleted =
+    isFailed || zeroSuccessWithFailures || classesList.some((c) => c.status === "completed_with_errors");
+  const displayMessage = (() => {
+    if (isFailed || zeroSuccessWithFailures) {
+      return (
+        taskStatusData?.error ||
+        taskStatusData?.message ||
+        "Geração não concluída. Nenhum formulário foi gerado."
+      );
+    }
+    if (notCompleted && taskStatusData?.message?.toLowerCase().includes("sucesso")) {
+      return "Geração não concluída. Verifique as falhas abaixo.";
+    }
+    return taskStatusData?.message ?? (isGenerating ? "Conectando ao servidor..." : "Status da geração");
+  })();
   const canDownload = !!(summary?.can_download && canDownloadAll);
   const phase = taskStatusData?.phase;
   const phaseText = phaseLabel(phase);
   const showPhasePill =
     !!phaseText &&
     (status === "processing" || status === "completed") &&
-    (progressPct >= 100 || phase !== "generating");
+    (progressPct >= 100 || phase !== "generating") &&
+    !notCompleted;
 
   return (
     <div className="mb-6 rounded-xl border bg-muted/30 p-5 space-y-5">
@@ -349,7 +369,7 @@ function GenerationProgressPanel({
       <div className="space-y-3">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <p className="text-sm font-medium text-foreground">
-            {taskStatusData?.message ?? (isGenerating ? "Conectando ao servidor..." : "Status da geração")}
+            {displayMessage}
           </p>
           {showPhasePill && (
             <span
@@ -1733,36 +1753,69 @@ export default function PhysicalTestPage() {
                           <div className="space-y-4 rounded-lg border border-slate-200 dark:border-slate-800 p-4 bg-slate-50/50 dark:bg-slate-900/30">
                             <h4 className="text-sm font-semibold text-slate-700 dark:text-slate-300">Gerar para escopo</h4>
                             <p className="text-xs text-muted-foreground">
-                              Deixe em branco para gerar para todo o escopo da prova. Selecione escolas, séries ou turmas para gerar apenas para elas.
+                              Por padrão, gera para todas as escolas do escopo. Selecione escolas específicas, séries ou turmas para restringir.
                             </p>
                             {scopeSchoolsList.length === 0 ? (
                               <p className="text-xs text-muted-foreground">Nenhuma turma com aplicação para esta prova.</p>
                             ) : (
                               <>
                                 <div className="space-y-2">
-                                  <div className="flex items-center justify-between gap-2">
-                                    <Label className="text-sm">Escola(s)</Label>
-                                    {scopeSchoolsList.length > 0 && (
-                                      <Button
-                                        type="button"
-                                        variant="ghost"
-                                        size="sm"
-                                        className="h-7 text-xs text-muted-foreground hover:text-foreground"
-                                        onClick={() => setGenerateScopeSchoolIds(scopeSchoolsList.map((o) => o.id))}
+                                  <Label className="text-sm">Escola(s)</Label>
+                                  <div className="max-h-40 overflow-y-auto rounded-md border bg-background p-2 space-y-1">
+                                    <div className="flex items-center space-x-2 rounded px-2 py-1.5 hover:bg-muted">
+                                      <Checkbox
+                                        id="generate-school-all-page"
+                                        checked={generateScopeSchoolIds.length === 0}
+                                        onCheckedChange={(checked) => {
+                                          if (checked === true) {
+                                            setGenerateScopeSchoolIds([]);
+                                          }
+                                        }}
+                                      />
+                                      <Label
+                                        htmlFor="generate-school-all-page"
+                                        className="flex-1 cursor-pointer text-sm font-medium"
                                       >
-                                        Selecionar todas
-                                      </Button>
-                                    )}
+                                        Todas as escolas
+                                      </Label>
+                                    </div>
+                                    {scopeSchoolsList.map((school) => {
+                                      const isSelected = generateScopeSchoolIds.includes(school.id);
+                                      return (
+                                        <div
+                                          key={school.id}
+                                          className="flex items-center space-x-2 rounded px-2 py-1.5 hover:bg-muted"
+                                        >
+                                          <Checkbox
+                                            id={`generate-school-page-${school.id}`}
+                                            checked={isSelected}
+                                            onCheckedChange={(checked) => {
+                                              if (checked === true) {
+                                                setGenerateScopeSchoolIds((prev) =>
+                                                  prev.includes(school.id) ? prev : [...prev, school.id]
+                                                );
+                                              } else {
+                                                setGenerateScopeSchoolIds((prev) =>
+                                                  prev.filter((id) => id !== school.id)
+                                                );
+                                              }
+                                            }}
+                                          />
+                                          <Label
+                                            htmlFor={`generate-school-page-${school.id}`}
+                                            className="flex-1 cursor-pointer text-sm font-normal"
+                                          >
+                                            {school.name}
+                                          </Label>
+                                        </div>
+                                      );
+                                    })}
                                   </div>
-                                  <MultiSelect
-                                    options={scopeSchoolsList}
-                                    selected={generateScopeSchoolIds}
-                                    onChange={setGenerateScopeSchoolIds}
-                                    placeholder="Todas as escolas"
-                                    label=""
-                                    mode="popover"
-                                    className="w-full"
-                                  />
+                                  <p className="text-xs text-muted-foreground">
+                                    {generateScopeSchoolIds.length === 0
+                                      ? "Gerando para todas as escolas do escopo."
+                                      : `${generateScopeSchoolIds.length} escola(s) selecionada(s).`}
+                                  </p>
                                 </div>
                                 <div className="space-y-2">
                                   <div className="flex items-center justify-between gap-2">
