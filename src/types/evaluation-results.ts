@@ -554,4 +554,14 @@ export interface RelatorioCompleto {
     school_id?: string | null;
     city_id?: string | null;
   };
+  /** Eco do filtro `alunos` aplicado em `/reports/dados-json` (mesmo contrato de Resultados). */
+  filtros_aplicados?: {
+    alunos?: string;
+  };
+  metadados?: {
+    alunos?: string;
+    filtros_alunos_opcoes?: string[];
+    calc_rule?: string;
+    municipio?: string;
+  };
 } 

@@ -1,4 +1,5 @@
 export { FilterComponentAnalise } from './FilterComponentAnalise';
+export { AlunosFiltroSelect } from './AlunosFiltroSelect';
 export { ResultsPeriodMonthYearPicker } from './ResultsPeriodMonthYearPicker';
 export { InstrumentPickerField } from './InstrumentPickerField';
 export { buildPickerContextLines } from './instrumentPickerHelpers';
