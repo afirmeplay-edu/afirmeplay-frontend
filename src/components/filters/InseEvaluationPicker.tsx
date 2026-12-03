@@ -21,6 +21,9 @@ type InseEvaluationPickerProps = {
   municipioLabel?: string;
   /** Série(s) já escolhida(s) na página — usada como filtro inicial do modal. */
   initialSerieFiltro?: string;
+  /** Exibe opção "Todas" (última prova do aluno). */
+  allowAll?: boolean;
+  allLabel?: string;
 };
 
 type InseEvalItem = { id: string; name: string };
@@ -38,6 +41,8 @@ export function InseEvaluationPicker({
   estadoLabel,
   municipioLabel,
   initialSerieFiltro,
+  allowAll = false,
+  allLabel = "Todas",
 }: InseEvaluationPickerProps) {
   const [fieldItems, setFieldItems] = useState<InseEvalItem[]>([]);
   const [modalItems, setModalItems] = useState<InseEvalItem[]>([]);
@@ -80,15 +85,19 @@ export function InseEvaluationPicker({
       setFieldItems(options.avaliacoes);
       setSeriesDisponiveis(options.series_disponiveis ?? []);
       const currentValue = valueRef.current;
-      if (!options.avaliacoes.some((a) => a.id === currentValue) && currentValue) {
-        onChange("");
+      if (
+        currentValue &&
+        currentValue !== "all" &&
+        !options.avaliacoes.some((a) => a.id === currentValue)
+      ) {
+        onChange(allowAll ? "all" : "");
       }
     } catch {
       if (requestId === fieldRequestIdRef.current) setFieldItems([]);
     } finally {
       if (requestId === fieldRequestIdRef.current) setFetchLoading(false);
     }
-  }, [geoReady, estado, municipio, onChange]);
+  }, [geoReady, estado, municipio, onChange, allowAll]);
 
   const loadModalItems = useCallback(
     async (modalFilters?: { serieFiltro: string; nome: string }) => {
@@ -162,6 +171,8 @@ export function InseEvaluationPicker({
       contextRequiredMessage="Selecione estado e município nos filtros antes de escolher."
       emptyMessage="Nenhuma avaliação encontrada."
       initialSerieFiltro={initialSerieFiltro}
+      allowAll={allowAll}
+      allLabel={allLabel}
       onModalOpen={() =>
         void loadModalItems({
           serieFiltro: initialSerieFiltro && initialSerieFiltro !== "all" ? initialSerieFiltro : "all",
