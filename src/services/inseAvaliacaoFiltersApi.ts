@@ -17,6 +17,14 @@ interface RawInseAvaliacaoFilterOptionsResponse {
     formType?: string;
     selectedGrades?: string[];
     selectedClasses?: string[];
+    gradeNames?: string[];
+    grade_names?: string[];
+    schoolsCount?: number;
+    schools_count?: number;
+    responsesCompleted?: number;
+    responses_completed?: number;
+    createdAt?: string;
+    created_at?: string;
   }>;
   avaliacoes?: Array<{ id: string; titulo?: string; nome?: string }>;
   escolas?: Array<{ id: string; nome?: string; name?: string; city_id?: string; municipio_id?: string }>;
@@ -35,6 +43,10 @@ export interface InseAvaliacaoFilterOptions {
     formType?: string;
     selectedGrades: string[];
     selectedClasses: string[];
+    gradeNames: string[];
+    schoolsCount: number;
+    responsesCompleted: number;
+    createdAt?: string;
   }>;
   avaliacoes: Array<{ id: string; name: string }>;
   escolas: Array<{ id: string; name: string }>;
@@ -124,6 +136,10 @@ export class InseAvaliacaoFiltersApiService {
             formType: f.formType,
             selectedGrades: f.selectedGrades ?? [],
             selectedClasses: f.selectedClasses ?? [],
+            gradeNames: f.gradeNames ?? f.grade_names ?? [],
+            schoolsCount: f.schoolsCount ?? f.schools_count ?? 0,
+            responsesCompleted: f.responsesCompleted ?? f.responses_completed ?? 0,
+            createdAt: f.createdAt ?? f.created_at,
           };
         }),
         avaliacoes: (data.avaliacoes ?? []).map((a) => ({

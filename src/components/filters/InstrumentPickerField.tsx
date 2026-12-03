@@ -32,6 +32,8 @@ export interface InstrumentPickerFieldProps {
   contextLines?: string[];
   contextRequiredMessage?: string;
   multiple?: boolean;
+  /** Pré-seleciona o filtro de série ao abrir o modal. */
+  initialSerieFiltro?: string;
 }
 
 function parseSelectedIds(value: string): string[] {
@@ -61,6 +63,7 @@ export function InstrumentPickerField({
   contextLines,
   contextRequiredMessage,
   multiple = false,
+  initialSerieFiltro,
 }: InstrumentPickerFieldProps) {
   const [open, setOpen] = useState(false);
 
@@ -198,6 +201,7 @@ export function InstrumentPickerField({
         onFiltersChange={onModalFiltersChange}
         contextLines={contextLines}
         contextRequiredMessage={contextRequiredMessage}
+        initialSerieFiltro={initialSerieFiltro}
       />
     </div>
   );

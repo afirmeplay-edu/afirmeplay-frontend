@@ -26,7 +26,13 @@ import {
 import { api } from '@/lib/api';
 import { useToast } from '@/hooks/use-toast';
 import { FormResultsFiltersApiService } from '@/services/formResultsFiltersApi';
+import { FormFiltersApiService } from '@/services/formFiltersApi';
 import { FormMultiSelect } from '@/components/ui/form-multi-select';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import {
+  buildSocioeconomicFormLabel,
+  truncateLabel,
+} from '@/utils/socioeconomicFormLabel';
 import {
   loadCityBrandingPdfAssets,
   paintLetterheadBackground,
@@ -66,6 +72,10 @@ interface FormOption {
   customName?: string;
   selectedGrades?: string[];
   selectedClasses?: string[];
+  gradeNames?: string[];
+  schoolsCount?: number;
+  responsesCompleted?: number;
+  createdAt?: string;
 }
 
 interface Student {
@@ -80,6 +90,7 @@ interface Student {
   classId?: string;
   className?: string;
   resposta?: string;
+  formId?: string;
 }
 
 interface QuestaoResposta {
@@ -105,7 +116,9 @@ interface RespostasReportData {
   formId: string;
   formTitle: string;
   totalRespostas: number;
-  filtros?: Record<string, string>;
+  totalAlunos?: number;
+  totalRespostasBrutas?: number;
+  filtros?: Record<string, any>;
   questoes: QuestaoResposta[];
   geradoEm?: string;
 }
@@ -167,6 +180,15 @@ const FormRespostasReport = () => {
   const [isLoadingStudents, setIsLoadingStudents] = useState(false);
   const [downloadingUserId, setDownloadingUserId] = useState<string | null>(null);
   const [isGeneratingResultsPdf, setIsGeneratingResultsPdf] = useState(false);
+  const [modalStudents, setModalStudents] = useState<Student[]>([]);
+  const [modalStudentsPagination, setModalStudentsPagination] = useState<{
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  } | null>(null);
+  const [studentsError, setStudentsError] = useState<string | null>(null);
+  const studentsAbortRef = React.useRef<AbortController | null>(null);
 
   useEffect(() => {
     const load = async () => {
@@ -244,32 +266,43 @@ const FormRespostasReport = () => {
   }, [selectedState, selectedMunicipality]);
 
   useEffect(() => {
-    if (
-      selectedState !== 'all' &&
-      selectedMunicipality !== 'all' &&
-      selectedForm &&
-      selectedForm !== 'all'
-    ) {
+    const loadSchools = async () => {
+      if (selectedState === 'all' || selectedMunicipality === 'all' || !selectedForm) {
+        setSchools([]);
+        setSelectedSchools([]);
+        return;
+      }
       setIsLoadingFilters(true);
       setSelectedSchools([]);
       setSelectedGrades([]);
       setSelectedClasses([]);
-      FormResultsFiltersApiService.getFilterOptions({
-        estado: selectedState,
-        municipio: selectedMunicipality,
-        customName: forms.find((form) => form.id === selectedForm)?.customName,
-        formulario: selectedForm,
-      })
-        .then((options) => {
+      try {
+        if (selectedForm === 'all') {
+          const schoolsData = await FormFiltersApiService.getFormFilterSchools({
+            estado: selectedState,
+            municipio: selectedMunicipality,
+          });
+          const uniqueSchools = Array.from(
+            new Map(schoolsData.map((s) => [s.id, { id: s.id, name: s.nome || s.name || '' }])).values()
+          ).sort((a, b) => a.name.localeCompare(b.name));
+          setSchools(uniqueSchools);
+        } else {
+          const options = await FormResultsFiltersApiService.getFilterOptions({
+            estado: selectedState,
+            municipio: selectedMunicipality,
+            customName: forms.find((form) => form.id === selectedForm)?.customName,
+            formulario: selectedForm,
+          });
           const sorted = [...(options.escolas ?? [])].sort((a, b) => a.name.localeCompare(b.name));
           setSchools(sorted);
-        })
-        .catch(() => setSchools([]))
-        .finally(() => setIsLoadingFilters(false));
-    } else {
-      setSchools([]);
-      setSelectedSchools([]);
-    }
+        }
+      } catch {
+        setSchools([]);
+      } finally {
+        setIsLoadingFilters(false);
+      }
+    };
+    void loadSchools();
   }, [selectedState, selectedMunicipality, selectedForm, forms]);
 
   useEffect(() => {
@@ -280,92 +313,125 @@ const FormRespostasReport = () => {
   }, [forms, selectedForm]);
 
   useEffect(() => {
-    if (
-      selectedState !== 'all' &&
-      selectedMunicipality !== 'all' &&
-      selectedForm &&
-      selectedForm !== 'all' &&
-      selectedSchools.length > 0
-    ) {
+    const loadGrades = async () => {
+      if (
+        selectedState === 'all' ||
+        selectedMunicipality === 'all' ||
+        !selectedForm ||
+        selectedSchools.length === 0
+      ) {
+        setGrades([]);
+        return;
+      }
       setIsLoadingFilters(true);
       const allGradesById = new Map<string, { id: string; name: string }>();
       const allGradesByName = new Map<string, string>();
-      Promise.all(
-        selectedSchools.map((schoolId) =>
-          FormResultsFiltersApiService.getFilterOptions({
-            estado: selectedState,
-            municipio: selectedMunicipality,
-            customName: forms.find((form) => form.id === selectedForm)?.customName,
-            formulario: selectedForm,
-            escola: schoolId,
-          })
-        )
-      )
-        .then((results) => {
-          results.forEach((options) => {
-            (options.series ?? []).forEach((grade: { id: string; name: string }) => {
-              const name = (grade.name ?? '').trim().toLowerCase();
-              if (!allGradesById.has(grade.id) && !allGradesByName.has(name)) {
-                allGradesById.set(grade.id, { id: grade.id, name: grade.name?.trim() ?? '' });
-                allGradesByName.set(name, grade.id);
+      try {
+        for (const schoolId of selectedSchools) {
+          if (selectedForm === 'all') {
+            const gradesData = await FormFiltersApiService.getFormFilterGrades({
+              estado: selectedState,
+              municipio: selectedMunicipality,
+              escola: schoolId,
+            });
+            gradesData.forEach((grade) => {
+              const gradeName = (grade.nome || grade.name || '').trim();
+              const normalizedName = gradeName.toLowerCase();
+              if (!allGradesById.has(grade.id) && !allGradesByName.has(normalizedName)) {
+                allGradesById.set(grade.id, { id: grade.id, name: gradeName });
+                allGradesByName.set(normalizedName, grade.id);
               }
             });
-          });
-          setGrades(Array.from(allGradesById.values()).sort((a, b) => a.name.localeCompare(b.name)));
-        })
-        .catch(() => setGrades([]))
-        .finally(() => setIsLoadingFilters(false));
-    } else {
-      setGrades([]);
-    }
-  }, [selectedState, selectedMunicipality, selectedForm, selectedSchools]);
-
-  useEffect(() => {
-    if (
-      selectedState !== 'all' &&
-      selectedMunicipality !== 'all' &&
-      selectedForm &&
-      selectedForm !== 'all' &&
-      selectedSchools.length > 0 &&
-      selectedGrades.length > 0
-    ) {
-      setIsLoadingFilters(true);
-      const allClassesById = new Map<string, { id: string; name: string }>();
-      const allClassesByName = new Map<string, string>();
-      const promises: Promise<Awaited<ReturnType<typeof FormResultsFiltersApiService.getFilterOptions>>>[] = [];
-      selectedSchools.forEach((schoolId) => {
-        selectedGrades.forEach((gradeId) => {
-          promises.push(
-            FormResultsFiltersApiService.getFilterOptions({
+          } else {
+            const options = await FormResultsFiltersApiService.getFilterOptions({
               estado: selectedState,
               municipio: selectedMunicipality,
               customName: forms.find((form) => form.id === selectedForm)?.customName,
               formulario: selectedForm,
               escola: schoolId,
-              serie: gradeId,
-            })
-          );
-        });
-      });
-      Promise.all(promises)
-        .then((results) => {
-          results.forEach((options) => {
-            (options.turmas ?? []).forEach((t: { id: string; name: string }) => {
-              const name = (t.name ?? '').trim().toLowerCase();
-              if (!allClassesById.has(t.id) && !allClassesByName.has(name)) {
-                allClassesById.set(t.id, { id: t.id, name: t.name?.trim() ?? '' });
-                allClassesByName.set(name, t.id);
+            });
+            (options.series ?? []).forEach((grade: { id: string; name: string }) => {
+              const name = (grade.name ?? '').trim();
+              const normalizedName = name.toLowerCase();
+              if (!allGradesById.has(grade.id) && !allGradesByName.has(normalizedName)) {
+                allGradesById.set(grade.id, { id: grade.id, name });
+                allGradesByName.set(normalizedName, grade.id);
               }
             });
-          });
-          setClasses(Array.from(allClassesById.values()).sort((a, b) => a.name.localeCompare(b.name)));
-        })
-        .catch(() => setClasses([]))
-        .finally(() => setIsLoadingFilters(false));
-    } else {
-      setClasses([]);
-    }
-  }, [selectedState, selectedMunicipality, selectedForm, selectedSchools, selectedGrades]);
+          }
+        }
+        setGrades(Array.from(allGradesById.values()).sort((a, b) => a.name.localeCompare(b.name)));
+      } catch {
+        setGrades([]);
+      } finally {
+        setIsLoadingFilters(false);
+      }
+    };
+    void loadGrades();
+  }, [selectedState, selectedMunicipality, selectedForm, selectedSchools, forms]);
+
+  useEffect(() => {
+    const loadClasses = async () => {
+      if (
+        selectedState === 'all' ||
+        selectedMunicipality === 'all' ||
+        !selectedForm ||
+        selectedSchools.length === 0 ||
+        selectedGrades.length === 0
+      ) {
+        setClasses([]);
+        return;
+      }
+      setIsLoadingFilters(true);
+      const allClassesById = new Map<string, { id: string; name: string }>();
+      const allClassesByName = new Map<string, string>();
+      try {
+        for (const schoolId of selectedSchools) {
+          for (const gradeId of selectedGrades) {
+            if (selectedForm === 'all') {
+              const classesData = await FormFiltersApiService.getFormFilterClasses({
+                estado: selectedState,
+                municipio: selectedMunicipality,
+                escola: schoolId,
+                serie: gradeId,
+              });
+              classesData.forEach((classItem) => {
+                const className = (classItem.nome || classItem.name || '').trim();
+                const normalizedName = className.toLowerCase();
+                if (!allClassesById.has(classItem.id) && !allClassesByName.has(normalizedName)) {
+                  allClassesById.set(classItem.id, { id: classItem.id, name: className });
+                  allClassesByName.set(normalizedName, classItem.id);
+                }
+              });
+            } else {
+              const options = await FormResultsFiltersApiService.getFilterOptions({
+                estado: selectedState,
+                municipio: selectedMunicipality,
+                customName: forms.find((form) => form.id === selectedForm)?.customName,
+                formulario: selectedForm,
+                escola: schoolId,
+                serie: gradeId,
+              });
+              (options.turmas ?? []).forEach((t: { id: string; name: string }) => {
+                const name = (t.name ?? '').trim();
+                const normalizedName = name.toLowerCase();
+                if (!allClassesById.has(t.id) && !allClassesByName.has(normalizedName)) {
+                  allClassesById.set(t.id, { id: t.id, name });
+                  allClassesByName.set(normalizedName, t.id);
+                }
+              });
+            }
+          }
+        }
+        setClasses(Array.from(allClassesById.values()).sort((a, b) => a.name.localeCompare(b.name)));
+      } catch {
+        setClasses([]);
+      } finally {
+        setIsLoadingFilters(false);
+      }
+    };
+    void loadClasses();
+  }, [selectedState, selectedMunicipality, selectedForm, selectedSchools, selectedGrades, forms]);
 
   const startPollingRespostas = useCallback(
     (basePath: string, requestConfig: { params: Record<string, string | number>; meta?: { cityId: string } }) => {
@@ -394,7 +460,6 @@ const FormRespostasReport = () => {
       selectedState === 'all' ||
       selectedMunicipality === 'all' ||
       !selectedForm ||
-      selectedForm === 'all' ||
       selectedSchools.length === 0
     ) {
       return;
@@ -413,7 +478,10 @@ const FormRespostasReport = () => {
     if (selectedGrades.length > 0) params.serie = selectedGrades.join(',');
     if (selectedClasses.length > 0) params.turma = selectedClasses.join(',');
 
-    const basePath = `/forms/${selectedForm}/results`;
+    const isAggregated = selectedForm === 'all';
+    const basePath = isAggregated
+      ? `/forms/aggregated/results`
+      : `/forms/${selectedForm}/results`;
     const requestConfig =
       selectedMunicipality !== 'all'
         ? { params, meta: { cityId: selectedMunicipality } }
@@ -423,12 +491,12 @@ const FormRespostasReport = () => {
       const response = await api.get(`${basePath}/respostas`, requestConfig);
       if (response.status === 200) {
         setReportData(response.data);
-      } else if (response.status === 202) {
+      } else if (response.status === 202 && !isAggregated) {
         setIsPolling(true);
         startPollingRespostas(basePath, requestConfig);
       }
     } catch (error: any) {
-      if (error.response?.status === 202) {
+      if (error.response?.status === 202 && !isAggregated) {
         setIsPolling(true);
         startPollingRespostas(basePath, requestConfig);
       } else {
@@ -458,7 +526,6 @@ const FormRespostasReport = () => {
       selectedState !== 'all' &&
       selectedMunicipality !== 'all' &&
       selectedForm !== '' &&
-      selectedForm !== 'all' &&
       selectedSchools.length > 0;
     if (hasMinimum) {
       const t = setTimeout(() => fetchReport(), 500);
@@ -479,58 +546,66 @@ const FormRespostasReport = () => {
     fetchReport,
   ]);
 
-  const openStudentModal = (questaoIndex: number, opcao: string) => {
-    setSelectedQuestaoIndex(questaoIndex);
-    setSelectedOpcao(opcao);
-    setCurrentStudentPage(1);
-    setStudentModalOpen(true);
-  };
-
   const loadStudentsPage = useCallback(
-    async (page: number) => {
-      if (
-        selectedQuestaoIndex == null ||
-        !reportData?.questoes?.[selectedQuestaoIndex] ||
-        !selectedForm
-      ) {
+    async (page: number, questaoIndex?: number, opcao?: string) => {
+      const qIdx = questaoIndex ?? selectedQuestaoIndex;
+      const opt = opcao ?? selectedOpcao;
+      if (qIdx == null || !reportData?.questoes?.[qIdx] || !selectedForm || !opt) {
         return;
       }
+      const questaoAtual = reportData.questoes[qIdx];
+      const answerKey = questaoAtual.subQuestionId || questaoAtual.questionId;
+      if (!answerKey) return;
+
+      if (studentsAbortRef.current) {
+        studentsAbortRef.current.abort();
+      }
+      const controller = new AbortController();
+      studentsAbortRef.current = controller;
+
       setIsLoadingStudents(true);
+      setStudentsError(null);
       const params: Record<string, string | number> = {
         state: selectedState,
         municipio: selectedMunicipality,
+        answerKey,
+        opcao: opt,
         page,
         limit: 20,
       };
       if (selectedSchools.length > 0) params.escola = selectedSchools.join(',');
       if (selectedGrades.length > 0) params.serie = selectedGrades.join(',');
       if (selectedClasses.length > 0) params.turma = selectedClasses.join(',');
+      const url =
+        selectedForm === 'all'
+          ? `/forms/aggregated/results/respostas/alunos`
+          : `/forms/${selectedForm}/results/respostas/alunos`;
       const requestConfig =
         selectedMunicipality !== 'all'
-          ? { params, meta: { cityId: selectedMunicipality } }
-          : { params };
+          ? { params, meta: { cityId: selectedMunicipality }, signal: controller.signal }
+          : { params, signal: controller.signal };
       try {
-        const response = await api.get(`/forms/${selectedForm}/results/respostas`, requestConfig);
-        if (response.status === 200 && response.data?.questoes?.[selectedQuestaoIndex]) {
-          const updatedQuestoes = [...(reportData.questoes ?? [])];
-          updatedQuestoes[selectedQuestaoIndex] = response.data.questoes[selectedQuestaoIndex];
-          setReportData((prev) =>
-            prev ? { ...prev, questoes: updatedQuestoes } : null
-          );
+        const response = await api.get(url, requestConfig);
+        if (controller.signal.aborted) return;
+        if (response.status === 200) {
+          setModalStudents(response.data?.alunos?.data ?? []);
+          setModalStudentsPagination(response.data?.alunos?.pagination ?? null);
           setCurrentStudentPage(page);
         }
-      } catch (err) {
-        toast({
-          title: 'Erro ao carregar alunos',
-          description: 'Não foi possível carregar a página.',
-          variant: 'destructive',
-        });
+      } catch (err: any) {
+        if (err?.name === 'CanceledError' || err?.code === 'ERR_CANCELED' || controller.signal.aborted) {
+          return;
+        }
+        setStudentsError('Não foi possível carregar os alunos.');
+        setModalStudents([]);
+        setModalStudentsPagination(null);
       } finally {
-        setIsLoadingStudents(false);
+        if (!controller.signal.aborted) setIsLoadingStudents(false);
       }
     },
     [
       selectedQuestaoIndex,
+      selectedOpcao,
       reportData,
       selectedForm,
       selectedState,
@@ -538,16 +613,25 @@ const FormRespostasReport = () => {
       selectedSchools,
       selectedGrades,
       selectedClasses,
-      toast,
     ]
   );
+
+  const openStudentModal = (questaoIndex: number, opcao: string) => {
+    setSelectedQuestaoIndex(questaoIndex);
+    setSelectedOpcao(opcao);
+    setCurrentStudentPage(1);
+    setModalStudents([]);
+    setModalStudentsPagination(null);
+    setStudentsError(null);
+    setStudentModalOpen(true);
+    void loadStudentsPage(1, questaoIndex, opcao);
+  };
 
   const questao = selectedQuestaoIndex != null && reportData?.questoes?.[selectedQuestaoIndex]
     ? reportData.questoes[selectedQuestaoIndex]
     : null;
-  const studentsFiltered =
-    questao?.alunos?.data?.filter((a) => a.resposta === selectedOpcao) ?? [];
-  const pagination = questao?.alunos?.pagination;
+  const studentsFiltered = modalStudents;
+  const pagination = modalStudentsPagination;
 
   const handleDownloadStudentPdf = useCallback(
     async (student: Student) => {
@@ -560,7 +644,10 @@ const FormRespostasReport = () => {
         return;
       }
 
-      const formId = reportData?.formId || selectedForm;
+      const formId =
+        (student.formId && student.formId !== 'all' ? student.formId : null) ||
+        (reportData?.formId && reportData.formId !== 'all' ? reportData.formId : null) ||
+        (selectedForm !== 'all' ? selectedForm : null);
       if (!formId) {
         toast({
           title: 'Formulário não identificado',
@@ -1243,9 +1330,23 @@ const FormRespostasReport = () => {
                   />
                 </SelectTrigger>
                 <SelectContent>
-                  {forms.map((f) => (
-                    <SelectItem key={f.id} value={f.id}>{f.customName || f.name}</SelectItem>
-                  ))}
+                  <SelectItem value="all">Todos (agregado)</SelectItem>
+                  {forms.map((f) => {
+                    const full = buildSocioeconomicFormLabel(f);
+                    const short = truncateLabel(full);
+                    return (
+                      <SelectItem key={f.id} value={f.id} textValue={full}>
+                        <TooltipProvider delayDuration={300}>
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <span className="block max-w-[min(40rem,70vw)] truncate">{short}</span>
+                            </TooltipTrigger>
+                            <TooltipContent className="max-w-md break-words">{full}</TooltipContent>
+                          </Tooltip>
+                        </TooltipProvider>
+                      </SelectItem>
+                    );
+                  })}
                 </SelectContent>
               </Select>
             </div>
@@ -1301,10 +1402,55 @@ const FormRespostasReport = () => {
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
               {reportData.totalRespostas != null && (
-                <p className="text-muted-foreground">
-                  Total de respostas: <strong>{reportData.totalRespostas}</strong>
-                  {reportData.formTitle && ` — ${reportData.formTitle}`}
-                </p>
+                <div className="space-y-1 text-muted-foreground">
+                  <p>
+                    {selectedForm === 'all' && reportData.totalRespostasBrutas != null ? (
+                      <>
+                        Total: <strong>{reportData.totalAlunos ?? reportData.totalRespostas}</strong> aluno
+                        {(reportData.totalAlunos ?? reportData.totalRespostas) !== 1 ? 's' : ''}
+                        {' '}({reportData.totalRespostasBrutas} respostas)
+                      </>
+                    ) : (
+                      <>
+                        Total de respostas: <strong>{reportData.totalRespostas}</strong>
+                      </>
+                    )}
+                    {` — ${
+                      selectedForm === 'all'
+                        ? 'Todos (agregado)'
+                        : (forms.find((f) => f.id === selectedForm)?.customName
+                          || forms.find((f) => f.id === selectedForm)?.name
+                          || reportData.formTitle
+                          || '')
+                    }`}
+                  </p>
+                  <p className="text-xs">
+                    Escola: <strong>{
+                      (reportData.filtros?.escolaNome
+                        || (Array.isArray(reportData.filtros?.escolaNomes)
+                          ? reportData.filtros.escolaNomes.filter(Boolean).join(', ')
+                          : null)
+                        || (selectedSchools.length
+                          ? schools.filter((s) => selectedSchools.includes(s.id)).map((s) => s.name).join(', ')
+                          : null)
+                        || 'Todas')
+                    }</strong>
+                    {' · '}
+                    Série: <strong>{
+                      reportData.filtros?.serieName
+                        || (selectedGrades.length
+                          ? grades.filter((g) => selectedGrades.includes(g.id)).map((g) => g.name).join(', ')
+                          : 'Todas')
+                    }</strong>
+                    {' · '}
+                    Turma: <strong>{
+                      reportData.filtros?.turmaName
+                        || (selectedClasses.length
+                          ? classes.filter((c) => selectedClasses.includes(c.id)).map((c) => c.name).join(', ')
+                          : 'Todas')
+                    }</strong>
+                  </p>
+                </div>
               )}
             </div>
             <Button
@@ -1412,6 +1558,16 @@ const FormRespostasReport = () => {
               <div className="flex items-center justify-center py-8">
                 <Loader2 className="h-8 w-8 animate-spin text-primary" />
               </div>
+            ) : studentsError ? (
+              <div className="text-center py-8 space-y-3">
+                <p className="text-muted-foreground">{studentsError}</p>
+                <Button
+                  variant="outline"
+                  onClick={() => void loadStudentsPage(currentStudentPage)}
+                >
+                  Tentar novamente
+                </Button>
+              </div>
             ) : studentsFiltered.length > 0 ? (
               <div className="space-y-3">
                 {studentsFiltered.map((student) => (
@@ -1464,7 +1620,7 @@ const FormRespostasReport = () => {
               </div>
             ) : (
               <div className="text-center py-8 text-muted-foreground">
-                Nenhum aluno encontrado para esta opção nesta página.
+                Nenhum aluno encontrado para esta opção.
               </div>
             )}
           </div>
