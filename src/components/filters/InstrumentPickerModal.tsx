@@ -68,6 +68,8 @@ export interface InstrumentPickerModalProps {
   committedSection?: ReactNode;
   /** `local` filtra a série na lista já carregada. Resultados continua no servidor. */
   seriesFilterMode?: "server" | "local";
+  /** Pré-seleciona a série ao abrir (ex.: série já escolhida na página). */
+  initialSerieFiltro?: string;
 }
 
 function normalizeSearch(value: string): string {
@@ -254,6 +256,7 @@ export function InstrumentPickerModal({
   onViewItem,
   committedSection,
   seriesFilterMode = "server",
+  initialSerieFiltro,
 }: InstrumentPickerModalProps) {
   const contextReady = contextLines.length > 0;
   const [searchTerm, setSearchTerm] = useState("");
@@ -268,16 +271,18 @@ export function InstrumentPickerModal({
     if (!open) return;
     setSearchTerm("");
     skipFiltersSyncRef.current = true;
+    const initialSerie =
+      initialSerieFiltro && initialSerieFiltro !== "all" ? initialSerieFiltro : "all";
     if (multiple) {
       const ids = parseSelectedIds(value);
       setDraftIds(ids);
       setDraftAll(value === "all");
       const first = items.find((item) => ids.includes(item.id) && item.gradeId);
-      setSelectedSerie(first?.gradeId ?? "all");
+      setSelectedSerie(first?.gradeId ?? initialSerie);
     } else {
       setDraftIds([]);
       setDraftAll(false);
-      setSelectedSerie("all");
+      setSelectedSerie(initialSerie);
     }
     // Só reinicia o rascunho ao abrir. Recarregar a lista no modal não deve apagar a busca.
     // eslint-disable-next-line react-hooks/exhaustive-deps

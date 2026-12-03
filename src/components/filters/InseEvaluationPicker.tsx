@@ -19,6 +19,8 @@ type InseEvaluationPickerProps = {
   className?: string;
   estadoLabel?: string;
   municipioLabel?: string;
+  /** Série(s) já escolhida(s) na página — usada como filtro inicial do modal. */
+  initialSerieFiltro?: string;
 };
 
 type InseEvalItem = { id: string; name: string };
@@ -35,6 +37,7 @@ export function InseEvaluationPicker({
   className,
   estadoLabel,
   municipioLabel,
+  initialSerieFiltro,
 }: InseEvaluationPickerProps) {
   const [fieldItems, setFieldItems] = useState<InseEvalItem[]>([]);
   const [modalItems, setModalItems] = useState<InseEvalItem[]>([]);
@@ -158,7 +161,13 @@ export function InseEvaluationPicker({
       contextLines={contextLines}
       contextRequiredMessage="Selecione estado e município nos filtros antes de escolher."
       emptyMessage="Nenhuma avaliação encontrada."
-      onModalOpen={() => void loadModalItems()}
+      initialSerieFiltro={initialSerieFiltro}
+      onModalOpen={() =>
+        void loadModalItems({
+          serieFiltro: initialSerieFiltro && initialSerieFiltro !== "all" ? initialSerieFiltro : "all",
+          nome: "",
+        })
+      }
       onModalFiltersChange={(filters) => void loadModalItems(filters)}
     />
   );

@@ -48,6 +48,11 @@ import { api } from '@/lib/api';
 import { useToast } from '@/hooks/use-toast';
 import { InseAvaliacaoFiltersApiService } from '@/services/inseAvaliacaoFiltersApi';
 import { InseEvaluationPicker } from '@/components/filters';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import {
+  buildSocioeconomicFormLabel,
+  truncateLabel,
+} from '@/utils/socioeconomicFormLabel';
 import { FormMultiSelect } from '@/components/ui/form-multi-select';
 import { EvaluationApiService } from '@/services/evaluation/evaluationApi';
 import { EvaluationResultsApiService } from '@/services/evaluation/evaluationResultsApi';
@@ -527,6 +532,10 @@ const InseAvaliacaoReport = () => {
     customName?: string;
     selectedGrades?: string[];
     selectedClasses?: string[];
+    gradeNames?: string[];
+    schoolsCount?: number;
+    responsesCompleted?: number;
+    createdAt?: string;
   }>>([]);
   const [avaliacoes, setAvaliacoes] = useState<Array<{ id: string; name: string }>>([]);
   const [schools, setSchools] = useState<Array<{ id: string; name: string }>>([]);
@@ -2557,9 +2566,22 @@ const InseAvaliacaoReport = () => {
                   />
                 </SelectTrigger>
                 <SelectContent>
-                  {forms.map((f) => (
-                    <SelectItem key={f.id} value={f.id}>{f.customName || f.name}</SelectItem>
-                  ))}
+                  {forms.map((f) => {
+                    const full = buildSocioeconomicFormLabel(f);
+                    const short = truncateLabel(full);
+                    return (
+                      <SelectItem key={f.id} value={f.id} textValue={full}>
+                        <TooltipProvider delayDuration={300}>
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <span className="block max-w-[min(40rem,70vw)] truncate">{short}</span>
+                            </TooltipTrigger>
+                            <TooltipContent className="max-w-md break-words">{full}</TooltipContent>
+                          </Tooltip>
+                        </TooltipProvider>
+                      </SelectItem>
+                    );
+                  })}
                 </SelectContent>
               </Select>
             </div>
@@ -2571,6 +2593,7 @@ const InseAvaliacaoReport = () => {
               onChange={setSelectedAvaliacao}
               estadoLabel={states.find((s) => s.id === selectedState)?.name}
               municipioLabel={municipalities.find((m) => m.id === selectedMunicipality)?.name}
+              initialSerieFiltro={selectedGrades.length === 1 ? selectedGrades[0] : undefined}
               disabled={isLoadingFilters || selectedState === 'all' || selectedMunicipality === 'all'}
               loading={isLoadingFilters}
               placeholder={

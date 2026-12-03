@@ -33,6 +33,11 @@ import {
 } from '@/components/reports/form-reports/FormReportProfileCharts';
 import { generateFormReportsProfilesPdf } from '@/services/reports/formReportsProfilesPdf';
 import { generateFormReportsStudentsPdf } from '@/services/reports/formReportsStudentsPdf';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import {
+  buildSocioeconomicFormLabel,
+  truncateLabel,
+} from '@/utils/socioeconomicFormLabel';
 
 // Interfaces
 interface State {
@@ -68,6 +73,10 @@ interface FormOption {
   customName?: string;
   selectedGrades?: string[];
   selectedClasses?: string[];
+  gradeNames?: string[];
+  schoolsCount?: number;
+  responsesCompleted?: number;
+  createdAt?: string;
 }
 
 interface Student {
@@ -1127,11 +1136,22 @@ const FormReports = () => {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">Todos (agregado)</SelectItem>
-                  {forms.map((form) => (
-                    <SelectItem key={form.id} value={form.id}>
-                      {form.customName || form.name}
-                    </SelectItem>
-                  ))}
+                  {forms.map((form) => {
+                    const full = buildSocioeconomicFormLabel(form);
+                    const short = truncateLabel(full);
+                    return (
+                      <SelectItem key={form.id} value={form.id} textValue={full}>
+                        <TooltipProvider delayDuration={300}>
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <span className="block max-w-[min(40rem,70vw)] truncate">{short}</span>
+                            </TooltipTrigger>
+                            <TooltipContent className="max-w-md break-words">{full}</TooltipContent>
+                          </Tooltip>
+                        </TooltipProvider>
+                      </SelectItem>
+                    );
+                  })}
                 </SelectContent>
               </Select>
             </div>
@@ -1195,12 +1215,20 @@ const FormReports = () => {
               Principais indicadores socioeconômicos dos alunos
             </p>
             {/* Badge informativo com total de formulários */}
-            {indicesData.totalFormularios && (
+            {indicesData.totalFormularios != null && indicesData.totalFormularios > 0 && (
               <div className="mt-2">
                 <Badge variant="outline" className="text-sm">
                   <FileText className="h-3 w-3 mr-1" />
                   {indicesData.totalFormularios} formulário{indicesData.totalFormularios !== 1 ? 's' : ''} incluído{indicesData.totalFormularios !== 1 ? 's' : ''}
-                  {indicesData.totalRespostas && ` | ${indicesData.totalRespostas} respostas`}
+                  {(() => {
+                    const alunos = indicesData.totalAlunos ?? indicesData.totalRespostas;
+                    const brutas = indicesData.totalRespostasBrutas;
+                    if (alunos == null) return null;
+                    if (brutas != null && brutas !== alunos) {
+                      return ` | ${alunos} aluno${alunos !== 1 ? 's' : ''} (${brutas} respostas)`;
+                    }
+                    return ` | ${alunos} aluno${alunos !== 1 ? 's' : ''}`;
+                  })()}
                 </Badge>
               </div>
             )}
