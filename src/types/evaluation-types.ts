@@ -238,6 +238,8 @@ export interface Evaluation {
     created_at?: string; // Campo alternativo
     updatedAt?: string;
     updated_at?: string; // Campo alternativo
+    /** Quantidade de formulários físicos gerados (listagem). */
+    physical_forms_count?: number;
     createdBy?: Author;
     created_by?: Author; // Campo alternativo
     startDateTime?: string; // Data de início quando ativada

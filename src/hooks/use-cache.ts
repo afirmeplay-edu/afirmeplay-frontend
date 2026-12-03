@@ -195,6 +195,9 @@ export function useEvaluations(params: {
   model?: string;
   grade_id?: string;
   created_by?: string;
+  sort?: string;
+  order?: string;
+  types?: string;
 } = {}) {
   // ✅ CORREÇÃO: Usar useRef para rastrear os parâmetros anteriores (deve ser chamado antes de useCache)
   const prevParamsRef = useRef<string>('');
@@ -210,7 +213,10 @@ export function useEvaluations(params: {
       type: params.type,
       model: params.model,
       grade_id: params.grade_id,
-      created_by: params.created_by
+      created_by: params.created_by,
+      sort: params.sort,
+      order: params.order,
+      types: params.types,
     });
   }, [
     params.page,
@@ -220,7 +226,10 @@ export function useEvaluations(params: {
     params.type,
     params.model,
     params.grade_id,
-    params.created_by
+    params.created_by,
+    params.sort,
+    params.order,
+    params.types,
   ]);
   
   // ✅ CORREÇÃO: Calcular cacheKey de forma estável

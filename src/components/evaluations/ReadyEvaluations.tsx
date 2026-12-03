@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Search, Eye, Pencil, Trash2, ChevronLeft, ChevronRight, RefreshCw, Play, MoreVertical, FileText, Layers } from "lucide-react";
+import { Search, Eye, Pencil, Trash2, ChevronLeft, ChevronRight, RefreshCw, Play, MoreVertical, FileText, Layers, ArrowUpDown } from "lucide-react";
 import { useNavigate, useNavigationType } from "react-router-dom";
 import { useToast } from "@/hooks/use-toast";
 import { api } from "@/lib/api";
@@ -51,7 +51,13 @@ import {
   isEvaluationApplied,
   saveEvaluationsListContext,
   peekEvaluationsListContext,
+  peekEvaluationsSort,
+  saveEvaluationsSort,
+  clearEvaluationsSort,
+  DEFAULT_EVALUATIONS_SORT,
   type EvaluationsListFilters,
+  type EvaluationsSortOption,
+  type EvaluationsSortState,
 } from "./evaluationListUtils";
 import {
   EvaluationListFilterShell,
@@ -100,6 +106,17 @@ const EVALUATION_MODE_OPTIONS = [
   { id: "physical", label: "Física" },
   { id: "subjective", label: "Subjetiva" },
 ] as const;
+
+const EVALUATION_SORT_OPTIONS: Array<{
+  id: EvaluationsSortOption;
+  label: string;
+  order: "asc" | "desc";
+}> = [
+  { id: "created_at", label: "Data de criação", order: "desc" },
+  { id: "title", label: "Nome", order: "asc" },
+  { id: "physical_forms_count", label: "Provas geradas", order: "desc" },
+  { id: "updated_at", label: "Data de modificação", order: "desc" },
+];
 
 const DEFAULT_LIST_FILTERS: EvaluationsListFilters = {
   subject: "all",
@@ -268,6 +285,8 @@ const EvaluationsTable = ({
   showMyEvaluations,
   onPageChange,
   onFilterChange,
+  sortBy,
+  onSortChange,
   onSearchChange,
   onSelectAll,
   onSelectOne,
@@ -289,6 +308,8 @@ const EvaluationsTable = ({
   isLoading: boolean;
   searchTerm: string;
   filters: FiltersData;
+  sortBy: EvaluationsSortOption;
+  onSortChange: (value: EvaluationsSortOption) => void;
   selectedIds: string[];
   currentPage: number;
   itemsPerPage: number;
@@ -416,6 +437,35 @@ const EvaluationsTable = ({
               </Button>
             )}
           </>
+        }
+        aside={
+          <div className="flex w-full items-center gap-2 rounded-lg border border-primary/30 bg-primary/15 px-2.5 py-1.5 shadow-sm sm:w-auto dark:bg-primary/20">
+            <ArrowUpDown className="h-4 w-4 shrink-0 text-primary" aria-hidden />
+            <span className="hidden text-xs font-semibold uppercase tracking-wide text-primary sm:inline">
+              Ordenar
+            </span>
+            <Select
+              value={sortBy}
+              onValueChange={(value) => onSortChange(value as EvaluationsSortOption)}
+            >
+              <SelectTrigger
+                aria-label="Ordenar avaliações"
+                className={cn(
+                  evaluationListFilterControlClass,
+                  "w-full border-primary/30 bg-background/95 sm:w-[200px]"
+                )}
+              >
+                <SelectValue placeholder="Ordenar por" />
+              </SelectTrigger>
+              <SelectContent>
+                {EVALUATION_SORT_OPTIONS.map((opt) => (
+                  <SelectItem key={opt.id} value={opt.id}>
+                    {opt.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
         }
       >
         <div className="relative min-w-0 flex-1">
@@ -867,6 +917,7 @@ export function ReadyEvaluations({
   })();
   const restoredListRef = useRef(restoredList);
 
+  const restoredSort = peekEvaluationsSort() ?? DEFAULT_EVALUATIONS_SORT;
   const [searchTerm, setSearchTerm] = useState(restoredList?.searchTerm ?? "");
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [evaluationToDelete, setEvaluationToDelete] = useState<string | null>(null);
@@ -875,6 +926,7 @@ export function ReadyEvaluations({
   const [filters, setFilters] = useState<EvaluationsListFilters>(
     restoredList?.filters ?? DEFAULT_LIST_FILTERS
   );
+  const [sortState, setSortState] = useState<EvaluationsSortState>(restoredSort);
   const [startModalOpen, setStartModalOpen] = useState(false);
   const [selectedEvaluationToStart, setSelectedEvaluationToStart] = useState<Evaluation | null>(null);
   const [forceUpdate, setForceUpdate] = useState(0); // Forçar re-render após exclusão
@@ -926,8 +978,10 @@ export function ReadyEvaluations({
     ),
     ...(filters.subject !== 'all' && { subject_id: filters.subject }),
     ...(filters.model !== 'all' && { model: filters.model }),
-    ...(filters.grade !== 'all' && { grade_id: filters.grade })
-  }), [showMyEvaluations, user?.id, currentPage, itemsPerPage, filters.subject, filters.type, filters.model, filters.grade]);
+    ...(filters.grade !== 'all' && { grade_id: filters.grade }),
+    sort: sortState.sort,
+    order: sortState.order,
+  }), [showMyEvaluations, user?.id, currentPage, itemsPerPage, filters.subject, filters.type, filters.model, filters.grade, sortState.sort, sortState.order]);
 
   // ✅ Hook para todas as avaliações (mesma rota para todos)
   // ✅ CORREÇÃO: Quando showMyEvaluations é true, buscar todas as avaliações sem paginação
@@ -1063,7 +1117,7 @@ export function ReadyEvaluations({
       return;
     }
     setCurrentPage(1);
-  }, [filtersString, showMyEvaluations]);
+  }, [filtersString, showMyEvaluations, sortState.sort, sortState.order]);
 
   useEffect(() => {
     const ctx = restoredListRef.current;
@@ -1316,6 +1370,17 @@ export function ReadyEvaluations({
     setCurrentPage(1);
   };
 
+  const handleSortChange = (value: EvaluationsSortOption) => {
+    const option = EVALUATION_SORT_OPTIONS.find((o) => o.id === value);
+    const next: EvaluationsSortState = {
+      sort: value,
+      order: option?.order ?? "desc",
+    };
+    setSortState(next);
+    saveEvaluationsSort(next);
+    setCurrentPage(1);
+  };
+
   const clearFilters = () => {
     setFilters({
       subject: 'all',
@@ -1325,6 +1390,8 @@ export function ReadyEvaluations({
       status: 'all',
       evaluationMode: 'all',
     });
+    setSortState(DEFAULT_EVALUATIONS_SORT);
+    clearEvaluationsSort();
   };
 
   const handleStartEvaluation = (evaluation: Evaluation) => {
@@ -1425,7 +1492,10 @@ export function ReadyEvaluations({
     }
   };
 
-  const hasActiveFilters = Object.values(filters).some(value => value !== 'all');
+  const hasActiveFilters =
+    Object.values(filters).some((value) => value !== "all") ||
+    sortState.sort !== DEFAULT_EVALUATIONS_SORT.sort ||
+    sortState.order !== DEFAULT_EVALUATIONS_SORT.order;
 
   const statusOptions = useMemo(() => {
     const set = new Set<string>();
@@ -1479,6 +1549,8 @@ export function ReadyEvaluations({
             isLoading={isAnyLoading}
             searchTerm={searchTerm}
             filters={filters}
+            sortBy={sortState.sort}
+            onSortChange={handleSortChange}
             selectedIds={selectedIds}
             currentPage={currentPage}
             itemsPerPage={itemsPerPage}
