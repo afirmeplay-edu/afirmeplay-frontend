@@ -6,6 +6,7 @@ import {
   drawRelatorioConsolidadoCoverPage,
   type RelatorioConsolidadoCoverParams,
 } from './drawCoverPage';
+import { buildCoverScopeData } from './buildCoverScopeData';
 import { buildSumarioSections } from './buildSumarioSections';
 import { drawRelatorioConsolidadoSumarioPage } from './drawSumarioPage';
 import { drawRelatorioConsolidadoApresentacaoPage } from './drawApresentacaoPage';
@@ -90,6 +91,10 @@ export async function generateRelatorioConsolidadoPdf(
     scopeLabel: opts.scopeLabel,
     year: opts.year,
     logo,
+    scope: buildCoverScopeData(opts.report, {
+      scopeLabel: opts.scopeLabel,
+      tituloAvaliacao: opts.tituloAvaliacao,
+    }),
   };
 
   drawRelatorioConsolidadoCoverPage(pdf, coverParams);
