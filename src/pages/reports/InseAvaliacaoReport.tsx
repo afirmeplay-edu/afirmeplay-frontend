@@ -11,7 +11,6 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 import {
   Dialog,
@@ -47,7 +46,7 @@ import {
 import { api } from '@/lib/api';
 import { useToast } from '@/hooks/use-toast';
 import { InseAvaliacaoFiltersApiService } from '@/services/inseAvaliacaoFiltersApi';
-import { InseEvaluationPicker } from '@/components/filters';
+import { InseEvaluationPicker, ResultsPeriodMonthYearPicker } from '@/components/filters';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import {
   buildSocioeconomicFormLabel,
@@ -64,28 +63,35 @@ import {
   urlToPngAsset,
 } from '@/utils/pdfCityBranding';
 import { formatDecimal1PtBr } from '@/utils/numberFormat';
+import { normalizeResultsPeriodYm } from '@/utils/resultsPeriod';
 
 // --- Tipos da API de resultados ---
 interface DisciplinaAluno {
   id: string;
   nome: string;
-  proficiencia: number;
-  nota: number;
-  nivel_proficiencia: string;
+  proficiencia: number | null;
+  nota: number | null;
+  nivel_proficiencia: string | null;
 }
 
 interface AlunoInseAvaliacao {
   id: string;
+  student_id?: string;
   nome_completo: string;
   disciplinas: DisciplinaAluno[];
-  proficiencia_media: number;
-  nota: number;
+  proficiencia_media: number | null;
+  nota: number | null;
   nivel_proficiencia: string | null;
   inse_valor: number;
   inse_nivel: number | null;
   inse_nivel_label: string;
   raca_cor: string | null;
   raca_cor_grupo: string | null;
+  avaliacao_usada?: {
+    id?: string | null;
+    titulo?: string | null;
+    data_aplicacao?: string | null;
+  } | null;
 }
 
 interface DistribuicaoInseItem {
@@ -158,6 +164,11 @@ interface InseAvaliacaoResultsResponse extends InseComparativos {
     total_nao_responderam?: number;
     porcentagem_participacao?: number;
     porcentagem_nao_responderam?: number;
+    total_com_prova?: number;
+    total_questionario_e_prova?: number;
+    participacao_numerador_label?: string;
+    participacao_denominador_label?: string;
+    prova_escopo_label?: string;
   };
   distribuicao_inse: Record<'1' | '2' | '3' | '4' | '5' | '6' | '7' | '8', DistribuicaoInseItem>;
   distribuicao_proficiencia: {
@@ -518,7 +529,9 @@ const InseAvaliacaoReport = () => {
   const [selectedState, setSelectedState] = useState<string>('all');
   const [selectedMunicipality, setSelectedMunicipality] = useState<string>('all');
   const [selectedForm, setSelectedForm] = useState<string>('');
-  const [selectedAvaliacao, setSelectedAvaliacao] = useState<string>('');
+  const [selectedAvaliacao, setSelectedAvaliacao] = useState<string>('all');
+  const [periodoInicio, setPeriodoInicio] = useState<string>('all');
+  const [periodoFim, setPeriodoFim] = useState<string>('all');
   const [selectedSchools, setSelectedSchools] = useState<string[]>([]);
   const [selectedGrades, setSelectedGrades] = useState<string[]>([]);
   const [selectedClasses, setSelectedClasses] = useState<string[]>([]);
@@ -625,7 +638,9 @@ const InseAvaliacaoReport = () => {
     if (selectedState !== 'all' && selectedMunicipality !== 'all') {
       setIsLoadingFilters(true);
       setSelectedForm('');
-      setSelectedAvaliacao('');
+      setSelectedAvaliacao('all');
+      setPeriodoInicio('all');
+      setPeriodoFim('all');
       setSelectedSchools([]);
       setSelectedGrades([]);
       setSelectedClasses([]);
@@ -651,20 +666,19 @@ const InseAvaliacaoReport = () => {
       setForms([]);
       setAvaliacoes([]);
       setSelectedForm('');
-      setSelectedAvaliacao('');
+      setSelectedAvaliacao('all');
       setSchools([]);
     }
   }, [selectedState, selectedMunicipality]);
 
-  // Formulário + Avaliação → escolas
+  // Formulário + Avaliação → escolas (avaliacao=all usa escolas do formulário)
   useEffect(() => {
     if (
       selectedState !== 'all' &&
       selectedMunicipality !== 'all' &&
       selectedForm &&
       selectedForm !== 'all' &&
-      selectedAvaliacao &&
-      selectedAvaliacao !== 'all'
+      selectedAvaliacao
     ) {
       setIsLoadingFilters(true);
       setSelectedSchools([]);
@@ -702,7 +716,6 @@ const InseAvaliacaoReport = () => {
       selectedForm &&
       selectedForm !== 'all' &&
       selectedAvaliacao &&
-      selectedAvaliacao !== 'all' &&
       selectedSchools.length > 0
     ) {
       setIsLoadingFilters(true);
@@ -748,7 +761,6 @@ const InseAvaliacaoReport = () => {
       selectedForm &&
       selectedForm !== 'all' &&
       selectedAvaliacao &&
-      selectedAvaliacao !== 'all' &&
       selectedSchools.length > 0 &&
       selectedGrades.length > 0
     ) {
@@ -805,7 +817,6 @@ const InseAvaliacaoReport = () => {
       !selectedForm ||
       selectedForm === 'all' ||
       !selectedAvaliacao ||
-      selectedAvaliacao === 'all' ||
       selectedSchools.length === 0
     ) {
       return;
@@ -813,6 +824,9 @@ const InseAvaliacaoReport = () => {
 
     setIsLoadingReport(true);
     if (page === 1) setReportData(null);
+
+    const periodoInicioNorm = normalizeResultsPeriodYm(periodoInicio);
+    const periodoFimNorm = normalizeResultsPeriodYm(periodoFim);
 
     const params: Record<string, string | number> = {
       state: selectedState,
@@ -825,6 +839,8 @@ const InseAvaliacaoReport = () => {
     if (selectedGrades.length > 0) params.serie = selectedGrades.join(',');
     if (selectedClasses.length > 0) params.turma = selectedClasses.join(',');
     if (selectedRacaCor !== 'all') params.raca_cor = selectedRacaCor;
+    if (periodoInicioNorm !== 'all') params.periodo_inicio = periodoInicioNorm;
+    if (periodoFimNorm !== 'all') params.periodo_fim = periodoFimNorm;
 
     const requestConfig =
       selectedMunicipality !== 'all'
@@ -860,6 +876,8 @@ const InseAvaliacaoReport = () => {
     selectedGrades,
     selectedClasses,
     selectedRacaCor,
+    periodoInicio,
+    periodoFim,
     toast,
   ]);
 
@@ -869,8 +887,7 @@ const InseAvaliacaoReport = () => {
       selectedMunicipality !== 'all' &&
       selectedForm !== '' &&
       selectedForm !== 'all' &&
-      selectedAvaliacao !== '' &&
-      selectedAvaliacao !== 'all' &&
+      Boolean(selectedAvaliacao) &&
       selectedSchools.length > 0;
     if (hasMinimum) {
       fetchReport(1);
@@ -886,6 +903,8 @@ const InseAvaliacaoReport = () => {
     selectedGrades,
     selectedClasses,
     selectedRacaCor,
+    periodoInicio,
+    periodoFim,
     fetchReport,
   ]);
 
@@ -904,7 +923,11 @@ const InseAvaliacaoReport = () => {
 
   const handleOpenPreview = useCallback(
     async (aluno: AlunoInseAvaliacao) => {
-      if (!reportData?.formId || !reportData?.avaliacaoId) return;
+      const avaliacaoIdEfetiva =
+        reportData?.avaliacaoId && reportData.avaliacaoId !== 'all'
+          ? reportData.avaliacaoId
+          : aluno.avaliacao_usada?.id || null;
+      if (!reportData?.formId || !avaliacaoIdEfetiva) return;
       setPreviewAluno(aluno);
       setPreviewOpen(true);
       setPreviewLoading(true);
@@ -919,11 +942,11 @@ const InseAvaliacaoReport = () => {
             requestConfigForForm
           ),
           EvaluationResultsApiService.getStudentDetailedResults(
-            reportData.avaliacaoId,
+            avaliacaoIdEfetiva,
             aluno.id,
             true
           ),
-          EvaluationApiService.getTestData(reportData.avaliacaoId),
+          EvaluationApiService.getTestData(avaliacaoIdEfetiva),
         ]);
         const formData =
           formRes.status === 'fulfilled' && formRes.value?.data
@@ -962,7 +985,11 @@ const InseAvaliacaoReport = () => {
 
   const handleExportAlunoPdf = useCallback(
     async (aluno: AlunoInseAvaliacao, indexOnPage: number) => {
-      if (!reportData?.formId || !reportData?.avaliacaoId) return;
+      const avaliacaoIdEfetiva =
+        reportData?.avaliacaoId && reportData.avaliacaoId !== 'all'
+          ? reportData.avaliacaoId
+          : aluno.avaliacao_usada?.id || null;
+      if (!reportData?.formId || !avaliacaoIdEfetiva) return;
       const key = `${aluno.nome_completo}-${indexOnPage}`;
       try {
         setDownloadingAluno(key);
@@ -972,11 +999,11 @@ const InseAvaliacaoReport = () => {
             requestConfigForForm
           ),
           EvaluationResultsApiService.getStudentDetailedResults(
-            reportData.avaliacaoId,
+            avaliacaoIdEfetiva,
             aluno.id,
             true
           ),
-          EvaluationApiService.getTestData(reportData.avaliacaoId),
+          EvaluationApiService.getTestData(avaliacaoIdEfetiva),
         ]);
         const formData =
           formRes.status === 'fulfilled' && formRes.value?.data ? formRes.value.data : null;
@@ -1087,7 +1114,10 @@ const InseAvaliacaoReport = () => {
           const alunoLines: { label: string; value: string }[] = [
             { label: 'Município: ', value: municipioName },
             { label: 'Formulário: ', value: formData.formTitle ?? reportData.formTitle },
-            { label: 'Avaliação: ', value: reportData.avaliacaoTitulo },
+            {
+              label: 'Avaliação: ',
+              value: aluno.avaliacao_usada?.titulo || reportData.avaliacaoTitulo,
+            },
             { label: 'Aluno: ', value: formData.userName ?? aluno.nome_completo },
           ];
           alunoLines.forEach(({ label, value }) => {
@@ -1210,7 +1240,7 @@ const InseAvaliacaoReport = () => {
           y = drawCenteredLabeledValue(
             doc,
             'Avaliação: ',
-            reportData.avaliacaoTitulo,
+            aluno.avaliacao_usada?.titulo || reportData.avaliacaoTitulo,
             centerX,
             y,
             contentMaxW,
@@ -1419,8 +1449,7 @@ const InseAvaliacaoReport = () => {
       selectedMunicipality !== 'all' &&
       selectedForm &&
       selectedForm !== 'all' &&
-      selectedAvaliacao &&
-      selectedAvaliacao !== 'all' &&
+      Boolean(selectedAvaliacao) &&
       selectedSchools.length > 0;
     if (!reportData || !hasMin) return;
     try {
@@ -1570,10 +1599,22 @@ const InseAvaliacaoReport = () => {
               ? schoolNames.join(', ')
               : `${schoolNames.length} escolas`;
 
+        const periodoPdf =
+          (reportData.filtros?.periodo_label as string | undefined) ||
+          (() => {
+            const ini = normalizeResultsPeriodYm(periodoInicio);
+            const fim = normalizeResultsPeriodYm(periodoFim);
+            if (ini === 'all' && fim === 'all') return undefined;
+            return `Início ${ini !== 'all' ? ini : '—'} · Fim ${fim !== 'all' ? fim : '—'}`;
+          })();
+        const periodoPdfLabel = periodoPdf
+          ? `${periodoPdf} (somente avaliações)`
+          : undefined;
         const rows: Array<{ label: string; value: string | undefined }> = [
           { label: 'MUNICÍPIO:', value: municipioName || undefined },
           { label: 'FORMULÁRIO:', value: reportData.formTitle || undefined },
           { label: 'AVALIAÇÃO:', value: reportData.avaliacaoTitulo || undefined },
+          { label: 'PERÍODO DAS AVALIAÇÕES:', value: periodoPdfLabel },
           { label: 'ESCOLAS:', value: escolasValue },
         ];
 
@@ -1672,7 +1713,7 @@ const InseAvaliacaoReport = () => {
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(11);
       doc.setTextColor(...textMuted);
-      doc.text('Total de participação', cardX1 + cardPad, y + 12);
+      doc.text('Participação (Q × prova)', cardX1 + cardPad, y + 12);
       doc.text('Proficiência Média', cardX2 + cardPad, y + 12);
       doc.text('INSE Médio', cardX3 + cardPad, y + 12);
 
@@ -1681,18 +1722,20 @@ const InseAvaliacaoReport = () => {
       doc.setTextColor(...textDark);
       const totalResp = resumo?.total_alunos_questionario ?? 0;
       const totalRec = resumo?.total_receberam_formulario ?? totalResp;
+      const totalProva = resumo?.total_com_prova ?? 0;
       const faltantes = totalRec - totalResp;
-      doc.text(String(totalResp), cardX1 + cardPad, y + 28);
+      doc.text(`${totalResp}/${totalRec}`, cardX1 + cardPad, y + 28);
       const profMedia = formatReportMetric(resumo?.media_proficiencia_escopo);
       doc.text(profMedia, cardX2 + cardPad, y + 28);
       const inseMed = formatReportMetric(resumo?.inse_medio);
       doc.text(inseMed, cardX3 + cardPad, y + 28);
 
       doc.setFont('helvetica', 'normal');
-      doc.setFontSize(9);
+      doc.setFontSize(8);
       doc.setTextColor(...textMuted);
-      doc.text(`Realizado: ${totalResp}`, cardX1 + cardPad, y + 35);
-      doc.text(`Faltantes: ${faltantes}`, cardX1 + cardPad, y + 40);
+      doc.text(`Questionário: ${totalResp}/${totalRec}`, cardX1 + cardPad, y + 35);
+      doc.text(`Prova no recorte: ${totalProva}`, cardX1 + cardPad, y + 40);
+      doc.text(`Sem formulário: ${faltantes}`, cardX1 + cardPad, y + 45);
       if (resumo?.porcentagem_participacao != null) {
         const pctVal = Number(resumo.porcentagem_participacao).toFixed(1);
         const badgeW1 = Math.min(cardWidth - cardPad * 2, doc.getTextWidth(`${pctVal}%`) + 12);
@@ -2109,6 +2152,7 @@ const InseAvaliacaoReport = () => {
       const head = [
         '#',
         'Aluno',
+        'Avaliação\nusada',
         ...disciplinasAvaliacao.map((d) => shortDisciplinePdfHeader(d.nome)),
         'Prof.\nMéd.',
         'Nota',
@@ -2122,6 +2166,13 @@ const InseAvaliacaoReport = () => {
           ? [['Nenhum aluno no escopo.']]
           : alunosData.map((aluno, idx) => {
               const rowNum = pagination ? (pagination.page - 1) * pagination.limit + idx + 1 : idx + 1;
+              const avaliacaoUsada = aluno.avaliacao_usada
+                ? `${aluno.avaliacao_usada.titulo || '—'}${
+                    aluno.avaliacao_usada.data_aplicacao
+                      ? `\n${aluno.avaliacao_usada.data_aplicacao}`
+                      : ''
+                  }`
+                : '—';
               const profs = disciplinasAvaliacao.map((d) => {
                 const disc = aluno.disciplinas?.find((x) => x.id === d.id);
                 return disc != null ? formatReportMetric(disc.proficiencia) : '—';
@@ -2129,6 +2180,7 @@ const InseAvaliacaoReport = () => {
               return [
                 String(rowNum),
                 formatStudentNameForPdf(aluno.nome_completo, 26),
+                avaliacaoUsada,
                 ...profs,
                 formatReportMetric(aluno.proficiencia_media),
                 formatReportMetric(aluno.nota),
@@ -2140,7 +2192,7 @@ const InseAvaliacaoReport = () => {
               ];
             });
 
-      const nivelColIndex = 4 + disciplinasAvaliacao.length;
+      const nivelColIndex = 5 + disciplinasAvaliacao.length;
       const inseColIndex = head.length - 1;
       const INSE_TABLE_RGB: Record<string, { bg: [number, number, number]; text: [number, number, number] }> = {
         '8': { bg: [46, 16, 101], text: [255, 255, 255] },
@@ -2402,6 +2454,8 @@ const InseAvaliacaoReport = () => {
     selectedSchools,
     schools,
     municipalities,
+    periodoInicio,
+    periodoFim,
     toast,
   ]);
 
@@ -2410,8 +2464,7 @@ const InseAvaliacaoReport = () => {
     selectedMunicipality !== 'all' &&
     selectedForm &&
     selectedForm !== 'all' &&
-    selectedAvaliacao &&
-    selectedAvaliacao !== 'all' &&
+    Boolean(selectedAvaliacao) &&
     selectedSchools.length > 0;
 
   const resumo = reportData?.resumo;
@@ -2591,6 +2644,8 @@ const InseAvaliacaoReport = () => {
               municipio={selectedMunicipality}
               value={selectedAvaliacao}
               onChange={setSelectedAvaliacao}
+              allowAll
+              allLabel="Todas"
               estadoLabel={states.find((s) => s.id === selectedState)?.name}
               municipioLabel={municipalities.find((m) => m.id === selectedMunicipality)?.name}
               initialSerieFiltro={selectedGrades.length === 1 ? selectedGrades[0] : undefined}
@@ -2601,9 +2656,29 @@ const InseAvaliacaoReport = () => {
                   ? 'Carregando...'
                   : avaliacoes.length === 0 && selectedMunicipality !== 'all'
                     ? 'Nenhuma avaliação'
-                    : 'Selecione a avaliação'
+                    : 'Todas (última prova do aluno)'
               }
             />
+            <div className="space-y-2 md:col-span-2">
+              <p className="text-sm font-medium">Período das avaliações</p>
+              <p className="text-xs text-muted-foreground -mt-1">
+                Filtra só a data de aplicação das provas. O questionário não é filtrado por data.
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <ResultsPeriodMonthYearPicker
+                  label="Início (mês/ano)"
+                  value={periodoInicio}
+                  onChange={setPeriodoInicio}
+                  disabled={isLoadingFilters || selectedState === 'all' || selectedMunicipality === 'all'}
+                />
+                <ResultsPeriodMonthYearPicker
+                  label="Fim (mês/ano)"
+                  value={periodoFim}
+                  onChange={setPeriodoFim}
+                  disabled={isLoadingFilters || selectedState === 'all' || selectedMunicipality === 'all'}
+                />
+              </div>
+            </div>
             <div className="space-y-2">
               <label className="text-sm font-medium">Escola(s) *</label>
               <FormMultiSelect
@@ -2700,7 +2775,7 @@ const InseAvaliacaoReport = () => {
                 <CardContent className="pt-6">
                   <div className="flex items-start justify-between">
                     <div>
-                      <p className="text-sm text-muted-foreground">Total de participação</p>
+                      <p className="text-sm text-muted-foreground">Participação</p>
                       <p className="text-2xl font-bold mt-1">
                         {resumo?.total_alunos_questionario ?? 0}
                         {resumo?.total_receberam_formulario != null && (
@@ -2710,11 +2785,23 @@ const InseAvaliacaoReport = () => {
                         )}
                       </p>
                       <p className="text-xs text-muted-foreground mt-2">
-                        Responderam / receberam o formulário
+                        Numerador: {resumo?.participacao_numerador_label ?? 'Responderam o questionário'}
                       </p>
+                      <p className="text-xs text-muted-foreground">
+                        Denominador: {resumo?.participacao_denominador_label ?? 'Receberam o formulário'}
+                      </p>
+                      {resumo?.total_com_prova != null && (
+                        <p className="text-xs text-muted-foreground mt-2">
+                          {resumo?.prova_escopo_label ?? 'Têm prova no recorte (regular + ADAP 1/2)'}
+                          : {resumo.total_com_prova}
+                          {resumo.total_questionario_e_prova != null && (
+                            <> · com questionário e prova: {resumo.total_questionario_e_prova}</>
+                          )}
+                        </p>
+                      )}
                       {resumo?.porcentagem_participacao != null && (
                         <p className="text-xs font-medium mt-1 text-primary">
-                          {Number(resumo.porcentagem_participacao).toFixed(1)}% de participação
+                          {Number(resumo.porcentagem_participacao).toFixed(1)}% de participação no questionário
                         </p>
                       )}
                     </div>
@@ -3090,6 +3177,9 @@ const InseAvaliacaoReport = () => {
               </CardTitle>
               <CardDescription>
                 Alunos no escopo dos filtros — {reportData.formTitle} × {reportData.avaliacaoTitulo}
+                {reportData.filtros?.periodo_label
+                  ? ` · Período das avaliações ${reportData.filtros.periodo_label}`
+                  : ''}
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -3099,6 +3189,7 @@ const InseAvaliacaoReport = () => {
                     <TableRow className="bg-primary text-primary-foreground hover:bg-primary/90">
                       <TableHead className="text-primary-foreground font-medium w-12">#</TableHead>
                       <TableHead className="text-primary-foreground font-medium">Aluno</TableHead>
+                      <TableHead className="text-primary-foreground font-medium min-w-[180px]">Avaliação usada</TableHead>
                       {disciplinasAvaliacao.map((d) => (
                         <TableHead key={d.id} className="text-primary-foreground font-medium">
                           Proficiência {d.nome}
@@ -3116,7 +3207,7 @@ const InseAvaliacaoReport = () => {
                   <TableBody>
                     {alunosData.length === 0 ? (
                       <TableRow>
-                        <TableCell colSpan={10 + disciplinasAvaliacao.length} className="text-center py-8 text-muted-foreground">
+                        <TableCell colSpan={11 + disciplinasAvaliacao.length} className="text-center py-8 text-muted-foreground">
                           Nenhum aluno no escopo.
                         </TableCell>
                       </TableRow>
@@ -3129,16 +3220,36 @@ const InseAvaliacaoReport = () => {
                           <TableRow key={key}>
                             <TableCell className="font-medium">{rowNum}</TableCell>
                             <TableCell>{aluno.nome_completo}</TableCell>
+                            <TableCell className="text-sm">
+                              {aluno.avaliacao_usada?.titulo ? (
+                                <div className="space-y-0.5">
+                                  <div className="font-medium leading-snug">{aluno.avaliacao_usada.titulo}</div>
+                                  {aluno.avaliacao_usada.data_aplicacao && (
+                                    <div className="text-xs text-muted-foreground">
+                                      {aluno.avaliacao_usada.data_aplicacao}
+                                    </div>
+                                  )}
+                                </div>
+                              ) : (
+                                <span className="text-muted-foreground">—</span>
+                              )}
+                            </TableCell>
                             {disciplinasAvaliacao.map((d) => {
                               const disc = aluno.disciplinas?.find((x) => x.id === d.id);
                               return (
                                 <TableCell key={d.id}>
-                                  {disc != null ? formatReportMetric(disc.proficiencia) : '—'}
+                                  {disc?.proficiencia != null ? formatReportMetric(disc.proficiencia) : '—'}
                                 </TableCell>
                               );
                             })}
-                            <TableCell>{formatReportMetric(aluno.proficiencia_media)}</TableCell>
-                            <TableCell>{formatReportMetric(aluno.nota)}</TableCell>
+                            <TableCell>
+                              {aluno.proficiencia_media != null
+                                ? formatReportMetric(aluno.proficiencia_media)
+                                : '—'}
+                            </TableCell>
+                            <TableCell>
+                              {aluno.nota != null ? formatReportMetric(aluno.nota) : '—'}
+                            </TableCell>
                             <TableCell className="text-center">
                               <div className="flex justify-center">
                                 <Badge className={getProficienciaBadgeClass(aluno.nivel_proficiencia ?? '—')}>
