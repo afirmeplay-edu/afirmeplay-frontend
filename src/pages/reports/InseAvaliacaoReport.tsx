@@ -46,7 +46,12 @@ import {
 import { api } from '@/lib/api';
 import { useToast } from '@/hooks/use-toast';
 import { InseAvaliacaoFiltersApiService } from '@/services/inseAvaliacaoFiltersApi';
-import { InseEvaluationPicker, ResultsPeriodMonthYearPicker } from '@/components/filters';
+import { AlunosFiltroSelect, InseEvaluationPicker, ResultsPeriodMonthYearPicker } from '@/components/filters';
+import {
+  labelResultadosAlunosFiltro,
+  RESULTADOS_ALUNOS_FILTRO_PADRAO,
+  type ResultadosAlunosFiltro,
+} from '@/constants/resultadosAlunosFiltro';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import {
   buildSocioeconomicFormLabel,
@@ -156,6 +161,10 @@ interface InseAvaliacaoResultsResponse extends InseComparativos {
   avaliacaoId: string;
   avaliacaoTitulo: string;
   filtros?: Record<string, string>;
+  filtros_aplicados?: {
+    alunos?: string;
+  };
+  filtros_alunos_opcoes?: string[];
   resumo: {
     total_alunos_questionario: number;
     media_proficiencia_escopo: number;
@@ -536,6 +545,9 @@ const InseAvaliacaoReport = () => {
   const [selectedGrades, setSelectedGrades] = useState<string[]>([]);
   const [selectedClasses, setSelectedClasses] = useState<string[]>([]);
   const [selectedRacaCor, setSelectedRacaCor] = useState<string>('all');
+  const [selectedAlunos, setSelectedAlunos] = useState<ResultadosAlunosFiltro>(
+    RESULTADOS_ALUNOS_FILTRO_PADRAO
+  );
 
   const [states, setStates] = useState<Array<{ id: string; name: string }>>([]);
   const [municipalities, setMunicipalities] = useState<Array<{ id: string; name: string }>>([]);
@@ -832,6 +844,7 @@ const InseAvaliacaoReport = () => {
       state: selectedState,
       municipio: selectedMunicipality,
       avaliacao: selectedAvaliacao,
+      alunos: selectedAlunos,
       page,
       limit,
     };
@@ -876,6 +889,7 @@ const InseAvaliacaoReport = () => {
     selectedGrades,
     selectedClasses,
     selectedRacaCor,
+    selectedAlunos,
     periodoInicio,
     periodoFim,
     toast,
@@ -903,6 +917,7 @@ const InseAvaliacaoReport = () => {
     selectedGrades,
     selectedClasses,
     selectedRacaCor,
+    selectedAlunos,
     periodoInicio,
     periodoFim,
     fetchReport,
@@ -1616,6 +1631,12 @@ const InseAvaliacaoReport = () => {
           { label: 'AVALIAÇÃO:', value: reportData.avaliacaoTitulo || undefined },
           { label: 'PERÍODO DAS AVALIAÇÕES:', value: periodoPdfLabel },
           { label: 'ESCOLAS:', value: escolasValue },
+          {
+            label: 'ALUNOS:',
+            value: labelResultadosAlunosFiltro(
+              reportData.filtros_aplicados?.alunos ?? reportData.filtros?.alunos ?? selectedAlunos
+            ),
+          },
         ];
 
         doc.setFontSize(9);
@@ -2456,6 +2477,7 @@ const InseAvaliacaoReport = () => {
     municipalities,
     periodoInicio,
     periodoFim,
+    selectedAlunos,
     toast,
   ]);
 
@@ -2712,6 +2734,11 @@ const InseAvaliacaoReport = () => {
                 }
               />
             </div>
+            <AlunosFiltroSelect
+              value={selectedAlunos}
+              onChange={setSelectedAlunos}
+              disabled={isLoadingFilters || isLoadingReport}
+            />
             <div className="space-y-2">
               <label className="text-sm font-medium">Raça/Cor</label>
               <Select
