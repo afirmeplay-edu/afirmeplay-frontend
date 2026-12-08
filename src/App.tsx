@@ -167,6 +167,15 @@ const AtaSalaPage = React.lazy(() => import("@/pages/documents/AtaSalaPage"));
 const FolhaRascunhoPage = React.lazy(() => import("@/pages/documents/FolhaRascunhoPage"));
 const TermoCompromissoPage = React.lazy(() => import("@/pages/documents/TermoCompromissoPage"));
 const EtiquetasPage = React.lazy(() => import("@/pages/documents/EtiquetasPage"));
+const FormacaoContinuadaFormacoesPage = React.lazy(
+  () => import("@/pages/formacao-continuada/FormacoesPage")
+);
+const FormacaoContinuadaProfissionaisPage = React.lazy(
+  () => import("@/pages/formacao-continuada/ProfissionaisPage")
+);
+const FormacaoContinuadaFrequenciaPage = React.lazy(
+  () => import("@/pages/formacao-continuada/FrequenciaPage")
+);
 const StudentAgenda = React.lazy(() => import("@/pages/agenda/StudentAgendaOptimized"));
 const AdminAgenda = React.lazy(() => import("@/pages/agenda/AdminAgendaOptimized"));
 const IdebCalculatorPage = React.lazy(() => import("@/pages/reports/IdebCalculatorPage"));
@@ -359,6 +368,36 @@ const App = () => {
               <Route path="/app/documentos/folha-rascunho" element={<PrivateRoute><FolhaRascunhoPage /></PrivateRoute>} />
               <Route path="/app/documentos/termo-compromisso" element={<PrivateRoute><TermoCompromissoPage /></PrivateRoute>} />
               <Route path="/app/documentos/etiquetas" element={<PrivateRoute><EtiquetasPage /></PrivateRoute>} />
+              <Route
+                path="/app/formacao-continuada/formacoes"
+                element={
+                  <PrivateRoute>
+                    <RoleRoute allowed={["admin", "tecadm"]}>
+                      <FormacaoContinuadaFormacoesPage />
+                    </RoleRoute>
+                  </PrivateRoute>
+                }
+              />
+              <Route
+                path="/app/formacao-continuada/profissionais"
+                element={
+                  <PrivateRoute>
+                    <RoleRoute allowed={["admin", "tecadm"]}>
+                      <FormacaoContinuadaProfissionaisPage />
+                    </RoleRoute>
+                  </PrivateRoute>
+                }
+              />
+              <Route
+                path="/app/formacao-continuada/frequencia"
+                element={
+                  <PrivateRoute>
+                    <RoleRoute allowed={["admin", "tecadm"]}>
+                      <FormacaoContinuadaFrequenciaPage />
+                    </RoleRoute>
+                  </PrivateRoute>
+                }
+              />
               <Route path="/app/certificados" element={<PrivateRoute><Certificates /></PrivateRoute>} />
               <Route path="/app/certificados/gerar" element={<PrivateRoute><CertificateGeneratePage /></PrivateRoute>} />
               <Route path="/app/torneio/:torneioId" element={<PrivateRoute><TorneioExecucao /></PrivateRoute>} />
