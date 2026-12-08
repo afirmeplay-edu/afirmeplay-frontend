@@ -412,6 +412,26 @@ export default function Sidebar({ onMobileMenuClose, isMobileOpen = false }: Sid
       ]
     },
     {
+      name: "Formação continuada",
+      role: ["admin", "tecadm", "diretor", "coordenador", "professor"],
+      links: [
+        {
+          icon: GraduationCap,
+          label: "Formação continuada",
+          role: ["admin", "tecadm", "diretor", "coordenador", "professor"],
+          children: [
+            { icon: LayoutDashboard, label: "Visão geral", href: "/app/formacao-continuada", role: ["admin", "tecadm", "diretor", "coordenador", "professor"] },
+            { icon: BookOpen, label: "Formações", href: "/app/formacao-continuada/formacoes", role: ["admin", "tecadm", "diretor", "coordenador", "professor"] },
+            { icon: Users2, label: "Profissionais", role: ["admin", "tecadm", "diretor", "coordenador", "professor"] },
+            { icon: ClipboardCheck, label: "Frequência", role: ["admin", "tecadm", "diretor", "coordenador", "professor"] },
+            { icon: FileBarChart, label: "Relatórios", role: ["admin", "tecadm", "diretor", "coordenador", "professor"] },
+            { icon: Award, label: "Certificados", role: ["admin", "tecadm", "diretor", "coordenador", "professor"] },
+            { icon: FileCheck, label: "Histórico", role: ["admin", "tecadm", "diretor", "coordenador", "professor"] },
+          ],
+        },
+      ],
+    },
+    {
       name: "Atividades",
       role: ["admin", "professor", "diretor", "coordenador", "aluno", "tecadm"],
       links: [

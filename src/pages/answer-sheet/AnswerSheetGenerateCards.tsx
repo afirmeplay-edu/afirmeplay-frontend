@@ -2177,8 +2177,11 @@ export default function AnswerSheetGenerateCards() {
     <div className="space-y-8 pb-12">
       <div className="relative overflow-hidden rounded-2xl border bg-gradient-to-br from-primary/5 via-background to-primary/5 p-6 md:p-8">
         <div className="relative z-10">
-          <h1 className="text-2xl font-bold tracking-tight md:text-3xl">Gerar cartões resposta</h1>
-          <p className="mt-1 text-muted-foreground">
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight flex flex-wrap items-center gap-2 sm:gap-3">
+            <FileText className="w-7 h-7 sm:w-8 sm:h-8 text-primary shrink-0" />
+            Gerar cartões resposta
+          </h1>
+          <p className="text-muted-foreground text-sm sm:text-base">
             Escolha um gabarito cadastrado e o escopo para gerar os cartões em PDF, ou baixe novamente os cartões já gerados.
           </p>
         </div>

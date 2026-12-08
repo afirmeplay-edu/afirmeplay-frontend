@@ -56,6 +56,11 @@ import {
 } from "@/components/ui/form";
 import { extractCreatedId, isSpecialEducationClass } from "@/lib/subturma";
 
+const gradeExtrasSchema = z.object({
+  room: z.string().optional(),
+  capacity: z.string().optional(),
+});
+
 // Schema de validação
 const classSchema = z
   .object({
@@ -66,16 +71,14 @@ const classSchema = z
   selectedLetters: z.array(z.string()).optional(),
   selectedNumbers: z.array(z.string()).optional(),
   educationStageId: z.string().min(1, "Selecione um curso"),
-  /** Uma série (obrigatória se `batchGradeIds` estiver vazio). */
-  gradeId: z.string().optional(),
-  /** Várias séries: combina com letras/números/lista (exceto nome completo por linha e nome personalizado único). */
+  /** Séries selecionadas (múltipla escolha obrigatória). */
   batchGradeIds: z.array(z.string()).default([]),
   description: z.string().optional(),
-  capacity: z.string().optional(),
   shift: z.enum(['morning', 'afternoon', 'evening', 'full'], {
     required_error: "Selecione um turno",
   }),
-  room: z.string().optional(),
+  /** Sala e capacidade por série (`gradeId` → valores). */
+  gradeExtras: z.record(gradeExtrasSchema).default({}),
   /** Modo `lines`: texto com uma turma por linha (lote). */
   batchLines: z.string().optional(),
   /** Se true, cada linha é o nome completo; se false, prefixa com o nome da série. */
@@ -83,17 +86,37 @@ const classSchema = z
 })
   .superRefine((data, ctx) => {
     const batch = data.batchGradeIds ?? [];
-    const single = (data.gradeId ?? "").trim();
-    if (batch.length === 0 && !single) {
+    if (batch.length === 0) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        message: "Selecione uma série ou marque uma ou mais séries em lote",
-        path: ["gradeId"],
+        message: "Selecione ao menos uma série",
+        path: ["batchGradeIds"],
+      });
+    }
+    if (data.nameType === "lines" && data.linesAreFullNames && batch.length !== 1) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Com nome completo por linha, selecione exatamente uma série",
+        path: ["batchGradeIds"],
       });
     }
   });
 
 type ClassFormValues = z.infer<typeof classSchema>;
+type GradeExtras = z.infer<typeof gradeExtrasSchema>;
+
+function isCourseSchoolLinkError(message?: string): boolean {
+  if (!message) return false;
+  const normalized = message
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+  return (
+    normalized.includes("curso nao vinculado") ||
+    normalized.includes("nao vinculado a escola") ||
+    normalized.includes("vincule o curso")
+  );
+}
 
 interface EducationStage {
   id: string;
@@ -159,28 +182,40 @@ async function createClassesInBatch(
   previews: ClassPreview[],
   data: ClassFormValues,
   schoolId: string
-): Promise<{ fulfilled: number; rejected: number; firstError?: string; created: CreatedClassRef[]; missingIds: number }> {
-  const payloads: ClassCreatePayload[] = previews.map((classPreview) => ({
-    name: classPreview.apiName,
-    school_id: schoolId,
-    grade_id: classPreview.gradeId,
-    description: data.description?.trim() ? data.description.trim() : undefined,
-    capacity: (() => {
-      if (!data.capacity?.trim()) return undefined;
-      const n = parseInt(data.capacity, 10);
-      return Number.isFinite(n) ? n : undefined;
-    })(),
-    shift:
-      (
-        {
-          morning: "Manhã",
-          afternoon: "Tarde",
-          evening: "Noturno",
-          full: "Integral",
-        } as Record<string, string>
-      )[data.shift] ?? data.shift,
-    room: data.room?.trim() ? data.room.trim() : undefined,
-  }));
+): Promise<{
+  fulfilled: number;
+  rejected: number;
+  firstError?: string;
+  linkError?: boolean;
+  created: CreatedClassRef[];
+  missingIds: number;
+}> {
+  const payloads: ClassCreatePayload[] = previews.map((classPreview) => {
+    const extras = data.gradeExtras?.[classPreview.gradeId];
+    const capacityRaw = extras?.capacity?.trim() || classPreview.capacity?.trim();
+    const roomRaw = extras?.room?.trim() || classPreview.room?.trim();
+    return {
+      name: classPreview.apiName,
+      school_id: schoolId,
+      grade_id: classPreview.gradeId,
+      description: data.description?.trim() ? data.description.trim() : undefined,
+      capacity: (() => {
+        if (!capacityRaw) return undefined;
+        const n = parseInt(capacityRaw, 10);
+        return Number.isFinite(n) ? n : undefined;
+      })(),
+      shift:
+        (
+          {
+            morning: "Manhã",
+            afternoon: "Tarde",
+            evening: "Noturno",
+            full: "Integral",
+          } as Record<string, string>
+        )[data.shift] ?? data.shift,
+      room: roomRaw || undefined,
+    };
+  });
 
   const results = await Promise.allSettled(
     payloads.map((body) => api.post("/classes", body))
@@ -190,6 +225,7 @@ async function createClassesInBatch(
   let rejected = 0;
   let missingIds = 0;
   let firstError: string | undefined;
+  let linkError = false;
   const created: CreatedClassRef[] = [];
 
   results.forEach((result, index) => {
@@ -203,17 +239,22 @@ async function createClassesInBatch(
       }
     } else {
       rejected += 1;
-      if (!firstError) {
-        const reason = result.reason as { response?: { data?: { error?: string; message?: string } } };
-        firstError =
-          reason?.response?.data?.error ||
-          reason?.response?.data?.message ||
-          (result.reason instanceof Error ? result.reason.message : undefined);
+      const reason = result.reason as {
+        response?: { data?: { error?: string; message?: string; details?: string } };
+      };
+      const errorText =
+        reason?.response?.data?.error ||
+        reason?.response?.data?.message ||
+        reason?.response?.data?.details ||
+        (result.reason instanceof Error ? result.reason.message : undefined);
+      if (!firstError) firstError = errorText;
+      if (isCourseSchoolLinkError(errorText) || isCourseSchoolLinkError(reason?.response?.data?.details)) {
+        linkError = true;
       }
     }
   });
 
-  return { fulfilled, rejected, firstError, created, missingIds };
+  return { fulfilled, rejected, firstError, linkError, created, missingIds };
 }
 
 export function CreateClassForm({ schoolId, schoolName, onSuccess, showSchoolSelector, availableSchools }: CreateClassFormProps) {
@@ -226,6 +267,8 @@ export function CreateClassForm({ schoolId, schoolName, onSuccess, showSchoolSel
   const [classesToCreate, setClassesToCreate] = useState<ClassPreview[]>([]);
   const [selectedSchoolId, setSelectedSchoolId] = useState<string>(schoolId || "");
   const [adapLevels, setAdapLevels] = useState<number[]>([]);
+  const [pendingLinkRetry, setPendingLinkRetry] = useState(false);
+  const [isLinkingCourse, setIsLinkingCourse] = useState(false);
   const { toast } = useToast();
   
   // Use schoolId da prop ou do estado selecionado
@@ -239,12 +282,10 @@ export function CreateClassForm({ schoolId, schoolName, onSuccess, showSchoolSel
       selectedNumbers: [],
       customName: "",
       educationStageId: "",
-      gradeId: "",
       batchGradeIds: [],
       description: "",
-      capacity: "",
       shift: 'morning',
-      room: "",
+      gradeExtras: {},
       batchLines: "",
       linesAreFullNames: false,
     },
@@ -252,16 +293,14 @@ export function CreateClassForm({ schoolId, schoolName, onSuccess, showSchoolSel
 
   const nameType = form.watch("nameType");
   const selectedStage = form.watch("educationStageId");
-  const selectedGrade = form.watch("gradeId");
   const selectedLetters = form.watch("selectedLetters") || [];
   const selectedNumbers = form.watch("selectedNumbers") || [];
   const customName = form.watch("customName");
   const shift = form.watch("shift");
-  const capacity = form.watch("capacity");
-  const room = form.watch("room");
   const batchLines = form.watch("batchLines") || "";
   const linesAreFullNames = form.watch("linesAreFullNames") ?? false;
   const batchGradeIds = form.watch("batchGradeIds") ?? [];
+  const gradeExtras = form.watch("gradeExtras") ?? {};
 
   // Opções de letras e números
   const letters = Array.from({ length: 26 }, (_, i) => String.fromCharCode(65 + i));
@@ -350,9 +389,11 @@ export function CreateClassForm({ schoolId, schoolName, onSuccess, showSchoolSel
 
   const { setValue } = form;
 
-  /** Ao mudar o curso, limpa a seleção de séries em lote (séries pertencem ao curso). */
+  /** Ao mudar o curso, limpa a seleção de séries (séries pertencem ao curso). */
   useEffect(() => {
     setValue("batchGradeIds", []);
+    setValue("gradeExtras", {});
+    setPendingLinkRetry(false);
   }, [selectedStage, setValue]);
 
   // Gerar preview das turmas
@@ -362,28 +403,10 @@ export function CreateClassForm({ schoolId, schoolName, onSuccess, showSchoolSel
       const shiftLabel = shiftObj?.label || "";
 
       const resolveGradeTargets = (): Grade[] => {
-        if (nameType === "lines" && linesAreFullNames) {
-          const g = grades.find((x) => x.id === selectedGrade);
-          return g ? [g] : [];
-        }
-        if (nameType === "custom") {
-          if (batchGradeIds.length > 0) {
-            const list = batchGradeIds
-              .map((id) => grades.find((x) => x.id === id))
-              .filter((g): g is Grade => Boolean(g));
-            return [...list].sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
-          }
-          const g = grades.find((x) => x.id === selectedGrade);
-          return g ? [g] : [];
-        }
-        if (batchGradeIds.length > 0) {
-          const list = batchGradeIds
-            .map((id) => grades.find((x) => x.id === id))
-            .filter((g): g is Grade => Boolean(g));
-          return [...list].sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
-        }
-        const g = grades.find((x) => x.id === selectedGrade);
-        return g ? [g] : [];
+        const list = batchGradeIds
+          .map((id) => grades.find((x) => x.id === id))
+          .filter((g): g is Grade => Boolean(g));
+        return [...list].sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
       };
 
       const gradeTargets = resolveGradeTargets();
@@ -414,6 +437,7 @@ export function CreateClassForm({ schoolId, schoolName, onSuccess, showSchoolSel
 
       const previews: ClassPreview[] = [];
       for (const gradeObj of gradeTargets) {
+        const extras = gradeExtras[gradeObj.id] as GradeExtras | undefined;
         for (const suffix of classNames) {
           const apiName = suffix.trim();
           if (!apiName) continue;
@@ -427,8 +451,8 @@ export function CreateClassForm({ schoolId, schoolName, onSuccess, showSchoolSel
             grade: gradeObj.name,
             gradeId: gradeObj.id,
             shift: shiftLabel,
-            capacity: capacity || undefined,
-            room: room || undefined,
+            capacity: extras?.capacity || undefined,
+            room: extras?.room || undefined,
           });
         }
       }
@@ -439,15 +463,13 @@ export function CreateClassForm({ schoolId, schoolName, onSuccess, showSchoolSel
     generatePreview();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
-    selectedGrade,
     selectedLetters,
     selectedNumbers,
     customName,
     nameType,
     grades,
     shift,
-    capacity,
-    room,
+    gradeExtras,
     batchLines,
     linesAreFullNames,
     batchGradeIds,
@@ -510,8 +532,9 @@ export function CreateClassForm({ schoolId, schoolName, onSuccess, showSchoolSel
     }
 
     setIsSubmitting(true);
+    setPendingLinkRetry(false);
     try {
-      const { fulfilled, rejected, firstError, created, missingIds } = await createClassesInBatch(
+      const { fulfilled, rejected, firstError, linkError, created, missingIds } = await createClassesInBatch(
         classesToCreate,
         data,
         currentSchoolId
@@ -568,21 +591,38 @@ export function CreateClassForm({ schoolId, schoolName, onSuccess, showSchoolSel
           title: "Criação parcial",
           description: `${fulfilled} turma(s) criada(s). ${rejected} falha(s).${firstError ? ` Ex.: ${firstError}` : ""}${adapNote}`,
         });
-        form.reset();
-        setAdapLevels([]);
-        setOpen(false);
-        onSuccess?.();
+        if (linkError) setPendingLinkRetry(true);
+        else {
+          form.reset();
+          setAdapLevels([]);
+          setOpen(false);
+          onSuccess?.();
+        }
       } else {
-        toast({
-          title: "Erro",
-          description: firstError || "Não foi possível criar as turmas.",
-          variant: "destructive",
-        });
+        if (linkError) {
+          setPendingLinkRetry(true);
+          toast({
+            title: "Curso não vinculado à escola",
+            description:
+              firstError ||
+              "Este curso não está vinculado à escola. Você pode criar o vínculo e tentar novamente.",
+            variant: "destructive",
+          });
+        } else {
+          toast({
+            title: "Erro",
+            description: firstError || "Não foi possível criar as turmas.",
+            variant: "destructive",
+          });
+        }
       }
     } catch (error: unknown) {
-      const errorMessage =
-        (error as { response?: { data?: { error?: string } } })?.response?.data?.error ||
-        "Erro ao criar turma(s)";
+      const errData = (error as { response?: { data?: { error?: string; details?: string } } })?.response
+        ?.data;
+      const errorMessage = errData?.error || errData?.details || "Erro ao criar turma(s)";
+      if (isCourseSchoolLinkError(errorMessage) || isCourseSchoolLinkError(errData?.details)) {
+        setPendingLinkRetry(true);
+      }
       toast({
         title: "Erro",
         description: errorMessage,
@@ -590,6 +630,42 @@ export function CreateClassForm({ schoolId, schoolName, onSuccess, showSchoolSel
       });
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  const handleCreateCourseLinkAndRetry = async () => {
+    if (!currentSchoolId || !selectedStage) {
+      toast({
+        title: "Erro",
+        description: "Selecione a escola e o curso antes de criar o vínculo.",
+        variant: "destructive",
+      });
+      return;
+    }
+    setIsLinkingCourse(true);
+    try {
+      await api.post(`/school/${currentSchoolId}/courses`, {
+        education_stage_ids: [selectedStage],
+      });
+      toast({
+        title: "Vínculo criado",
+        description: "Curso vinculado à escola. Tentando criar as turmas novamente...",
+      });
+      setPendingLinkRetry(false);
+      await form.handleSubmit(handleSubmit)();
+    } catch (error: unknown) {
+      const errorMessage =
+        (error as { response?: { data?: { error?: string; message?: string } } })?.response?.data
+          ?.error ||
+        (error as { response?: { data?: { message?: string } } })?.response?.data?.message ||
+        "Não foi possível vincular o curso à escola.";
+      toast({
+        title: "Erro ao vincular curso",
+        description: errorMessage,
+        variant: "destructive",
+      });
+    } finally {
+      setIsLinkingCourse(false);
     }
   };
 
@@ -675,138 +751,128 @@ export function CreateClassForm({ schoolId, schoolName, onSuccess, showSchoolSel
                       </div>
                     )}
                     
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      <FormField
-                        control={form.control}
-                        name="educationStageId"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Curso *</FormLabel>
-                            <Select 
-                              onValueChange={field.onChange} 
-                              value={field.value}
-                              disabled={!currentSchoolId && user?.role !== 'admin'}
-                            >
-                              <FormControl>
-                                <SelectTrigger>
-                                  <SelectValue placeholder={
-                                    user?.role === 'admin' ? "Selecione o curso" : 
-                                    !currentSchoolId ? "Selecione uma escola primeiro" : 
-                                    "Selecione o curso"
-                                  } />
-                                </SelectTrigger>
-                              </FormControl>
-                              <SelectContent>
-                                {educationStages.filter(stage => stage.id && stage.name && !isEducacaoEspecialStage(stage)).map((stage) => (
-                                  <SelectItem key={stage.id} value={stage.id}>
-                                    {stage.name}
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
+                    <FormField
+                      control={form.control}
+                      name="educationStageId"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Curso *</FormLabel>
+                          <Select 
+                            onValueChange={field.onChange} 
+                            value={field.value}
+                            disabled={!currentSchoolId && user?.role !== 'admin'}
+                          >
+                            <FormControl>
+                              <SelectTrigger>
+                                <SelectValue placeholder={
+                                  user?.role === 'admin' ? "Selecione o curso" : 
+                                  !currentSchoolId ? "Selecione uma escola primeiro" : 
+                                  "Selecione o curso"
+                                } />
+                              </SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
+                              {educationStages.filter(stage => stage.id && stage.name && !isEducacaoEspecialStage(stage)).map((stage) => (
+                                <SelectItem key={stage.id} value={stage.id}>
+                                  {stage.name}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
 
-                      <FormField
-                        control={form.control}
-                        name="gradeId"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Série *</FormLabel>
-                            <Select 
-                              onValueChange={field.onChange} 
-                              value={field.value}
-                              disabled={!selectedStage}
-                            >
-                              <FormControl>
-                                <SelectTrigger>
-                                  <SelectValue placeholder={!selectedStage ? "Selecione um curso primeiro" : "Selecione a série"} />
-                                </SelectTrigger>
-                              </FormControl>
-                              <SelectContent>
-                                {grades.filter(grade => grade.id && grade.name).map((grade) => (
-                                  <SelectItem key={grade.id} value={grade.id}>
-                                    {grade.name}
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                    </div>
-
-                    {grades.length > 0 && (
-                      <div className="rounded-lg border border-border bg-muted/20 p-4 space-y-3">
-                        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                          <div>
-                            <Label className="text-base">Séries em lote (opcional)</Label>
-                            <p className="text-xs text-muted-foreground mt-1">
-                              Marque várias séries para repetir as mesmas turmas (letras, números, lista ou nome personalizado) em cada uma.
-                              Se nenhuma estiver marcada, usa só a série selecionada no campo &quot;Série&quot; acima.
-                              Não se aplica à lista com &quot;nome completo&quot; por linha (usa só a série do campo Série).
-                            </p>
-                          </div>
-                          <div className="flex flex-wrap gap-2 shrink-0">
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              onClick={() =>
-                                setValue(
-                                  "batchGradeIds",
-                                  grades.filter((g) => g.id).map((g) => g.id)
-                                )
-                              }
-                            >
-                              Marcar todas
-                            </Button>
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              onClick={() => setValue("batchGradeIds", [])}
-                            >
-                              Limpar lote
-                            </Button>
-                          </div>
-                        </div>
-                        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
-                          {grades
-                            .filter((g) => g.id && g.name)
-                            .map((g) => (
-                              <div key={g.id} className="flex items-center gap-2 rounded-md border border-border/60 bg-background px-2 py-1.5">
-                                <Checkbox
-                                  id={`batch-grade-${g.id}`}
-                                  checked={batchGradeIds.includes(g.id)}
-                                  onCheckedChange={(checked) => {
-                                    const cur = form.getValues("batchGradeIds") ?? [];
-                                    if (checked === true) {
-                                      if (!cur.includes(g.id)) {
-                                        setValue("batchGradeIds", [...cur, g.id]);
-                                      }
-                                    } else {
-                                      setValue(
-                                        "batchGradeIds",
-                                        cur.filter((id) => id !== g.id)
-                                      );
-                                    }
-                                  }}
-                                />
-                                <Label
-                                  htmlFor={`batch-grade-${g.id}`}
-                                  className="cursor-pointer text-sm font-normal leading-tight"
-                                >
-                                  {g.name}
-                                </Label>
+                    <FormField
+                      control={form.control}
+                      name="batchGradeIds"
+                      render={() => (
+                        <FormItem>
+                          <div className="rounded-lg border border-border bg-muted/20 p-4 space-y-3">
+                            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                              <div>
+                                <FormLabel className="text-base">Séries *</FormLabel>
+                                <p className="text-xs text-muted-foreground mt-1">
+                                  Selecione uma ou mais séries. As mesmas turmas (letras, números, lista ou nome personalizado) serão criadas em cada série marcada.
+                                  {nameType === "lines" && linesAreFullNames
+                                    ? " No modo nome completo por linha, selecione exatamente uma série."
+                                    : ""}
+                                </p>
                               </div>
-                            ))}
-                        </div>
-                      </div>
-                    )}
+                              <div className="flex flex-wrap gap-2 shrink-0">
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="sm"
+                                  disabled={!selectedStage || grades.length === 0}
+                                  onClick={() =>
+                                    setValue(
+                                      "batchGradeIds",
+                                      grades.filter((g) => g.id).map((g) => g.id),
+                                      { shouldValidate: true }
+                                    )
+                                  }
+                                >
+                                  Marcar todas
+                                </Button>
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="sm"
+                                  disabled={!selectedStage}
+                                  onClick={() => setValue("batchGradeIds", [], { shouldValidate: true })}
+                                >
+                                  Limpar
+                                </Button>
+                              </div>
+                            </div>
+                            {!selectedStage ? (
+                              <p className="text-sm text-muted-foreground">Selecione um curso primeiro.</p>
+                            ) : grades.length === 0 ? (
+                              <p className="text-sm text-muted-foreground">Nenhuma série encontrada para este curso.</p>
+                            ) : (
+                              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
+                                {grades
+                                  .filter((g) => g.id && g.name)
+                                  .map((g) => (
+                                    <div key={g.id} className="flex items-center gap-2 rounded-md border border-border/60 bg-background px-2 py-1.5">
+                                      <Checkbox
+                                        id={`batch-grade-${g.id}`}
+                                        checked={batchGradeIds.includes(g.id)}
+                                        onCheckedChange={(checked) => {
+                                          const cur = form.getValues("batchGradeIds") ?? [];
+                                          if (checked === true) {
+                                            if (!cur.includes(g.id)) {
+                                              setValue("batchGradeIds", [...cur, g.id], { shouldValidate: true });
+                                            }
+                                          } else {
+                                            setValue(
+                                              "batchGradeIds",
+                                              cur.filter((id) => id !== g.id),
+                                              { shouldValidate: true }
+                                            );
+                                            const extras = { ...(form.getValues("gradeExtras") ?? {}) };
+                                            delete extras[g.id];
+                                            setValue("gradeExtras", extras);
+                                          }
+                                        }}
+                                      />
+                                      <Label
+                                        htmlFor={`batch-grade-${g.id}`}
+                                        className="cursor-pointer text-sm font-normal leading-tight"
+                                      >
+                                        {g.name}
+                                      </Label>
+                                    </div>
+                                  ))}
+                              </div>
+                            )}
+                          </div>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
 
                     {selectedStage ? (
                       <fieldset className="space-y-3 rounded-lg border border-border p-4">
@@ -867,46 +933,73 @@ export function CreateClassForm({ schoolId, schoolName, onSuccess, showSchoolSel
                 <Card>
                   <CardHeader className="pb-3">
                     <CardTitle>Informações Complementares</CardTitle>
-                    <CardDescription>Dados opcionais para melhor organização</CardDescription>
+                    <CardDescription>
+                      Sala e capacidade podem variar por série. A descrição vale para todas as turmas.
+                    </CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-5">
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      <FormField
-                        control={form.control}
-                        name="capacity"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Capacidade (alunos)</FormLabel>
-                            <FormControl>
-                              <Input 
-                                {...field} 
-                                type="number" 
-                                placeholder="Ex: 30" 
-                                min="1"
-                                max="50"
-                              />
-                            </FormControl>
-                            <FormDescription>Número máximo de alunos</FormDescription>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-
-                      <FormField
-                        control={form.control}
-                        name="room"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Sala</FormLabel>
-                            <FormControl>
-                              <Input {...field} placeholder="Ex: Sala 101, Lab A" />
-                            </FormControl>
-                            <FormDescription>Localização da sala</FormDescription>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                    </div>
+                    {batchGradeIds.length === 0 ? (
+                      <p className="text-sm text-muted-foreground">
+                        Selecione ao menos uma série em Informações Acadêmicas para definir sala e capacidade.
+                      </p>
+                    ) : (
+                      <div className="space-y-4">
+                        {batchGradeIds
+                          .map((id) => grades.find((g) => g.id === id))
+                          .filter((g): g is Grade => Boolean(g))
+                          .map((grade) => (
+                            <div
+                              key={grade.id}
+                              className="rounded-lg border border-border bg-muted/10 p-4 space-y-3"
+                            >
+                              <p className="text-sm font-medium">{grade.name}</p>
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div className="space-y-2">
+                                  <Label htmlFor={`capacity-${grade.id}`}>Capacidade (alunos)</Label>
+                                  <Input
+                                    id={`capacity-${grade.id}`}
+                                    type="number"
+                                    placeholder="Ex: 30"
+                                    min={1}
+                                    max={50}
+                                    value={gradeExtras[grade.id]?.capacity ?? ""}
+                                    onChange={(e) => {
+                                      const next = {
+                                        ...(form.getValues("gradeExtras") ?? {}),
+                                        [grade.id]: {
+                                          room: form.getValues("gradeExtras")?.[grade.id]?.room ?? "",
+                                          capacity: e.target.value,
+                                        },
+                                      };
+                                      setValue("gradeExtras", next);
+                                    }}
+                                  />
+                                  <p className="text-xs text-muted-foreground">Número máximo de alunos</p>
+                                </div>
+                                <div className="space-y-2">
+                                  <Label htmlFor={`room-${grade.id}`}>Sala</Label>
+                                  <Input
+                                    id={`room-${grade.id}`}
+                                    placeholder="Ex: Sala 101, Lab A"
+                                    value={gradeExtras[grade.id]?.room ?? ""}
+                                    onChange={(e) => {
+                                      const next = {
+                                        ...(form.getValues("gradeExtras") ?? {}),
+                                        [grade.id]: {
+                                          capacity: form.getValues("gradeExtras")?.[grade.id]?.capacity ?? "",
+                                          room: e.target.value,
+                                        },
+                                      };
+                                      setValue("gradeExtras", next);
+                                    }}
+                                  />
+                                  <p className="text-xs text-muted-foreground">Localização da sala</p>
+                                </div>
+                              </div>
+                            </div>
+                          ))}
+                      </div>
+                    )}
 
                     <FormField
                       control={form.control}
@@ -1264,16 +1357,41 @@ export function CreateClassForm({ schoolId, schoolName, onSuccess, showSchoolSel
               </Tabs>
             </div>
 
-            <div className="shrink-0 border-t bg-muted/30 px-4 sm:px-6 py-4">
+            <div className="shrink-0 border-t bg-muted/30 px-4 sm:px-6 py-4 space-y-3">
+              {pendingLinkRetry && (
+                <div className="flex flex-col gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-100 sm:flex-row sm:items-center sm:justify-between">
+                  <span>
+                    O curso selecionado não está vinculado a esta escola. Crie o vínculo para continuar.
+                  </span>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={isLinkingCourse || isSubmitting}
+                    onClick={() => void handleCreateCourseLinkAndRetry()}
+                    className="shrink-0 border-amber-400 bg-white hover:bg-amber-100 dark:bg-amber-900/40"
+                  >
+                    {isLinkingCourse ? (
+                      <>
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        Vinculando...
+                      </>
+                    ) : (
+                      "Criar vínculo e tentar de novo"
+                    )}
+                  </Button>
+                </div>
+              )}
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                 <Button
                   type="button"
                   variant="outline"
                   onClick={() => {
                     form.reset();
+                    setPendingLinkRetry(false);
                     setOpen(false);
                   }}
-                  disabled={isSubmitting}
+                  disabled={isSubmitting || isLinkingCourse}
                   className="h-10 order-2 sm:order-1"
                 >
                   Cancelar
@@ -1288,7 +1406,7 @@ export function CreateClassForm({ schoolId, schoolName, onSuccess, showSchoolSel
                   )}
                   <Button 
                     type="submit" 
-                    disabled={isSubmitting || classesToCreate.length === 0}
+                    disabled={isSubmitting || isLinkingCourse || classesToCreate.length === 0}
                     className="h-10 bg-blue-600 hover:bg-blue-700"
                   >
                     {isSubmitting ? (

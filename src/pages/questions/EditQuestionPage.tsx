@@ -2,7 +2,7 @@ import React from 'react';
 import { useParams } from 'react-router-dom';
 import QuestionForm from '@/components/evaluations/questions/QuestionForm';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Edit3, HelpCircle } from 'lucide-react';
+import { ArrowLeft, HelpCircle } from 'lucide-react';
 
 const EditQuestionPage = () => {
     const { id } = useParams<{ id: string }>();
@@ -11,8 +11,8 @@ const EditQuestionPage = () => {
         <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-purple-50 dark:bg-background">
             {/* Header */}
             <div className="bg-white dark:bg-card border-b border-border shadow-sm">
-                <div className="container mx-auto px-6 py-4">
-                    <div className="flex items-center justify-between">
+                <div className="container mx-auto p-4 md:p-6">
+                    <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                         <div className="flex items-center gap-4">
                             <Button 
                                 variant="outline" 
@@ -23,15 +23,14 @@ const EditQuestionPage = () => {
                                 <ArrowLeft className="h-4 w-4" />
                                 Voltar
                             </Button>
-                            <div className="flex flex-wrap items-center gap-2">
-                                <Edit3 className="h-5 w-5 text-primary shrink-0" />
-                                <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground flex flex-wrap items-center gap-2 sm:gap-3">
+                            <div className="space-y-1.5">
+                                <h1 className="text-2xl sm:text-3xl font-bold tracking-tight flex flex-wrap items-center gap-2 sm:gap-3">
                                   <HelpCircle className="w-7 h-7 sm:w-8 sm:h-8 text-primary shrink-0" />
                                   Editar Questão
                                 </h1>
+                                <p className="text-muted-foreground text-sm sm:text-base">Faça as alterações necessárias na questão</p>
                             </div>
                         </div>
-                        <p className="text-sm text-muted-foreground">Faça as alterações necessárias na questão</p>
                     </div>
                 </div>
             </div>

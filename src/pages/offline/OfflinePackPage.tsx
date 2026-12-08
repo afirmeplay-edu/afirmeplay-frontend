@@ -38,22 +38,18 @@ export default function OfflinePackPage() {
 
   return (
     <div className="mx-auto max-w-5xl space-y-8 p-4 pb-16 md:p-6 lg:p-8">
-      <header className="space-y-2">
-        <div className="flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary/10 text-primary">
-              <Smartphone className="h-5 w-5" aria-hidden />
-            </div>
-            <div>
-              <h1 className="text-2xl font-semibold tracking-tight">Modo offline</h1>
-              <p className="text-muted-foreground text-sm">
-                Gere e gerencie códigos para o aplicativo móvel baixar dados do município ou de um escopo
-                personalizado.
-              </p>
-            </div>
-          </div>
-          <MobileCitiesAdminDialog isAdmin={isAdmin} />
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="space-y-1.5">
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight flex flex-wrap items-center gap-2 sm:gap-3">
+            <Smartphone className="w-7 h-7 sm:w-8 sm:h-8 text-primary shrink-0" />
+            Modo offline
+          </h1>
+          <p className="text-muted-foreground text-sm sm:text-base">
+            Gere e gerencie códigos para o aplicativo móvel baixar dados do município ou de um escopo
+            personalizado.
+          </p>
         </div>
+        <MobileCitiesAdminDialog isAdmin={isAdmin} />
       </header>
 
       <OfflinePackQrDialog

@@ -414,8 +414,8 @@ export default function RankingGeral() {
     <div className="w-full min-w-0 space-y-6 pb-8">
       <header className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight sm:text-3xl">
-            <Medal className="h-6 w-6 text-primary" aria-hidden />
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight flex flex-wrap items-center gap-2 sm:gap-3">
+            <Medal className="w-7 h-7 sm:w-8 sm:h-8 text-primary shrink-0" aria-hidden />
             Ranking Geral
           </h1>
           <Badge variant="outline" className="gap-1.5">

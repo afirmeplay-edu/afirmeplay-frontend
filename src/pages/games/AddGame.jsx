@@ -21,7 +21,7 @@ const AddGame = () => {
                 </Button>
                 <div className="space-y-1.5">
                     <h2 className="text-2xl sm:text-3xl font-bold tracking-tight flex flex-wrap items-center gap-2 sm:gap-3">
-                        <Gamepad2 className="w-7 h-7 sm:w-8 sm:h-8 text-blue-600 shrink-0" />
+                        <Gamepad2 className="w-7 h-7 sm:w-8 sm:h-8 text-primary shrink-0" />
                         Adicionar Novo Jogo
                     </h2>
                     <p className="text-muted-foreground text-sm sm:text-base">Adicione um jogo do Wordwall à sua biblioteca</p>

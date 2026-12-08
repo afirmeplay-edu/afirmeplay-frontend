@@ -544,9 +544,12 @@ export default function RelatorioTempoProva() {
 
   return (
     <div className="space-y-6">
-      <header className="space-y-1">
-        <h1 className="text-2xl font-bold tracking-tight">Relatório de Tempo de Prova</h1>
-        <p className="text-muted-foreground">
+      <header className="space-y-1.5">
+        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight flex flex-wrap items-center gap-2 sm:gap-3">
+          <Timer className="w-7 h-7 sm:w-8 sm:h-8 text-primary shrink-0" />
+          Relatório de Tempo de Prova
+        </h1>
+        <p className="text-muted-foreground text-sm sm:text-base">
           Panorâma geral do tempo médio de realização das provas.
         </p>
         {user?.role && (

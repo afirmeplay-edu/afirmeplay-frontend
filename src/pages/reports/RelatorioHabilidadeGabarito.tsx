@@ -688,8 +688,8 @@ export default function RelatorioHabilidadeGabarito({
     <div className="space-y-6">
       {!hidePageHeading && (
         <header className="space-y-1">
-          <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
-            <BookMarked className="h-7 w-7 text-primary" aria-hidden />
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight flex flex-wrap items-center gap-2 sm:gap-3">
+            <BookMarked className="w-7 h-7 sm:w-8 sm:h-8 text-primary shrink-0" aria-hidden />
             Relatório de habilidade e gabarito
           </h1>
           <p className="text-muted-foreground">

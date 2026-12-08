@@ -263,7 +263,7 @@ const HabilidadesPage = () => {
           </Button>
           <div className="space-y-1.5">
             <h1 className="text-2xl sm:text-3xl font-bold tracking-tight flex flex-wrap items-center gap-2 sm:gap-3">
-              <BookOpen className="w-7 h-7 sm:w-8 sm:h-8 text-blue-600 dark:text-blue-400 shrink-0" />
+              <BookOpen className="w-7 h-7 sm:w-8 sm:h-8 text-primary shrink-0" />
               Banco de Habilidades BNCC
             </h1>
             <p className="text-muted-foreground text-sm sm:text-base">

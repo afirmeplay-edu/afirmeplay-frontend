@@ -267,7 +267,10 @@ export default function AnswerSheetStudentDetailedResults({ onBack }: AnswerShee
           Voltar
         </Button>
         <div className="flex-1 space-y-1.5 min-w-0">
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Resultados detalhados do aluno</h1>
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight flex flex-wrap items-center gap-2 sm:gap-3">
+            <BarChart3 className="w-7 h-7 sm:w-8 sm:h-8 text-primary shrink-0" />
+            Resultados detalhados do aluno
+          </h1>
           <p className="text-muted-foreground text-sm sm:text-base">Cartão resposta · {tituloGabarito}</p>
         </div>
         <Button variant="outline" onClick={load}>

@@ -1085,14 +1085,14 @@ export default function EtiquetasPage() {
 
   return (
     <div className="container mx-auto max-w-6xl space-y-6 p-4 md:p-6">
-      <div className="flex items-center gap-3">
-        <FileText className="h-8 w-8 text-primary" />
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Etiquetas</h1>
-          <p className="text-sm text-muted-foreground">
-            Configure os filtros: é gerada uma etiqueta por turma. Edite cada etiqueta individualmente antes do PDF.
-          </p>
-        </div>
+      <div className="space-y-1.5">
+        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight flex flex-wrap items-center gap-2 sm:gap-3">
+          <FileText className="w-7 h-7 sm:w-8 sm:h-8 text-primary shrink-0" />
+          Etiquetas
+        </h1>
+        <p className="text-muted-foreground text-sm sm:text-base">
+          Configure os filtros: é gerada uma etiqueta por turma. Edite cada etiqueta individualmente antes do PDF.
+        </p>
       </div>
 
       <Card>
