@@ -65,11 +65,11 @@ export default function CertificateGeneratePage() {
     <div className="container mx-auto space-y-6 p-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="space-y-1.5">
-          <h1 className="flex flex-wrap items-center gap-2 text-2xl font-bold tracking-tight sm:text-3xl">
-            <Award className="h-7 w-7 shrink-0 text-blue-600 sm:h-8 sm:w-8" />
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight flex flex-wrap items-center gap-2 sm:gap-3">
+            <Award className="w-7 h-7 sm:w-8 sm:h-8 text-primary shrink-0" />
             {title}
           </h1>
-          <p className="text-sm text-muted-foreground sm:text-base">
+          <p className="text-muted-foreground text-sm sm:text-base">
             Escolha a modalidade e preencha os dados para emitir certificados dinamicamente.
           </p>
         </div>

@@ -11,7 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { api } from "@/lib/api";
-import { ArrowLeft, Loader2, Plus, Trash2, Check } from "lucide-react";
+import { ArrowLeft, ClipboardCheck, Loader2, Plus, Trash2, Check } from "lucide-react";
 import { isSpecialEducationStage } from "@/lib/subturma";
 import {
   subjectiveTestApi,
@@ -804,16 +804,17 @@ const CreateSubjectiveEvaluation = () => {
   }
 
   return (
-    <div className="container mx-auto max-w-5xl space-y-5 px-4 py-6">
+    <div className="container mx-auto max-w-5xl space-y-5 p-4 md:p-6">
       <div className="flex items-center gap-3">
         <Button variant="ghost" size="icon" onClick={() => navigate("/app/avaliacoes-subjetivas")}>
           <ArrowLeft className="h-4 w-4" />
         </Button>
-        <div>
-          <h1 className="text-2xl font-bold text-foreground">
+        <div className="space-y-1.5">
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight flex flex-wrap items-center gap-2 sm:gap-3">
+            <ClipboardCheck className="w-7 h-7 sm:w-8 sm:h-8 text-primary shrink-0" />
             {isEdit ? "Editar avaliação subjetiva" : "Nova avaliação subjetiva"}
           </h1>
-          <p className="text-sm text-muted-foreground">
+          <p className="text-muted-foreground text-sm sm:text-base">
             Preencha em passos: dados, grupos de critérios, questões e turmas.
           </p>
         </div>

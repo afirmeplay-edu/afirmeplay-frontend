@@ -238,14 +238,14 @@ export default function CompetitionAnalytics() {
   ].filter((item) => item.value > 0);
 
   return (
-    <div className="container mx-auto space-y-6 py-6 px-4">
+    <div className="container mx-auto space-y-6 p-4 md:p-6">
       <div className="flex items-center justify-between">
-        <div>
+        <div className="space-y-1.5">
           <Button variant="ghost" onClick={() => navigate(`/app/competitions/${id}`)} className="mb-2 -ml-2">
             <ArrowLeft className="mr-2 h-4 w-4" /> Voltar
           </Button>
-          <h1 className="flex items-center gap-3 text-2xl font-bold">
-            <Trophy className="h-6 w-6" />
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight flex flex-wrap items-center gap-2 sm:gap-3">
+            <Trophy className="w-7 h-7 sm:w-8 sm:h-8 text-primary shrink-0" />
             Analytics - {competitionName || 'Competição'}
           </h1>
         </div>

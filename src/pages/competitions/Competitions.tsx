@@ -260,8 +260,8 @@ export default function Competitions() {
     <div className="container mx-auto space-y-6 py-6 px-4">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-1.5">
-          <h1 className="flex flex-wrap items-center gap-2 sm:gap-3 text-2xl sm:text-3xl font-bold tracking-tight">
-            <Trophy className="h-7 w-7 sm:h-8 sm:w-8 text-primary shrink-0" />
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight flex flex-wrap items-center gap-2 sm:gap-3">
+            <Trophy className="w-7 h-7 sm:w-8 sm:h-8 text-primary shrink-0" />
             Competições
           </h1>
           <p className="text-muted-foreground text-sm sm:text-base">

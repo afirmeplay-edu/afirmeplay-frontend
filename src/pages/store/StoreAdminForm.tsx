@@ -521,16 +521,17 @@ export default function StoreAdminForm() {
   }
 
   return (
-    <div className="container mx-auto py-6 px-4 max-w-2xl space-y-6">
+    <div className="container mx-auto max-w-2xl space-y-6 p-4 md:p-6">
       <div className="flex items-center gap-4">
         <Button variant="ghost" size="icon" onClick={() => navigate('/app/loja/gerenciar')} className="shrink-0 rounded-full">
           <ArrowLeft className="h-5 w-5" />
         </Button>
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">
+        <div className="space-y-1.5">
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight flex flex-wrap items-center gap-2 sm:gap-3">
+            <ShoppingBag className="w-7 h-7 sm:w-8 sm:h-8 text-primary shrink-0" />
             {isEdit ? 'Editar item' : 'Adicionar item na loja'}
           </h1>
-          <p className="text-sm text-muted-foreground mt-0.5">
+          <p className="text-muted-foreground text-sm sm:text-base">
             {isEdit ? 'Altere as informações do item abaixo.' : 'Preencha os dados do item que os alunos poderão comprar com moedas.'}
           </p>
         </div>

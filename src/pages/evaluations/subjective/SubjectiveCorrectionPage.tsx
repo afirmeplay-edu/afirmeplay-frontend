@@ -3,7 +3,7 @@ import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ArrowLeft, ChevronRight, School, Users } from "lucide-react";
+import { ArrowLeft, ChevronRight, PencilRuler, School, Users } from "lucide-react";
 import { SubjectiveStatusBadge } from "@/components/evaluations/subjective/SubjectiveStatusBadge";
 import { Progress } from "@/components/ui/progress";
 import {
@@ -95,7 +95,7 @@ const SubjectiveCorrectionPage = () => {
     ];
 
   return (
-    <div className="container mx-auto space-y-6 px-2 py-4 md:px-4 md:py-6">
+    <div className="container mx-auto space-y-6 p-4 md:p-6">
       <Breadcrumb>
         <BreadcrumbList>
           <BreadcrumbItem>
@@ -129,9 +129,12 @@ const SubjectiveCorrectionPage = () => {
         >
           <ArrowLeft className="h-4 w-4" />
         </Button>
-        <div>
-          <h1 className="text-xl font-bold md:text-2xl">Correção — {test.title}</h1>
-          <p className="text-sm text-muted-foreground">
+        <div className="space-y-1.5">
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight flex flex-wrap items-center gap-2 sm:gap-3">
+            <PencilRuler className="w-7 h-7 sm:w-8 sm:h-8 text-primary shrink-0" />
+            Correção — {test.title}
+          </h1>
+          <p className="text-muted-foreground text-sm sm:text-base">
             Lance as marcações de cada aluno na grade. Turmas concluídas aparecem com o selo verde.
           </p>
         </div>

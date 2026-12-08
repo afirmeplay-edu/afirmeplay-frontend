@@ -385,15 +385,15 @@ export default function TermoCompromissoPage() {
 
   return (
     <div className="container mx-auto max-w-5xl space-y-6 p-4 md:p-6">
-      <div className="flex items-center gap-3">
-        <FileText className="h-8 w-8 text-primary" />
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Termo de compromisso e responsabilidade</h1>
-          <p className="text-sm text-muted-foreground">
-            Selecione o contexto da aplicação e a forma de organização do download. Os dados do(a)
-            declarante (nome, CPF e RG) são preenchidos à mão no documento impresso.
-          </p>
-        </div>
+      <div className="space-y-1.5">
+        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight flex flex-wrap items-center gap-2 sm:gap-3">
+          <FileText className="w-7 h-7 sm:w-8 sm:h-8 text-primary shrink-0" />
+          Termo de compromisso e responsabilidade
+        </h1>
+        <p className="text-muted-foreground text-sm sm:text-base">
+          Selecione o contexto da aplicação e a forma de organização do download. Os dados do(a)
+          declarante (nome, CPF e RG) são preenchidos à mão no documento impresso.
+        </p>
       </div>
 
       <Card>

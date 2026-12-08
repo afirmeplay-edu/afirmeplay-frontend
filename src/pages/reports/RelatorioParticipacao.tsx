@@ -856,9 +856,12 @@ export default function RelatorioParticipacao({
   return (
     <div className="space-y-6">
       {!hidePageHeading && (
-        <header className="space-y-1">
-          <h1 className="text-2xl font-bold tracking-tight">Relatório de Participação</h1>
-          <p className="text-muted-foreground">
+        <header className="space-y-1.5">
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight flex flex-wrap items-center gap-2 sm:gap-3">
+            <Users className="w-7 h-7 sm:w-8 sm:h-8 text-primary shrink-0" />
+            Relatório de Participação
+          </h1>
+          <p className="text-muted-foreground text-sm sm:text-base">
             Acompanhe matriculados, avaliados e o percentual de participação por escola e turma.
           </p>
           {user?.role && (

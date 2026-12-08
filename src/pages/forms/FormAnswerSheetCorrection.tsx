@@ -281,14 +281,14 @@ const FormAnswerSheetCorrection = () => {
   }
 
   return (
-    <div className="container mx-auto space-y-4 px-3 py-4 sm:p-6">
+    <div className="container mx-auto space-y-4 p-4 md:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0 flex-1 space-y-1">
-          <h1 className="flex items-center gap-2 text-xl font-bold tracking-tight sm:text-2xl">
-            <ScanLine className="h-6 w-6 shrink-0 text-primary" />
+        <div className="min-w-0 flex-1 space-y-1.5">
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight flex flex-wrap items-center gap-2 sm:gap-3">
+            <ScanLine className="w-7 h-7 sm:w-8 sm:h-8 text-primary shrink-0" />
             Corrigir cartões
           </h1>
-          <p className="truncate text-xs text-muted-foreground sm:text-sm">{formTitle}</p>
+          <p className="truncate text-muted-foreground text-sm sm:text-base">{formTitle}</p>
         </div>
         {backButton}
       </div>

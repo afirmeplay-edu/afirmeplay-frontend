@@ -123,6 +123,10 @@ const CoinsAdmin = React.lazy(() => import("@/pages/store/CoinsAdmin"));
 const OfflinePackPage = React.lazy(() => import("@/pages/offline/OfflinePackPage"));
 const OfflinePackEditPage = React.lazy(() => import("@/pages/offline/OfflinePackEditPage"));
 
+// formacao continuada
+const FormacaoVisaoGeralPage = React.lazy(() => import("@/pages/formacao-continuada/VisaoGeralPage"));
+const FormacoesPage = React.lazy(() => import("@/pages/formacao-continuada/FormacoesPage"));
+
 // olimpiadas
 const Olimpiadas = React.lazy(() => import("@/pages/olimpiadas/Olimpiadas"));
 const OlimpiadasStudent = React.lazy(() => import("@/pages/olimpiadas/OlimpiadasStudent"));
@@ -448,6 +452,10 @@ const App = () => {
               <Route path="/app/loja/gerenciar/novo" element={<PrivateRoute><RoleRoute allowed={['admin', 'coordenador', 'diretor', 'tecadm', 'professor']}><StoreAdminForm /></RoleRoute></PrivateRoute>} />
               <Route path="/app/loja/gerenciar/lote" element={<PrivateRoute><RoleRoute allowed={['admin', 'coordenador', 'diretor', 'tecadm', 'professor']}><StoreAdminBatchForm /></RoleRoute></PrivateRoute>} />
               <Route path="/app/loja/gerenciar/:id/editar" element={<PrivateRoute><RoleRoute allowed={['admin', 'coordenador', 'diretor', 'tecadm', 'professor']}><StoreAdminForm /></RoleRoute></PrivateRoute>} />
+
+              {/* Formação Continuada (UI E1–E3; API oficial pendente do backend) */}
+              <Route path="/app/formacao-continuada" element={<PrivateRoute><RoleRoute allowed={['admin', 'tecadm', 'diretor', 'coordenador', 'professor']}><FormacaoVisaoGeralPage /></RoleRoute></PrivateRoute>} />
+              <Route path="/app/formacao-continuada/formacoes" element={<PrivateRoute><RoleRoute allowed={['admin', 'tecadm', 'diretor', 'coordenador', 'professor']}><FormacoesPage /></RoleRoute></PrivateRoute>} />
 
               {/* Rotas de gerenciamento de questões */}
               <Route path="/app/cadastros/questao" element={<PrivateRoute><QuestionsPage /></PrivateRoute>} />
