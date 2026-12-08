@@ -360,16 +360,6 @@ export default function Sidebar({ onMobileMenuClose, isMobileOpen = false }: Sid
             { icon: Target, label: "Cálculo de Metas", href: "/app/calculo-metas", role: ["admin", "professor", "diretor", "coordenador", "tecadm"] },
           ]
         },
-        {
-          icon: GraduationCap,
-          label: "Formação Continuada",
-          role: ["admin", "tecadm"],
-          children: [
-            { icon: BookOpen, label: "Formações", href: "/app/formacao-continuada/formacoes", role: ["admin", "tecadm"] },
-            { icon: Users2, label: "Profissionais", href: "/app/formacao-continuada/profissionais", role: ["admin", "tecadm"] },
-            { icon: ClipboardCheck, label: "Frequência", href: "/app/formacao-continuada/frequencia", role: ["admin", "tecadm"] },
-          ]
-        },
         { icon: TrendingUp, label: "Evolução", href: "/app/evolucao", role: ["admin", "professor", "diretor", "coordenador", "tecadm"] },
         { icon: GraduationCap, label: "Níveis de Proficiência", href: "/app/niveis-proficiencia", role: ["admin", "professor", "diretor", "coordenador", "tecadm"] },
         { icon: BarChart3, label: "Resultados", href: "/app/resultados", role: ["admin", "professor", "diretor", "coordenador", "tecadm"] },
@@ -422,8 +412,8 @@ export default function Sidebar({ onMobileMenuClose, isMobileOpen = false }: Sid
           children: [
             { icon: LayoutDashboard, label: "Visão geral", href: "/app/formacao-continuada", role: ["admin", "tecadm", "diretor", "coordenador", "professor"] },
             { icon: BookOpen, label: "Formações", href: "/app/formacao-continuada/formacoes", role: ["admin", "tecadm", "diretor", "coordenador", "professor"] },
-            { icon: Users2, label: "Profissionais", role: ["admin", "tecadm", "diretor", "coordenador", "professor"] },
-            { icon: ClipboardCheck, label: "Frequência", role: ["admin", "tecadm", "diretor", "coordenador", "professor"] },
+            { icon: Users2, label: "Profissionais", href: "/app/formacao-continuada/profissionais", role: ["admin", "tecadm", "diretor", "coordenador", "professor"] },
+            { icon: ClipboardCheck, label: "Frequência", href: "/app/formacao-continuada/frequencia", role: ["admin", "tecadm", "diretor", "coordenador", "professor"] },
             { icon: FileBarChart, label: "Relatórios", role: ["admin", "tecadm", "diretor", "coordenador", "professor"] },
             { icon: Award, label: "Certificados", role: ["admin", "tecadm", "diretor", "coordenador", "professor"] },
             { icon: FileCheck, label: "Histórico", role: ["admin", "tecadm", "diretor", "coordenador", "professor"] },

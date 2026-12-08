@@ -10,24 +10,31 @@ import {
 import {
   getErrorMessage,
   listarFormacoes,
-  type FormacaoContinuada,
+  type Formacao,
 } from '@/services/formacaoContinuadaService';
 import { useFormacaoContinuadaSelection } from '@/stores/formacaoContinuadaSelection';
+import { useFormacaoContinuadaStore } from '@/stores/formacaoContinuadaStore';
+import { useFormacaoMunicipio } from '@/hooks/useFormacaoMunicipio';
 import { useToast } from '@/hooks/use-toast';
 
 type Props = {
   className?: string;
   disabled?: boolean;
-  /** Incrementar após criar/editar formação para recarregar as opções. */
-  reloadKey?: number;
 };
 
-export function FormacaoSelector({ className, disabled, reloadKey = 0 }: Props) {
+export function FormacaoSelector({ className, disabled }: Props) {
   const { toast } = useToast();
+  const municipio = useFormacaoMunicipio();
+  const setCityContext = useFormacaoContinuadaStore((s) => s.setCityContext);
+  const storeFormacoes = useFormacaoContinuadaStore((s) => s.formacoes);
   const formacaoId = useFormacaoContinuadaSelection((s) => s.formacaoId);
   const setFormacaoId = useFormacaoContinuadaSelection((s) => s.setFormacaoId);
-  const [formacoes, setFormacoes] = useState<FormacaoContinuada[]>([]);
+  const [formacoes, setFormacoes] = useState<Formacao[]>([]);
   const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    setCityContext(municipio.id);
+  }, [municipio.id, setCityContext]);
 
   useEffect(() => {
     let cancelled = false;
@@ -60,8 +67,8 @@ export function FormacaoSelector({ className, disabled, reloadKey = 0 }: Props) 
     return () => {
       cancelled = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- montagem + reloadKey; formacaoId lido do store no momento do reload
-  }, [reloadKey]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- recarrega quando o store de formações muda
+  }, [storeFormacoes, municipio.id]);
 
   return (
     <div className={className}>

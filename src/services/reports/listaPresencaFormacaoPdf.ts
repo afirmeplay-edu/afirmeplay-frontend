@@ -1,10 +1,7 @@
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
-import {
-  formatDataBr,
-  formatDuracao,
-  sanitizeFilenamePart,
-} from '@/components/formacao-continuada/formacaoContinuadaFormat';
+import { sanitizeFilenamePart } from '@/components/formacao-continuada/formacaoContinuadaFormat';
+import { formatDataBr, formatDuracao } from '@/types/formacao-continuada';
 import type { ListaPresencaPdfInput } from '@/types/formacao-continuada';
 import { downloadBlob } from '@/services/reports/hierarchicalDownload';
 import { urlToPngAsset } from '@/utils/pdfCityBranding';
@@ -64,7 +61,7 @@ export async function downloadListaPresencaFormacaoPdf(
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(9);
     doc.setTextColor(70, 70, 70);
-    const meta = [input.formacao.instituicao, input.formacao.municipio, input.formacao.formador]
+    const meta = [input.formacao.instituicao, input.formacao.municipioLabel, input.formacao.formador]
       .filter(Boolean)
       .join(' · ');
     const metaLines = doc.splitTextToSize(meta, contentWidth);

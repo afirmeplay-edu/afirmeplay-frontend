@@ -73,3 +73,36 @@ export function formatDataBr(isoDate: string): string {
 export function cargaPrevistaMinutos(formacao: Formacao): number {
   return formacao.encontros.reduce((sum, e) => sum + (e.duracaoMinutos || 0), 0);
 }
+
+/** --- Tipos dos Cards 2.2 / 3.1 / 3.2 (provisórios até o contrato da API) --- */
+
+export type StatusChamada = 'pendente' | 'presente' | 'parcial' | 'falta';
+
+export type ProfissionalFormacao = {
+  id: string;
+  nome: string;
+  referencia: string;
+  vinculado: boolean;
+  /** Campo provisório — bloqueia desvínculo no front. */
+  certificadoAtivo: boolean;
+  /** Quantidade de marcações (não-pendentes) nesta formação. */
+  quantidadeMarcacoesFrequencia: number;
+};
+
+export type ItemChamada = {
+  profissionalId: string;
+  nome: string;
+  referencia: string;
+  status: StatusChamada;
+  minutos: number | null;
+};
+
+export type ListaPresencaPdfInput = {
+  formacao: Pick<Formacao, 'titulo' | 'instituicao' | 'municipioLabel' | 'formador'>;
+  encontro: Pick<FormacaoEncontro, 'data' | 'tematica' | 'duracaoMinutos'>;
+  profissionais: Array<{
+    id: string;
+    nome: string;
+    referencia: string;
+  }>;
+};

@@ -1,54 +1,35 @@
 /**
- * Serviço do módulo Formação Continuada (fachada de dados).
+ * Serviço dos Cards 2.2 / 3.1 / 3.2 (Formação Continuada).
  *
- * FORMATOS PROVISÓRIOS — serão alinhados ao contrato da API:
- *
- * - FormacaoContinuada: {
- *     id, titulo, instituicao, municipio, formador,
- *     frequenciaMinima (0–100), publico
- *   }
- * - FormacaoContinuadaInput: mesmos campos sem id
- * - EncontroFormacao: { id, formacaoId, data (yyyy-mm-dd), tematica, duracaoMinutos }
- * - EncontroFormacaoInput: { data, tematica, duracaoMinutos }
- * - ProfissionalFormacao: {
- *     id, nome, referencia, vinculado,
- *     certificadoAtivo, quantidadeMarcacoesFrequencia
- *   }
+ * FORMATOS PROVISÓRIOS — alinhados aos tipos do módulo + acréscimos dos cards:
+ * - Formacao / FormacaoEncontro: tipos do store (outro desenvolvedor)
+ * - ProfissionalFormacao: { id, nome, referencia, vinculado, certificadoAtivo, quantidadeMarcacoesFrequencia }
  * - ItemChamada: { profissionalId, nome, referencia, status, minutos }
  *   status: 'pendente' | 'presente' | 'parcial' | 'falta'
  *   minutos: number | null (null = pendente; 0 = falta; = duração = presente; entre = parcial)
  *
+ * listarFormacoes / listarEncontros leem o formacaoContinuadaStore.
+ * Vínculos e chamada usam mock em memória/localStorage até o contrato da API.
  * As páginas NUNCA importam o mock — só este arquivo.
- * Por enquanto: dados fictícios em memória via formacaoContinuada.mock.
  */
 
 import type {
-  EncontroFormacao,
-  EncontroFormacaoInput,
-  FormacaoContinuada,
-  FormacaoContinuadaInput,
+  Formacao,
+  FormacaoEncontro,
   ItemChamada,
   ProfissionalFormacao,
   StatusChamada,
 } from '@/types/formacao-continuada';
 import { formacaoContinuadaMock } from '@/services/formacaoContinuada.mock';
 
-export type {
-  FormacaoContinuada,
-  FormacaoContinuadaInput,
-  EncontroFormacao,
-  EncontroFormacaoInput,
-  ProfissionalFormacao,
-  ItemChamada,
-  StatusChamada,
-};
+export type { Formacao, FormacaoEncontro, ProfissionalFormacao, ItemChamada, StatusChamada };
 
-export async function listarFormacoes(): Promise<FormacaoContinuada[]> {
+export async function listarFormacoes(): Promise<Formacao[]> {
   // TODO: ligar ao contrato da API (backend)
   return formacaoContinuadaMock.listarFormacoes();
 }
 
-export async function listarEncontros(formacaoId: string): Promise<EncontroFormacao[]> {
+export async function listarEncontros(formacaoId: string): Promise<FormacaoEncontro[]> {
   // TODO: ligar ao contrato da API (backend)
   return formacaoContinuadaMock.listarEncontros(formacaoId);
 }
@@ -56,40 +37,6 @@ export async function listarEncontros(formacaoId: string): Promise<EncontroForma
 export async function listarProfissionais(formacaoId: string): Promise<ProfissionalFormacao[]> {
   // TODO: ligar ao contrato da API (backend)
   return formacaoContinuadaMock.listarProfissionais(formacaoId);
-}
-
-export async function criarFormacao(input: FormacaoContinuadaInput): Promise<FormacaoContinuada> {
-  // TODO: ligar ao contrato da API (backend)
-  return formacaoContinuadaMock.criarFormacao(input);
-}
-
-export async function editarFormacao(
-  formacaoId: string,
-  input: FormacaoContinuadaInput,
-): Promise<FormacaoContinuada> {
-  // TODO: ligar ao contrato da API (backend)
-  return formacaoContinuadaMock.editarFormacao(formacaoId, input);
-}
-
-export async function criarEncontro(
-  formacaoId: string,
-  input: EncontroFormacaoInput,
-): Promise<EncontroFormacao> {
-  // TODO: ligar ao contrato da API (backend)
-  return formacaoContinuadaMock.criarEncontro(formacaoId, input);
-}
-
-export async function editarEncontro(
-  encontroId: string,
-  input: EncontroFormacaoInput,
-): Promise<EncontroFormacao> {
-  // TODO: ligar ao contrato da API (backend)
-  return formacaoContinuadaMock.editarEncontro(encontroId, input);
-}
-
-export async function excluirEncontro(encontroId: string): Promise<void> {
-  // TODO: ligar ao contrato da API (backend)
-  return formacaoContinuadaMock.excluirEncontro(encontroId);
 }
 
 export async function vincular(formacaoId: string, profissionalId: string): Promise<void> {

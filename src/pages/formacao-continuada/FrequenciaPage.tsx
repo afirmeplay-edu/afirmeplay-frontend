@@ -34,10 +34,10 @@ import {
 import { FormacaoSelector } from '@/components/formacao-continuada/FormacaoSelector';
 import { PresencaParcialModal } from '@/components/formacao-continuada/PresencaParcialModal';
 import {
-  formatDuracao,
   labelEncontro,
   normalizeSearch,
 } from '@/components/formacao-continuada/formacaoContinuadaFormat';
+import { formatDuracao } from '@/types/formacao-continuada';
 import { useToast } from '@/hooks/use-toast';
 import { downloadListaPresencaFormacaoPdf } from '@/services/reports/listaPresencaFormacaoPdf';
 import {
@@ -48,12 +48,14 @@ import {
   listarFormacoes,
   marcar,
   marcarEmLote,
-  type EncontroFormacao,
-  type FormacaoContinuada,
+  type Formacao,
+  type FormacaoEncontro,
   type ItemChamada,
   type StatusChamada,
 } from '@/services/formacaoContinuadaService';
 import { useFormacaoContinuadaSelection } from '@/stores/formacaoContinuadaSelection';
+import { useFormacaoContinuadaStore } from '@/stores/formacaoContinuadaStore';
+import { useFormacaoMunicipio } from '@/hooks/useFormacaoMunicipio';
 import { cn } from '@/lib/utils';
 
 type FiltroSituacao = 'todas' | StatusChamada;
@@ -97,12 +99,14 @@ function badgeForStatus(status: StatusChamada) {
 export default function FrequenciaPage() {
   const { toast } = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
+  const municipio = useFormacaoMunicipio();
+  const setCityContext = useFormacaoContinuadaStore((s) => s.setCityContext);
   const formacaoId = useFormacaoContinuadaSelection((s) => s.formacaoId);
   const encontroId = useFormacaoContinuadaSelection((s) => s.encontroId);
   const setEncontroId = useFormacaoContinuadaSelection((s) => s.setEncontroId);
 
-  const [formacao, setFormacao] = useState<FormacaoContinuada | null>(null);
-  const [encontros, setEncontros] = useState<EncontroFormacao[]>([]);
+  const [formacao, setFormacao] = useState<Formacao | null>(null);
+  const [encontros, setEncontros] = useState<FormacaoEncontro[]>([]);
   const [chamada, setChamada] = useState<ItemChamada[]>([]);
   const [loadingMeta, setLoadingMeta] = useState(false);
   const [loadingChamada, setLoadingChamada] = useState(false);
@@ -119,6 +123,10 @@ export default function FrequenciaPage() {
     () => encontros.find((e) => e.id === encontroId) ?? null,
     [encontros, encontroId],
   );
+
+  useEffect(() => {
+    setCityContext(municipio.id);
+  }, [municipio.id, setCityContext]);
 
   // Query ?encontroId= da navegação "Abrir chamada"
   useEffect(() => {

@@ -45,10 +45,12 @@ import {
   listarProfissionais,
   vincular,
   vincularEmLote,
-  type FormacaoContinuada,
+  type Formacao,
   type ProfissionalFormacao,
 } from '@/services/formacaoContinuadaService';
 import { useFormacaoContinuadaSelection } from '@/stores/formacaoContinuadaSelection';
+import { useFormacaoContinuadaStore } from '@/stores/formacaoContinuadaStore';
+import { useFormacaoMunicipio } from '@/hooks/useFormacaoMunicipio';
 
 type FiltroVinculo = 'todos' | 'vinculados' | 'sem';
 
@@ -59,8 +61,10 @@ type ConfirmState =
 
 export default function ProfissionaisPage() {
   const { toast } = useToast();
+  const municipio = useFormacaoMunicipio();
+  const setCityContext = useFormacaoContinuadaStore((s) => s.setCityContext);
   const formacaoId = useFormacaoContinuadaSelection((s) => s.formacaoId);
-  const [formacao, setFormacao] = useState<FormacaoContinuada | null>(null);
+  const [formacao, setFormacao] = useState<Formacao | null>(null);
   const [profissionais, setProfissionais] = useState<ProfissionalFormacao[]>([]);
   const [loading, setLoading] = useState(false);
   const [busca, setBusca] = useState('');
@@ -93,6 +97,10 @@ export default function ProfissionaisPage() {
       setLoading(false);
     }
   }, [formacaoId, toast]);
+
+  useEffect(() => {
+    setCityContext(municipio.id);
+  }, [municipio.id, setCityContext]);
 
   useEffect(() => {
     void carregar();

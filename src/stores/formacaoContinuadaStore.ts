@@ -52,6 +52,8 @@ interface FormacaoContinuadaState {
     values: EncontroFormValues
   ) => FormacaoEncontro | undefined;
   removeEncontro: (formacaoId: string, encontroId: string) => { ok: boolean; reason?: string };
+  /** Atualiza o indicador de chamada do encontro (usado pelos Cards 3.1/3.2). */
+  setEncontroTemChamada: (formacaoId: string, encontroId: string, temChamada: boolean) => void;
 }
 
 function persist(get: () => FormacaoContinuadaState, formacoes: Formacao[]) {
@@ -217,5 +219,22 @@ export const useFormacaoContinuadaStore = create<FormacaoContinuadaState>((set, 
     set({ formacoes });
     persist(get, formacoes);
     return { ok: true };
+  },
+
+  setEncontroTemChamada: (formacaoId, encontroId, temChamada) => {
+    let changed = false;
+    const formacoes = get().formacoes.map((f) => {
+      if (f.id !== formacaoId) return f;
+      const encontros = f.encontros.map((e) => {
+        if (e.id !== encontroId || e.temChamada === temChamada) return e;
+        changed = true;
+        return { ...e, temChamada };
+      });
+      if (!changed) return f;
+      return { ...f, encontros, updatedAt: new Date().toISOString() };
+    });
+    if (!changed) return;
+    set({ formacoes });
+    persist(get, formacoes);
   },
 }));
