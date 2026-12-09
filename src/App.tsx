@@ -171,6 +171,12 @@ const AtaSalaPage = React.lazy(() => import("@/pages/documents/AtaSalaPage"));
 const FolhaRascunhoPage = React.lazy(() => import("@/pages/documents/FolhaRascunhoPage"));
 const TermoCompromissoPage = React.lazy(() => import("@/pages/documents/TermoCompromissoPage"));
 const EtiquetasPage = React.lazy(() => import("@/pages/documents/EtiquetasPage"));
+const FormacaoContinuadaProfissionaisPage = React.lazy(
+  () => import("@/pages/formacao-continuada/ProfissionaisPage")
+);
+const FormacaoContinuadaFrequenciaPage = React.lazy(
+  () => import("@/pages/formacao-continuada/FrequenciaPage")
+);
 const StudentAgenda = React.lazy(() => import("@/pages/agenda/StudentAgendaOptimized"));
 const AdminAgenda = React.lazy(() => import("@/pages/agenda/AdminAgendaOptimized"));
 const IdebCalculatorPage = React.lazy(() => import("@/pages/reports/IdebCalculatorPage"));
@@ -456,6 +462,8 @@ const App = () => {
               {/* Formação Continuada (UI E1–E3; API oficial pendente do backend) */}
               <Route path="/app/formacao-continuada" element={<PrivateRoute><RoleRoute allowed={['admin', 'tecadm', 'diretor', 'coordenador', 'professor']}><FormacaoVisaoGeralPage /></RoleRoute></PrivateRoute>} />
               <Route path="/app/formacao-continuada/formacoes" element={<PrivateRoute><RoleRoute allowed={['admin', 'tecadm', 'diretor', 'coordenador', 'professor']}><FormacoesPage /></RoleRoute></PrivateRoute>} />
+              <Route path="/app/formacao-continuada/profissionais" element={<PrivateRoute><RoleRoute allowed={['admin', 'tecadm', 'diretor', 'coordenador', 'professor']}><FormacaoContinuadaProfissionaisPage /></RoleRoute></PrivateRoute>} />
+              <Route path="/app/formacao-continuada/frequencia" element={<PrivateRoute><RoleRoute allowed={['admin', 'tecadm', 'diretor', 'coordenador', 'professor']}><FormacaoContinuadaFrequenciaPage /></RoleRoute></PrivateRoute>} />
 
               {/* Rotas de gerenciamento de questões */}
               <Route path="/app/cadastros/questao" element={<PrivateRoute><QuestionsPage /></PrivateRoute>} />
