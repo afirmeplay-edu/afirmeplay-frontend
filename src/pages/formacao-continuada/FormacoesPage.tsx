@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { BookOpen, Pencil, Plus, Trash2 } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { Award, BookOpen, Pencil, Plus, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -52,6 +53,7 @@ import { EncontrosCalendar } from '@/components/formacao-continuada/EncontrosCal
 import { cargaPrevistaMinutos, formatDuracao } from '@/types/formacao-continuada';
 
 export default function FormacoesPage() {
+  const navigate = useNavigate();
   const { user } = useAuth();
   const { toast } = useToast();
   const { referenceCityId } = usePlanContext();
@@ -311,6 +313,17 @@ export default function FormacoesPage() {
                             onClick={() => setDetail(formacao)}
                           >
                             Encontros ({formacao.meetingsCount})
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => {
+                              setSelectedFormacaoId(formacao.id);
+                              navigate('/app/formacao-continuada/certificados');
+                            }}
+                          >
+                            <Award className="mr-1.5 h-4 w-4" />
+                            Certificado
                           </Button>
                           <Button
                             size="icon"

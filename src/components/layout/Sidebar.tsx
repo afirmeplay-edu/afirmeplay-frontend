@@ -415,7 +415,7 @@ export default function Sidebar({ onMobileMenuClose, isMobileOpen = false }: Sid
             { icon: Users2, label: "Profissionais", href: "/app/formacao-continuada/profissionais", role: ["admin", "tecadm", "diretor", "coordenador", "professor"] },
             { icon: ClipboardCheck, label: "Frequência", href: "/app/formacao-continuada/frequencia", role: ["admin", "tecadm", "diretor", "coordenador", "professor"] },
             { icon: FileBarChart, label: "Relatórios", href: "/app/formacao-continuada/relatorios", role: ["admin", "tecadm", "diretor", "coordenador", "professor"] },
-            { icon: Award, label: "Certificados", role: ["admin", "tecadm", "diretor", "coordenador", "professor"] },
+            { icon: Award, label: "Certificados", href: "/app/formacao-continuada/certificados", role: ["admin", "tecadm", "diretor", "coordenador", "professor"] },
             { icon: FileCheck, label: "Histórico", role: ["admin", "tecadm", "diretor", "coordenador", "professor"] },
           ],
         },
