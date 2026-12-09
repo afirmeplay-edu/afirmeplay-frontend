@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Loader2, Search, Users } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -29,64 +29,63 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from '@/components/ui/tooltip';
 import { FormacaoSelector } from '@/components/formacao-continuada/FormacaoSelector';
-import { normalizeSearch } from '@/components/formacao-continuada/formacaoContinuadaFormat';
 import { useToast } from '@/hooks/use-toast';
 import {
   desvincular,
   getErrorMessage,
-  listarFormacoes,
   listarProfissionais,
   vincular,
   vincularEmLote,
+  type FiltroVinculoApi,
   type Formacao,
+  type ProfissionaisCounts,
   type ProfissionalFormacao,
 } from '@/services/formacaoContinuadaService';
 import { useFormacaoContinuadaSelection } from '@/stores/formacaoContinuadaSelection';
-import { useFormacaoContinuadaStore } from '@/stores/formacaoContinuadaStore';
-import { useFormacaoMunicipio } from '@/hooks/useFormacaoMunicipio';
-
-type FiltroVinculo = 'todos' | 'vinculados' | 'sem';
 
 type ConfirmState =
   | { type: 'lote'; ids: string[]; titulo: string; totalVisiveis: number }
-  | { type: 'desvincular'; profissional: ProfissionalFormacao }
+  | { type: 'desvincular'; profissional: ProfissionalFormacao; attendanceCount: number }
   | null;
+
+const EMPTY_COUNTS: ProfissionaisCounts = { total: 0, linked: 0, unlinked: 0, filtered: 0 };
 
 export default function ProfissionaisPage() {
   const { toast } = useToast();
-  const municipio = useFormacaoMunicipio();
-  const setCityContext = useFormacaoContinuadaStore((s) => s.setCityContext);
   const formacaoId = useFormacaoContinuadaSelection((s) => s.formacaoId);
-  const [formacao, setFormacao] = useState<Formacao | null>(null);
+  const [formacoes, setFormacoes] = useState<Formacao[]>([]);
   const [profissionais, setProfissionais] = useState<ProfissionalFormacao[]>([]);
+  const [counts, setCounts] = useState<ProfissionaisCounts>(EMPTY_COUNTS);
   const [loading, setLoading] = useState(false);
   const [busca, setBusca] = useState('');
-  const [filtro, setFiltro] = useState<FiltroVinculo>('todos');
+  const [debouncedBusca, setDebouncedBusca] = useState('');
+  const [filtro, setFiltro] = useState<FiltroVinculoApi>('all');
   const [busyId, setBusyId] = useState<string | null>(null);
   const [loteBusy, setLoteBusy] = useState(false);
   const [confirm, setConfirm] = useState<ConfirmState>(null);
 
+  const formacao = formacoes.find((f) => f.id === formacaoId) ?? null;
+
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedBusca(busca.trim()), 300);
+    return () => clearTimeout(timer);
+  }, [busca]);
+
   const carregar = useCallback(async () => {
     if (!formacaoId) {
       setProfissionais([]);
-      setFormacao(null);
+      setCounts(EMPTY_COUNTS);
       return;
     }
     setLoading(true);
     try {
-      const [lista, formacoes] = await Promise.all([
-        listarProfissionais(formacaoId),
-        listarFormacoes(),
-      ]);
-      setProfissionais(lista);
-      setFormacao(formacoes.find((f) => f.id === formacaoId) ?? null);
+      const res = await listarProfissionais(formacaoId, {
+        search: debouncedBusca || undefined,
+        status: filtro,
+      });
+      setProfissionais(res.items);
+      setCounts(res.counts);
     } catch (err) {
       toast({
         title: 'Não foi possível carregar os profissionais',
@@ -96,28 +95,12 @@ export default function ProfissionaisPage() {
     } finally {
       setLoading(false);
     }
-  }, [formacaoId, toast]);
-
-  useEffect(() => {
-    setCityContext(municipio.id);
-  }, [municipio.id, setCityContext]);
+  }, [formacaoId, debouncedBusca, filtro, toast]);
 
   useEffect(() => {
     void carregar();
   }, [carregar]);
 
-  const visiveis = useMemo(() => {
-    const q = normalizeSearch(busca);
-    return profissionais.filter((p) => {
-      if (filtro === 'vinculados' && !p.vinculado) return false;
-      if (filtro === 'sem' && p.vinculado) return false;
-      if (!q) return true;
-      const hay = normalizeSearch(`${p.nome} ${p.referencia}`);
-      return hay.includes(q);
-    });
-  }, [profissionais, busca, filtro]);
-
-  const vinculadosCount = profissionais.filter((p) => p.vinculado).length;
   const semFormacao = !formacaoId;
 
   const handleVincular = async (p: ProfissionalFormacao) => {
@@ -138,19 +121,31 @@ export default function ProfissionaisPage() {
   };
 
   const pedirDesvincular = (p: ProfissionalFormacao) => {
-    if (p.certificadoAtivo) return;
-    if (p.quantidadeMarcacoesFrequencia > 0) {
-      setConfirm({ type: 'desvincular', profissional: p });
+    if (p.hasAttendance || p.quantidadeMarcacoesFrequencia > 0) {
+      setConfirm({
+        type: 'desvincular',
+        profissional: p,
+        attendanceCount: p.quantidadeMarcacoesFrequencia,
+      });
       return;
     }
-    void executarDesvincular(p);
+    void executarDesvincular(p, false);
   };
 
-  const executarDesvincular = async (p: ProfissionalFormacao) => {
+  const executarDesvincular = async (p: ProfissionalFormacao, confirmed: boolean) => {
     if (!formacaoId) return;
     setBusyId(p.id);
     try {
-      await desvincular(formacaoId, p.id);
+      const res = await desvincular(formacaoId, p.id, confirmed);
+      if (!res.ok) {
+        setConfirm({
+          type: 'desvincular',
+          profissional: p,
+          attendanceCount: res.attendanceCount,
+        });
+        return;
+      }
+      setConfirm(null);
       await carregar();
     } catch (err) {
       toast({
@@ -160,13 +155,12 @@ export default function ProfissionaisPage() {
       });
     } finally {
       setBusyId(null);
-      setConfirm(null);
     }
   };
 
   const pedirVincularVisiveis = () => {
-    if (!formacaoId || !formacao) return;
-    const ids = visiveis.filter((p) => !p.vinculado).map((p) => p.id);
+    if (!formacaoId) return;
+    const ids = profissionais.filter((p) => !p.vinculado).map((p) => p.id);
     if (!ids.length) {
       toast({ title: 'Os nomes visíveis já estão vinculados.' });
       return;
@@ -174,8 +168,8 @@ export default function ProfissionaisPage() {
     setConfirm({
       type: 'lote',
       ids,
-      titulo: formacao.titulo,
-      totalVisiveis: visiveis.length,
+      titulo: formacao?.titulo ?? 'esta formação',
+      totalVisiveis: profissionais.length,
     });
   };
 
@@ -183,8 +177,15 @@ export default function ProfissionaisPage() {
     if (!formacaoId || confirm?.type !== 'lote') return;
     setLoteBusy(true);
     try {
-      await vincularEmLote(formacaoId, confirm.ids);
+      const res = await vincularEmLote(formacaoId, {
+        search: debouncedBusca || undefined,
+        status: filtro,
+      });
       setConfirm(null);
+      toast({
+        title: 'Profissionais vinculados',
+        description: `${res.linked} profissional(is) vinculado(s).`,
+      });
       await carregar();
     } catch (err) {
       toast({
@@ -209,16 +210,16 @@ export default function ProfissionaisPage() {
         </p>
       </div>
 
-      <FormacaoSelector />
+      <FormacaoSelector onLoaded={setFormacoes} />
 
       <Card>
         <CardHeader>
           <CardTitle className="text-lg">
-            Cadastro geral · {profissionais.length}
+            Cadastro geral · {counts.total}
           </CardTitle>
           <CardDescription>
-            {formacao
-              ? `${vinculadosCount} vinculados a esta formação.`
+            {formacaoId
+              ? `${counts.linked} vinculados a esta formação.`
               : 'Selecione uma formação para vincular as pessoas.'}
           </CardDescription>
         </CardHeader>
@@ -233,14 +234,14 @@ export default function ProfissionaisPage() {
                 onChange={(e) => setBusca(e.target.value)}
               />
             </div>
-            <Select value={filtro} onValueChange={(v) => setFiltro(v as FiltroVinculo)}>
+            <Select value={filtro} onValueChange={(v) => setFiltro(v as FiltroVinculoApi)}>
               <SelectTrigger className="w-[180px]">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="todos">Todos</SelectItem>
-                <SelectItem value="vinculados">Vinculados</SelectItem>
-                <SelectItem value="sem">Sem vínculo</SelectItem>
+                <SelectItem value="all">Todos</SelectItem>
+                <SelectItem value="linked">Vinculados</SelectItem>
+                <SelectItem value="unlinked">Sem vínculo</SelectItem>
               </SelectContent>
             </Select>
             <Button
@@ -267,14 +268,14 @@ export default function ProfissionaisPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {visiveis.length === 0 ? (
+                {profissionais.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={3} className="text-muted-foreground text-center py-8">
                       Nenhum profissional encontrado com estes filtros.
                     </TableCell>
                   </TableRow>
                 ) : (
-                  visiveis.map((p) => {
+                  profissionais.map((p) => {
                     const busy = busyId === p.id;
                     return (
                       <TableRow key={p.id}>
@@ -293,32 +294,15 @@ export default function ProfissionaisPage() {
                         </TableCell>
                         <TableCell className="text-right">
                           {p.vinculado ? (
-                            p.certificadoAtivo ? (
-                              <TooltipProvider>
-                                <Tooltip>
-                                  <TooltipTrigger asChild>
-                                    <span className="inline-block">
-                                      <Button type="button" size="sm" variant="outline" disabled>
-                                        Desvincular
-                                      </Button>
-                                    </span>
-                                  </TooltipTrigger>
-                                  <TooltipContent>
-                                    Já tem certificado emitido nesta formação
-                                  </TooltipContent>
-                                </Tooltip>
-                              </TooltipProvider>
-                            ) : (
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="outline"
-                                disabled={semFormacao || busy}
-                                onClick={() => pedirDesvincular(p)}
-                              >
-                                {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Desvincular'}
-                              </Button>
-                            )
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              disabled={semFormacao || busy}
+                              onClick={() => pedirDesvincular(p)}
+                            >
+                              {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Desvincular'}
+                            </Button>
                           ) : (
                             <Button
                               type="button"
@@ -349,17 +333,17 @@ export default function ProfissionaisPage() {
             <AlertDialogDescription>
               {confirm?.type === 'lote' ? (
                 <>
-                  Vincular {confirm.ids.length} profissionais a {confirm.titulo}?
+                  Vincular {confirm.ids.length} profissional(is) a {confirm.titulo}?
                   <span className="block mt-2 text-xs">
                     Inclui todo o resultado do filtro atual ({confirm.totalVisiveis} nomes
-                    visíveis), não apenas a página da tabela.
+                    visíveis).
                   </span>
                 </>
               ) : confirm?.type === 'desvincular' ? (
                 <>
-                  {confirm.profissional.nome} tem {confirm.profissional.quantidadeMarcacoesFrequencia}{' '}
-                  marcações de frequência nesta formação. Ao desvincular, ele sai da chamada e as
-                  marcações ficam guardadas. Deseja continuar?
+                  {confirm.profissional.nome} tem {confirm.attendanceCount} marcação(ões) de
+                  frequência nesta formação. Ao desvincular, ele sai da chamada e as marcações
+                  serão removidas. Deseja continuar?
                 </>
               ) : null}
             </AlertDialogDescription>
@@ -371,7 +355,9 @@ export default function ProfissionaisPage() {
               onClick={(e) => {
                 e.preventDefault();
                 if (confirm?.type === 'lote') void executarLote();
-                if (confirm?.type === 'desvincular') void executarDesvincular(confirm.profissional);
+                if (confirm?.type === 'desvincular') {
+                  void executarDesvincular(confirm.profissional, true);
+                }
               }}
             >
               {loteBusy || busyId ? 'Aguarde…' : 'Continuar'}

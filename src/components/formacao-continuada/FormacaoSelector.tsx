@@ -13,28 +13,23 @@ import {
   type Formacao,
 } from '@/services/formacaoContinuadaService';
 import { useFormacaoContinuadaSelection } from '@/stores/formacaoContinuadaSelection';
-import { useFormacaoContinuadaStore } from '@/stores/formacaoContinuadaStore';
-import { useFormacaoMunicipio } from '@/hooks/useFormacaoMunicipio';
+import { usePlanContext } from '@/context/PlanContext';
 import { useToast } from '@/hooks/use-toast';
 
 type Props = {
   className?: string;
   disabled?: boolean;
+  onLoaded?: (formacoes: Formacao[]) => void;
 };
 
-export function FormacaoSelector({ className, disabled }: Props) {
+export function FormacaoSelector({ className, disabled, onLoaded }: Props) {
   const { toast } = useToast();
-  const municipio = useFormacaoMunicipio();
-  const setCityContext = useFormacaoContinuadaStore((s) => s.setCityContext);
-  const storeFormacoes = useFormacaoContinuadaStore((s) => s.formacoes);
+  const { referenceCityId } = usePlanContext();
   const formacaoId = useFormacaoContinuadaSelection((s) => s.formacaoId);
   const setFormacaoId = useFormacaoContinuadaSelection((s) => s.setFormacaoId);
+  const formationsVersion = useFormacaoContinuadaSelection((s) => s.formationsVersion);
   const [formacoes, setFormacoes] = useState<Formacao[]>([]);
   const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    setCityContext(municipio.id);
-  }, [municipio.id, setCityContext]);
 
   useEffect(() => {
     let cancelled = false;
@@ -44,11 +39,13 @@ export function FormacaoSelector({ className, disabled }: Props) {
         const list = await listarFormacoes();
         if (cancelled) return;
         setFormacoes(list);
+        onLoaded?.(list);
         if (!list.length) {
           setFormacaoId(null);
           return;
         }
-        const stillValid = formacaoId && list.some((f) => f.id === formacaoId);
+        const currentId = useFormacaoContinuadaSelection.getState().formacaoId;
+        const stillValid = currentId && list.some((f) => f.id === currentId);
         if (!stillValid) {
           setFormacaoId(list[0].id);
         }
@@ -67,8 +64,8 @@ export function FormacaoSelector({ className, disabled }: Props) {
     return () => {
       cancelled = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- recarrega quando o store de formações muda
-  }, [storeFormacoes, municipio.id]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- recarrega quando a versão ou cidade muda
+  }, [formationsVersion, referenceCityId]);
 
   return (
     <div className={className}>

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { BookOpen, Pencil, Plus, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -29,53 +29,96 @@ import {
 } from '@/components/ui/alert-dialog';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/context/authContext';
+import { usePlanContext } from '@/context/PlanContext';
 import { useFormacaoMunicipio } from '@/hooks/useFormacaoMunicipio';
-import { useFormacaoContinuadaStore } from '@/stores/formacaoContinuadaStore';
+import { useFormacaoContinuadaSelection } from '@/stores/formacaoContinuadaSelection';
+import {
+  atualizarEncontro,
+  atualizarFormacao,
+  criarEncontro,
+  criarFormacao,
+  excluirEncontro,
+  excluirFormacao,
+  getErrorMessage,
+  listarEncontros,
+  listarFormacoes,
+  type EncontroFormValues,
+  type Formacao,
+  type FormacaoEncontro,
+  type FormacaoFormValues,
+} from '@/services/formacaoContinuadaService';
 import { FormacaoForm } from '@/components/formacao-continuada/FormacaoForm';
 import { EncontrosCalendar } from '@/components/formacao-continuada/EncontrosCalendar';
-import type { Formacao, FormacaoFormValues } from '@/types/formacao-continuada';
 import { cargaPrevistaMinutos, formatDuracao } from '@/types/formacao-continuada';
 
-/**
- * Listagem + criação/edição de formações e calendário de encontros.
- * Persistência local por município até o backend definir o contrato.
- * Rotas em App.tsx ficam pendentes de definição oficial.
- */
 export default function FormacoesPage() {
   const { user } = useAuth();
   const { toast } = useToast();
+  const { referenceCityId } = usePlanContext();
   const municipio = useFormacaoMunicipio();
-  const {
-    formacoes,
-    setCityContext,
-    create,
-    update,
-    remove,
-    addEncontro,
-    updateEncontro,
-    removeEncontro,
-    clear,
-  } = useFormacaoContinuadaStore();
+  const bumpFormationsVersion = useFormacaoContinuadaSelection((s) => s.bumpFormationsVersion);
+  const selectedFormacaoId = useFormacaoContinuadaSelection((s) => s.formacaoId);
+  const setSelectedFormacaoId = useFormacaoContinuadaSelection((s) => s.setFormacaoId);
 
+  const [formacoes, setFormacoes] = useState<Formacao[]>([]);
+  const [loadingList, setLoadingList] = useState(true);
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Formacao | null>(null);
   const [detail, setDetail] = useState<Formacao | null>(null);
+  const [encontros, setEncontros] = useState<FormacaoEncontro[]>([]);
+  const [loadingEncontros, setLoadingEncontros] = useState(false);
   const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
-  useEffect(() => {
-    setCityContext(municipio.id);
-  }, [municipio.id, setCityContext]);
+  const carregarFormacoes = useCallback(async () => {
+    setLoadingList(true);
+    try {
+      const list = await listarFormacoes();
+      setFormacoes(list);
+      setDetail((prev) => (prev ? list.find((f) => f.id === prev.id) ?? null : null));
+    } catch (err) {
+      toast({
+        title: 'Não foi possível carregar as formações',
+        description: getErrorMessage(err),
+        variant: 'destructive',
+      });
+    } finally {
+      setLoadingList(false);
+    }
+  }, [toast]);
+
+  const carregarEncontros = useCallback(
+    async (formacaoId: string) => {
+      setLoadingEncontros(true);
+      try {
+        const list = await listarEncontros(formacaoId);
+        setEncontros(list);
+      } catch (err) {
+        toast({
+          title: 'Não foi possível carregar os encontros',
+          description: getErrorMessage(err),
+          variant: 'destructive',
+        });
+      } finally {
+        setLoadingEncontros(false);
+      }
+    },
+    [toast],
+  );
 
   useEffect(() => {
-    if (!user) clear();
-  }, [user, clear]);
+    if (!user) return;
+    void carregarFormacoes();
+  }, [user, referenceCityId, carregarFormacoes]);
 
   useEffect(() => {
-    if (!detail) return;
-    const fresh = formacoes.find((f) => f.id === detail.id) || null;
-    setDetail(fresh);
-  }, [formacoes, detail?.id]);
+    if (!detail?.id) {
+      setEncontros([]);
+      return;
+    }
+    void carregarEncontros(detail.id);
+  }, [detail?.id, carregarEncontros]);
 
   const openCreate = () => {
     setEditing(null);
@@ -91,32 +134,92 @@ export default function FormacoesPage() {
     setSubmitting(true);
     try {
       if (editing) {
-        update(editing.id, values);
+        const updated = await atualizarFormacao(editing.id, values);
         toast({ title: 'Formação atualizada' });
+        if (detail?.id === updated.id) setDetail(updated);
       } else {
-        const created = create(values, {
-          id: municipio.id,
-          label: municipio.label,
-        });
+        const created = await criarFormacao(values);
         toast({ title: 'Formação criada' });
         setDetail(created);
+        setSelectedFormacaoId(created.id);
       }
+      bumpFormationsVersion();
+      await carregarFormacoes();
       setFormOpen(false);
       setEditing(null);
+    } catch (err) {
+      toast({
+        title: editing ? 'Não foi possível atualizar a formação' : 'Não foi possível criar a formação',
+        description: getErrorMessage(err),
+        variant: 'destructive',
+      });
     } finally {
       setSubmitting(false);
     }
   };
 
-  const handleDelete = () => {
+  const handleDelete = async () => {
     if (!deleteId) return;
-    remove(deleteId);
-    if (detail?.id === deleteId) setDetail(null);
-    setDeleteId(null);
-    toast({ title: 'Formação removida' });
+    setDeleting(true);
+    try {
+      const result = await excluirFormacao(deleteId);
+      if (!result.ok) {
+        toast({
+          title: 'Exclusão bloqueada',
+          description: result.reason,
+          variant: 'destructive',
+        });
+        setDeleteId(null);
+        return;
+      }
+      if (detail?.id === deleteId) {
+        setDetail(null);
+        setEncontros([]);
+      }
+      if (selectedFormacaoId === deleteId) {
+        setSelectedFormacaoId(null);
+      }
+      setDeleteId(null);
+      bumpFormationsVersion();
+      toast({ title: 'Formação removida' });
+      await carregarFormacoes();
+    } catch (err) {
+      toast({
+        title: 'Não foi possível excluir a formação',
+        description: getErrorMessage(err),
+        variant: 'destructive',
+      });
+    } finally {
+      setDeleting(false);
+    }
   };
 
-  const allowed = user?.role && ['admin', 'tecadm', 'diretor', 'coordenador', 'professor'].includes(user.role);
+  const handleAddEncontro = async (values: EncontroFormValues) => {
+    if (!detail) return;
+    await criarEncontro(detail.id, values);
+    await Promise.all([carregarEncontros(detail.id), carregarFormacoes()]);
+    bumpFormationsVersion();
+  };
+
+  const handleUpdateEncontro = async (encontroId: string, values: EncontroFormValues) => {
+    if (!detail) return;
+    await atualizarEncontro(detail.id, encontroId, values);
+    await Promise.all([carregarEncontros(detail.id), carregarFormacoes()]);
+    bumpFormationsVersion();
+  };
+
+  const handleRemoveEncontro = async (encontroId: string) => {
+    if (!detail) return { ok: false, reason: 'Formação não selecionada.' };
+    const result = await excluirEncontro(detail.id, encontroId);
+    if (result.ok) {
+      await Promise.all([carregarEncontros(detail.id), carregarFormacoes()]);
+      bumpFormationsVersion();
+    }
+    return result;
+  };
+
+  const allowed =
+    user?.role && ['admin', 'tecadm', 'diretor', 'coordenador', 'professor'].includes(user.role);
 
   if (!allowed) {
     return (
@@ -153,11 +256,11 @@ export default function FormacoesPage() {
         <CardHeader>
           <CardTitle>Formações cadastradas</CardTitle>
           <CardDescription>
-            Dados isolados por município no cliente até a API oficial.
+            Selecione uma formação para gerenciar os encontros e acompanhar a carga prevista.
           </CardDescription>
         </CardHeader>
         <CardContent>
-          {municipio.loading ? (
+          {loadingList ? (
             <div className="space-y-2">
               <Skeleton className="h-10 w-full" />
               <Skeleton className="h-10 w-full" />
@@ -188,16 +291,26 @@ export default function FormacoesPage() {
                 </TableHeader>
                 <TableBody>
                   {formacoes.map((formacao) => (
-                    <TableRow key={formacao.id}>
+                    <TableRow
+                      key={formacao.id}
+                      className={detail?.id === formacao.id ? 'bg-muted/40' : undefined}
+                    >
                       <TableCell className="font-medium">{formacao.titulo}</TableCell>
                       <TableCell>{formacao.instituicao}</TableCell>
-                      <TableCell>{formacao.municipioLabel}</TableCell>
-                      <TableCell>{formatDuracao(cargaPrevistaMinutos(formacao))}</TableCell>
+                      <TableCell>{formacao.municipioLabel || '—'}</TableCell>
+                      <TableCell>
+                        {formacao.totalWorkloadFormatted ||
+                          formatDuracao(cargaPrevistaMinutos(formacao))}
+                      </TableCell>
                       <TableCell>{formacao.frequenciaMinima}%</TableCell>
                       <TableCell>
                         <div className="flex justify-end gap-1">
-                          <Button size="sm" variant="outline" onClick={() => setDetail(formacao)}>
-                            Encontros
+                          <Button
+                            size="sm"
+                            variant={detail?.id === formacao.id ? 'default' : 'outline'}
+                            onClick={() => setDetail(formacao)}
+                          >
+                            Encontros ({formacao.meetingsCount})
                           </Button>
                           <Button
                             size="icon"
@@ -230,9 +343,11 @@ export default function FormacoesPage() {
       {detail && (
         <EncontrosCalendar
           formacao={detail}
-          onAdd={(values) => addEncontro(detail.id, values)}
-          onUpdate={(encontroId, values) => updateEncontro(detail.id, encontroId, values)}
-          onRemove={(encontroId) => removeEncontro(detail.id, encontroId)}
+          encontros={encontros}
+          loading={loadingEncontros}
+          onAdd={handleAddEncontro}
+          onUpdate={handleUpdateEncontro}
+          onRemove={handleRemoveEncontro}
         />
       )}
 
@@ -258,12 +373,21 @@ export default function FormacoesPage() {
           <AlertDialogHeader>
             <AlertDialogTitle>Excluir formação?</AlertDialogTitle>
             <AlertDialogDescription>
-              Esta ação remove a formação e os encontros associados neste dispositivo.
+              Esta ação remove a formação e os encontros sem chamada associados. Formações com
+              chamada registrada não podem ser excluídas.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancelar</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDelete}>Excluir</AlertDialogAction>
+            <AlertDialogCancel disabled={deleting}>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={deleting}
+              onClick={(e) => {
+                e.preventDefault();
+                void handleDelete();
+              }}
+            >
+              {deleting ? 'Excluindo…' : 'Excluir'}
+            </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

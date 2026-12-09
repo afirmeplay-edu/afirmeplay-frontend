@@ -5,8 +5,11 @@ const STORAGE_KEY = 'afirmeplay.formacaoContinuada.selection';
 type SelectionState = {
   formacaoId: string | null;
   encontroId: string | null;
+  /** Incrementado ao criar/editar/excluir formações para recarregar seletores. */
+  formationsVersion: number;
   setFormacaoId: (id: string | null) => void;
   setEncontroId: (id: string | null) => void;
+  bumpFormationsVersion: () => void;
 };
 
 function readStored(): Pick<SelectionState, 'formacaoId' | 'encontroId'> {
@@ -36,6 +39,7 @@ const initial = readStored();
 export const useFormacaoContinuadaSelection = create<SelectionState>((set, get) => ({
   formacaoId: initial.formacaoId,
   encontroId: initial.encontroId,
+  formationsVersion: 0,
   setFormacaoId: (id) => {
     const prev = get().formacaoId;
     const encontroId = prev === id ? get().encontroId : null;
@@ -46,5 +50,8 @@ export const useFormacaoContinuadaSelection = create<SelectionState>((set, get) 
     const formacaoId = get().formacaoId;
     persist(formacaoId, id);
     set({ encontroId: id });
+  },
+  bumpFormationsVersion: () => {
+    set((s) => ({ formationsVersion: s.formationsVersion + 1 }));
   },
 }));

@@ -33,10 +33,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { FormacaoSelector } from '@/components/formacao-continuada/FormacaoSelector';
 import { PresencaParcialModal } from '@/components/formacao-continuada/PresencaParcialModal';
-import {
-  labelEncontro,
-  normalizeSearch,
-} from '@/components/formacao-continuada/formacaoContinuadaFormat';
+import { labelEncontro } from '@/components/formacao-continuada/formacaoContinuadaFormat';
 import { formatDuracao } from '@/types/formacao-continuada';
 import { useToast } from '@/hooks/use-toast';
 import { downloadListaPresencaFormacaoPdf } from '@/services/reports/listaPresencaFormacaoPdf';
@@ -45,20 +42,18 @@ import {
   limparMarcacao,
   listarChamada,
   listarEncontros,
-  listarFormacoes,
   marcar,
   marcarEmLote,
-  type Formacao,
+  obterListaPresenca,
+  type AttendanceSummary,
   type FormacaoEncontro,
   type ItemChamada,
   type StatusChamada,
 } from '@/services/formacaoContinuadaService';
 import { useFormacaoContinuadaSelection } from '@/stores/formacaoContinuadaSelection';
-import { useFormacaoContinuadaStore } from '@/stores/formacaoContinuadaStore';
-import { useFormacaoMunicipio } from '@/hooks/useFormacaoMunicipio';
 import { cn } from '@/lib/utils';
 
-type FiltroSituacao = 'todas' | StatusChamada;
+type FiltroSituacao = 'all' | StatusChamada;
 
 type LoteConfirm = {
   ids: string[];
@@ -99,19 +94,18 @@ function badgeForStatus(status: StatusChamada) {
 export default function FrequenciaPage() {
   const { toast } = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
-  const municipio = useFormacaoMunicipio();
-  const setCityContext = useFormacaoContinuadaStore((s) => s.setCityContext);
   const formacaoId = useFormacaoContinuadaSelection((s) => s.formacaoId);
   const encontroId = useFormacaoContinuadaSelection((s) => s.encontroId);
   const setEncontroId = useFormacaoContinuadaSelection((s) => s.setEncontroId);
 
-  const [formacao, setFormacao] = useState<Formacao | null>(null);
   const [encontros, setEncontros] = useState<FormacaoEncontro[]>([]);
   const [chamada, setChamada] = useState<ItemChamada[]>([]);
+  const [summary, setSummary] = useState<AttendanceSummary | null>(null);
   const [loadingMeta, setLoadingMeta] = useState(false);
   const [loadingChamada, setLoadingChamada] = useState(false);
   const [busca, setBusca] = useState('');
-  const [filtro, setFiltro] = useState<FiltroSituacao>('todas');
+  const [debouncedBusca, setDebouncedBusca] = useState('');
+  const [filtro, setFiltro] = useState<FiltroSituacao>('all');
   const [busyIds, setBusyIds] = useState<Set<string>>(new Set());
   const [loteConfirm, setLoteConfirm] = useState<LoteConfirm>(null);
   const [loteBusy, setLoteBusy] = useState(false);
@@ -125,8 +119,9 @@ export default function FrequenciaPage() {
   );
 
   useEffect(() => {
-    setCityContext(municipio.id);
-  }, [municipio.id, setCityContext]);
+    const timer = setTimeout(() => setDebouncedBusca(busca.trim()), 300);
+    return () => clearTimeout(timer);
+  }, [busca]);
 
   // Query ?encontroId= da navegação "Abrir chamada"
   useEffect(() => {
@@ -146,24 +141,20 @@ export default function FrequenciaPage() {
     let cancelled = false;
     (async () => {
       if (!formacaoId) {
-        setFormacao(null);
         setEncontros([]);
         setEncontroId(null);
         return;
       }
       setLoadingMeta(true);
       try {
-        const [formacoes, list] = await Promise.all([
-          listarFormacoes(),
-          listarEncontros(formacaoId),
-        ]);
+        const list = await listarEncontros(formacaoId);
         if (cancelled) return;
-        setFormacao(formacoes.find((f) => f.id === formacaoId) ?? null);
         setEncontros(list);
         if (!list.length) {
           setEncontroId(null);
         } else {
-          const stillValid = encontroId && list.some((e) => e.id === encontroId);
+          const currentEncontroId = useFormacaoContinuadaSelection.getState().encontroId;
+          const stillValid = currentEncontroId && list.some((e) => e.id === currentEncontroId);
           if (!stillValid) setEncontroId(list[0].id);
         }
       } catch (err) {
@@ -184,31 +175,47 @@ export default function FrequenciaPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- reage à formação
   }, [formacaoId]);
 
-  const carregarChamada = useCallback(async () => {
-    if (!encontroId) {
-      setChamada([]);
-      return;
-    }
-    setLoadingChamada(true);
-    try {
-      const list = await listarChamada(encontroId);
-      setChamada(list);
-    } catch (err) {
-      toast({
-        title: 'Não foi possível carregar a chamada',
-        description: getErrorMessage(err),
-        variant: 'destructive',
-      });
-    } finally {
-      setLoadingChamada(false);
-    }
-  }, [encontroId, toast]);
+  const carregarChamada = useCallback(
+    async (silent = false) => {
+      if (!formacaoId || !encontroId) {
+        setChamada([]);
+        setSummary(null);
+        return;
+      }
+      if (!silent) setLoadingChamada(true);
+      try {
+        const res = await listarChamada(formacaoId, encontroId, {
+          status: filtro,
+          search: debouncedBusca || undefined,
+        });
+        setChamada(res.items);
+        setSummary(res.summary);
+      } catch (err) {
+        toast({
+          title: 'Não foi possível carregar a chamada',
+          description: getErrorMessage(err),
+          variant: 'destructive',
+        });
+      } finally {
+        if (!silent) setLoadingChamada(false);
+      }
+    },
+    [formacaoId, encontroId, filtro, debouncedBusca, toast],
+  );
 
   useEffect(() => {
     void carregarChamada();
   }, [carregarChamada]);
 
   const indicadores = useMemo(() => {
+    if (summary) {
+      return {
+        comPresenca: summary.presentCount + summary.partialCount,
+        pendentes: summary.pendingCount,
+        pct: Math.round(summary.participationRatePercent),
+        total: summary.linkedCount,
+      };
+    }
     const comPresenca = chamada.filter(
       (i) => i.status === 'presente' || i.status === 'parcial',
     ).length;
@@ -216,16 +223,7 @@ export default function FrequenciaPage() {
     const total = chamada.length;
     const pct = total ? Math.round((100 * comPresenca) / total) : 0;
     return { comPresenca, pendentes, pct, total };
-  }, [chamada]);
-
-  const visiveis = useMemo(() => {
-    const q = normalizeSearch(busca);
-    return chamada.filter((i) => {
-      if (filtro !== 'todas' && i.status !== filtro) return false;
-      if (!q) return true;
-      return normalizeSearch(`${i.nome} ${i.referencia}`).includes(q);
-    });
-  }, [chamada, busca, filtro]);
+  }, [summary, chamada]);
 
   const setBusy = (id: string, on: boolean) => {
     setBusyIds((prev) => {
@@ -241,11 +239,11 @@ export default function FrequenciaPage() {
     nextStatus: Exclude<StatusChamada, 'pendente'> | 'limpar',
     minutos?: number,
   ) => {
-    if (!encontroId) return;
+    if (!formacaoId || !encontroId) return;
     const snapshot = { ...item };
     setBusy(item.profissionalId, true);
 
-    // otimista
+    // atualização otimista
     setChamada((prev) =>
       prev.map((row) => {
         if (row.profissionalId !== item.profissionalId) return row;
@@ -256,7 +254,7 @@ export default function FrequenciaPage() {
           return {
             ...row,
             status: 'presente',
-            minutos: encontroAtual?.duracaoMinutos ?? row.minutos,
+            minutos: encontroAtual?.duracaoMinutos ?? row.expectedMinutes,
           };
         }
         if (nextStatus === 'falta') {
@@ -268,10 +266,11 @@ export default function FrequenciaPage() {
 
     try {
       if (nextStatus === 'limpar') {
-        await limparMarcacao(encontroId, item.profissionalId);
+        await limparMarcacao(formacaoId, encontroId, item.profissionalId);
       } else {
-        await marcar(encontroId, item.profissionalId, nextStatus, minutos);
+        await marcar(formacaoId, encontroId, item.profissionalId, nextStatus, minutos);
       }
+      await carregarChamada(true);
     } catch (err) {
       setChamada((prev) =>
         prev.map((row) => (row.profissionalId === item.profissionalId ? snapshot : row)),
@@ -287,7 +286,7 @@ export default function FrequenciaPage() {
   };
 
   const pedirLote = (status: 'presente' | 'falta') => {
-    const ids = visiveis.filter((i) => i.status === 'pendente').map((i) => i.profissionalId);
+    const ids = chamada.filter((i) => i.status === 'pendente').map((i) => i.profissionalId);
     if (!ids.length) {
       toast({ title: 'Nenhuma pendência visível.' });
       return;
@@ -296,7 +295,7 @@ export default function FrequenciaPage() {
   };
 
   const executarLote = async () => {
-    if (!encontroId || !loteConfirm) return;
+    if (!formacaoId || !encontroId || !loteConfirm) return;
     setLoteBusy(true);
     const { ids, status } = loteConfirm;
     const snapshots = chamada.filter((i) => ids.includes(i.profissionalId));
@@ -308,7 +307,7 @@ export default function FrequenciaPage() {
           return {
             ...row,
             status: 'presente',
-            minutos: encontroAtual?.duracaoMinutos ?? row.minutos,
+            minutos: encontroAtual?.duracaoMinutos ?? row.expectedMinutes,
           };
         }
         return { ...row, status: 'falta', minutos: 0 };
@@ -316,8 +315,14 @@ export default function FrequenciaPage() {
     );
 
     try {
-      await marcarEmLote(encontroId, ids, status);
+      await marcarEmLote(formacaoId, encontroId, {
+        status,
+        currentStatus: 'pendente',
+        search: debouncedBusca || undefined,
+        userIds: ids,
+      });
       setLoteConfirm(null);
+      await carregarChamada(true);
     } catch (err) {
       setChamada((prev) =>
         prev.map((row) => snapshots.find((s) => s.profissionalId === row.profissionalId) ?? row),
@@ -333,20 +338,11 @@ export default function FrequenciaPage() {
   };
 
   const gerarPdf = async () => {
-    if (!formacao || !encontroAtual) return;
+    if (!formacaoId || !encontroAtual) return;
     setPdfBusy(true);
     try {
-      // Todos os vinculados em ordem alfabética, sem filtros da tela
-      const todos = [...chamada].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
-      const filename = await downloadListaPresencaFormacaoPdf({
-        formacao,
-        encontro: encontroAtual,
-        profissionais: todos.map((p) => ({
-          id: p.profissionalId,
-          nome: p.nome,
-          referencia: p.referencia,
-        })),
-      });
+      const sheet = await obterListaPresenca(formacaoId, encontroAtual.id);
+      const filename = await downloadListaPresencaFormacaoPdf(sheet);
       toast({ title: 'Lista gerada', description: filename });
     } catch (err) {
       toast({
@@ -361,7 +357,11 @@ export default function FrequenciaPage() {
 
   const semEncontro = !loadingMeta && !!formacaoId && encontros.length === 0;
   const semVinculados =
-    !loadingChamada && !!encontroAtual && !loadingMeta && chamada.length === 0 && encontros.length > 0;
+    !loadingChamada &&
+    !!encontroAtual &&
+    !loadingMeta &&
+    (summary ? summary.linkedCount === 0 : chamada.length === 0 && filtro === 'all' && !debouncedBusca) &&
+    encontros.length > 0;
 
   return (
     <div className="container mx-auto max-w-6xl space-y-6 p-4 md:p-6">
@@ -378,7 +378,7 @@ export default function FrequenciaPage() {
         <Button
           type="button"
           variant="outline"
-          disabled={!encontroAtual || chamada.length === 0 || pdfBusy}
+          disabled={!encontroAtual || indicadores.total === 0 || pdfBusy}
           onClick={() => void gerarPdf()}
         >
           {pdfBusy ? (
@@ -426,7 +426,7 @@ export default function FrequenciaPage() {
                   </SelectContent>
                 </Select>
               </div>
-              {encontroAtual && chamada.length > 0 ? (
+              {encontroAtual && indicadores.total > 0 ? (
                 <div className="flex flex-wrap gap-2 pt-3">
                   <Badge className="bg-emerald-600 hover:bg-emerald-600 text-white border-transparent">
                     {indicadores.comPresenca} com presença
@@ -469,15 +469,12 @@ export default function FrequenciaPage() {
                       onChange={(e) => setBusca(e.target.value)}
                     />
                   </div>
-                  <Select
-                    value={filtro}
-                    onValueChange={(v) => setFiltro(v as FiltroSituacao)}
-                  >
+                  <Select value={filtro} onValueChange={(v) => setFiltro(v as FiltroSituacao)}>
                     <SelectTrigger className="w-[200px]">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="todas">Todas as situações</SelectItem>
+                      <SelectItem value="all">Todas as situações</SelectItem>
                       <SelectItem value="pendente">Pendente</SelectItem>
                       <SelectItem value="presente">Presente</SelectItem>
                       <SelectItem value="parcial">Parcial</SelectItem>
@@ -517,64 +514,75 @@ export default function FrequenciaPage() {
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {visiveis.map((item) => {
-                        const busy = busyIds.has(item.profissionalId);
-                        return (
-                          <TableRow
-                            key={item.profissionalId}
-                            className={cn(busy && 'opacity-70')}
+                      {chamada.length === 0 ? (
+                        <TableRow>
+                          <TableCell
+                            colSpan={3}
+                            className="text-muted-foreground text-center py-8"
                           >
-                            <TableCell>
-                              <div className="font-medium">{item.nome}</div>
-                              <div className="text-sm text-muted-foreground">
-                                {item.referencia}
-                              </div>
-                            </TableCell>
-                            <TableCell>
-                              <div className="flex flex-col gap-1 items-start">
-                                {badgeForStatus(item.status)}
-                                {item.minutos !== null ? (
-                                  <span className="text-xs text-muted-foreground">
-                                    {formatDuracao(item.minutos)}
-                                  </span>
-                                ) : null}
-                              </div>
-                            </TableCell>
-                            <TableCell>
-                              <div className="flex flex-wrap gap-1.5">
-                                {(
-                                  [
-                                    ['presente', 'Presente'],
-                                    ['falta', 'Falta'],
-                                    ['parcial', 'Parcial'],
-                                    ['limpar', 'Limpar'],
-                                  ] as const
-                                ).map(([key, label]) => {
-                                  const active = key !== 'limpar' && item.status === key;
-                                  return (
-                                    <Button
-                                      key={key}
-                                      type="button"
-                                      size="sm"
-                                      variant={active ? 'default' : 'outline'}
-                                      disabled={busy}
-                                      onClick={() => {
-                                        if (key === 'parcial') {
-                                          setParcial({ item });
-                                          return;
-                                        }
-                                        void aplicarMarcacao(item, key);
-                                      }}
-                                    >
-                                      {label}
-                                    </Button>
-                                  );
-                                })}
-                              </div>
-                            </TableCell>
-                          </TableRow>
-                        );
-                      })}
+                            Nenhum profissional encontrado com estes filtros.
+                          </TableCell>
+                        </TableRow>
+                      ) : (
+                        chamada.map((item) => {
+                          const busy = busyIds.has(item.profissionalId);
+                          return (
+                            <TableRow
+                              key={item.profissionalId}
+                              className={cn(busy && 'opacity-70')}
+                            >
+                              <TableCell>
+                                <div className="font-medium">{item.nome}</div>
+                                <div className="text-sm text-muted-foreground">
+                                  {item.referencia}
+                                </div>
+                              </TableCell>
+                              <TableCell>
+                                <div className="flex flex-col gap-1 items-start">
+                                  {badgeForStatus(item.status)}
+                                  {item.minutos !== null ? (
+                                    <span className="text-xs text-muted-foreground">
+                                      {formatDuracao(item.minutos)}
+                                    </span>
+                                  ) : null}
+                                </div>
+                              </TableCell>
+                              <TableCell>
+                                <div className="flex flex-wrap gap-1.5">
+                                  {(
+                                    [
+                                      ['presente', 'Presente'],
+                                      ['falta', 'Falta'],
+                                      ['parcial', 'Parcial'],
+                                      ['limpar', 'Limpar'],
+                                    ] as const
+                                  ).map(([key, label]) => {
+                                    const active = key !== 'limpar' && item.status === key;
+                                    return (
+                                      <Button
+                                        key={key}
+                                        type="button"
+                                        size="sm"
+                                        variant={active ? 'default' : 'outline'}
+                                        disabled={busy}
+                                        onClick={() => {
+                                          if (key === 'parcial') {
+                                            setParcial({ item });
+                                            return;
+                                          }
+                                          void aplicarMarcacao(item, key);
+                                        }}
+                                      >
+                                        {label}
+                                      </Button>
+                                    );
+                                  })}
+                                </div>
+                              </TableCell>
+                            </TableRow>
+                          );
+                        })
+                      )}
                     </TableBody>
                   </Table>
                 )}

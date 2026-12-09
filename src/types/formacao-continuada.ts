@@ -1,4 +1,24 @@
-/** Tipos de UI do módulo Formação Continuada (sem contrato de API inventado). */
+/** Tipos do módulo Formação Continuada alinhados ao contrato /continuing-education. */
+
+export interface MunicipioResumo {
+  id: string;
+  name: string;
+  state: string | null;
+  slug: string | null;
+  label: string;
+}
+
+export interface AttendanceSummary {
+  hasAttendance: boolean;
+  linkedCount: number;
+  presentCount: number;
+  absentCount: number;
+  partialCount: number;
+  pendingCount: number;
+  completedMinutes: number;
+  expectedMinutes: number;
+  participationRatePercent: number;
+}
 
 export interface FormacaoEncontro {
   id: string;
@@ -6,27 +26,34 @@ export interface FormacaoEncontro {
   /** Data ISO `YYYY-MM-DD`. */
   data: string;
   tematica: string;
+  horas: number;
+  minutos: number;
   /** Duração total em minutos. */
   duracaoMinutos: number;
-  /**
-   * Indicador de chamada registrada.
-   * Nome/semântica finais vêm do backend; até lá usamos este booleano local.
-   */
+  cargaFormatada: string;
+  calendarEventId: string | null;
+  /** Indicador de chamada registrada (`hasAttendance`). */
   temChamada: boolean;
+  attendanceSummary?: AttendanceSummary;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface Formacao {
   id: string;
   titulo: string;
   instituicao: string;
-  /** Preenchido pelo contexto do usuário logado — não é seleção manual. */
   municipioId: string | null;
   municipioLabel: string;
+  municipio?: MunicipioResumo | null;
   frequenciaMinima: number;
   secretarioNome: string;
   secretarioCargo: string;
   formador: string;
-  publicoAlvo: string;
+  meetingsCount: number;
+  participantsCount: number;
+  totalWorkloadMinutes: number;
+  totalWorkloadFormatted: string;
   encontros: FormacaoEncontro[];
   createdAt: string;
   updatedAt: string;
@@ -38,10 +65,10 @@ export interface FormacaoFormValues {
   frequenciaMinima: number;
   secretarioNome?: string;
   secretarioCargo?: string;
-  formador?: string;
-  publicoAlvo?: string;
-  /** Só na criação. */
+  formador: string;
+  /** Obrigatório na criação (`firstMeeting`). */
   primeiroEncontroData?: string;
+  primeiroEncontroTematica?: string;
   primeiroEncontroHoras?: number;
   primeiroEncontroMinutos?: number;
 }
@@ -56,8 +83,9 @@ export interface EncontroFormValues {
 export const DEFAULT_SECRETARIO_CARGO = 'Secretário(a) Municipal de Educação';
 
 export function formatDuracao(minutos: number): string {
-  const h = Math.floor(minutos / 60);
-  const m = minutos % 60;
+  const safe = Math.max(0, Math.round(minutos || 0));
+  const h = Math.floor(safe / 60);
+  const m = safe % 60;
   if (h <= 0) return `${m} min`;
   if (m <= 0) return `${h} h`;
   return `${h} h ${m} min`;
@@ -71,38 +99,143 @@ export function formatDataBr(isoDate: string): string {
 }
 
 export function cargaPrevistaMinutos(formacao: Formacao): number {
-  return formacao.encontros.reduce((sum, e) => sum + (e.duracaoMinutos || 0), 0);
+  if (typeof formacao.totalWorkloadMinutes === 'number' && formacao.encontros.length === 0) {
+    return formacao.totalWorkloadMinutes;
+  }
+  if (formacao.encontros.length > 0) {
+    return formacao.encontros.reduce((sum, e) => sum + (e.duracaoMinutos || 0), 0);
+  }
+  return formacao.totalWorkloadMinutes || 0;
 }
-
-/** --- Tipos dos Cards 2.2 / 3.1 / 3.2 (provisórios até o contrato da API) --- */
 
 export type StatusChamada = 'pendente' | 'presente' | 'parcial' | 'falta';
 
-export type ProfissionalFormacao = {
+export type FiltroVinculoApi = 'all' | 'linked' | 'unlinked';
+
+export interface ProfissionalFormacao {
   id: string;
   nome: string;
+  email: string;
+  role: string;
+  roleLabel: string;
+  schoolNames: string[];
   referencia: string;
   vinculado: boolean;
-  /** Campo provisório — bloqueia desvínculo no front. */
-  certificadoAtivo: boolean;
-  /** Quantidade de marcações (não-pendentes) nesta formação. */
+  linkedAt: string | null;
+  hasAttendance: boolean;
   quantidadeMarcacoesFrequencia: number;
-};
+}
 
-export type ItemChamada = {
+export interface ProfissionaisCounts {
+  total: number;
+  linked: number;
+  unlinked: number;
+  filtered: number;
+}
+
+export interface ProfissionaisListResult {
+  items: ProfissionalFormacao[];
+  counts: ProfissionaisCounts;
+}
+
+export interface ItemChamada {
   profissionalId: string;
   nome: string;
+  email: string;
+  role: string;
+  roleLabel: string;
+  schoolNames: string[];
   referencia: string;
   status: StatusChamada;
+  /** `null` quando pendente; 0 quando falta; minutos efetivos quando presente/parcial. */
   minutos: number | null;
-};
+  expectedMinutes: number;
+  updatedAt: string | null;
+}
 
-export type ListaPresencaPdfInput = {
-  formacao: Pick<Formacao, 'titulo' | 'instituicao' | 'municipioLabel' | 'formador'>;
-  encontro: Pick<FormacaoEncontro, 'data' | 'tematica' | 'duracaoMinutos'>;
-  profissionais: Array<{
+export interface ChamadaListResult {
+  meeting: FormacaoEncontro;
+  items: ItemChamada[];
+  summary: AttendanceSummary;
+}
+
+export interface DashboardIndicators {
+  callsCompleted: number;
+  totalMeetings: number;
+  linkedProfessionalsCount: number;
+  expectedMinutes: number;
+  completedMinutes: number;
+  expectedWorkloadFormatted: string;
+  completedWorkloadFormatted: string;
+  attendanceRatePercent: number;
+}
+
+export interface DashboardMeetingParticipation {
+  meetingId: string;
+  meetingDate: string;
+  topic: string;
+  workloadFormatted: string;
+  totalMinutes: number;
+  presentCount: number;
+  absentCount: number;
+  partialCount: number;
+  pendingCount: number;
+  linkedCount: number;
+  participationRatePercent: number;
+  hasAttendance: boolean;
+}
+
+export interface DashboardNextActions {
+  needsProfessionalsLink: boolean;
+  pendingMeetingsCount: number;
+  pendingAttendancesCount: number;
+  certificatesEnabled: boolean;
+}
+
+export interface FormacaoDashboard {
+  formation: Formacao;
+  indicators: DashboardIndicators;
+  participationByMeeting: DashboardMeetingParticipation[];
+  nextActions: DashboardNextActions;
+}
+
+export interface AttendanceSheetParticipant {
+  order: number;
+  userId: string;
+  name: string;
+  role: string;
+  roleLabel: string;
+  schoolNames: string[];
+  signature: string;
+}
+
+export interface AttendanceSheetResponse {
+  header: {
+    formationId: string;
+    formationTitle: string;
+    institution: string;
+    municipality: MunicipioResumo | null;
+    trainerOrTeam: string;
+    secretaryName: string;
+    secretaryRole: string;
+    minAttendancePercent: number;
+  };
+  meeting: {
     id: string;
-    nome: string;
-    referencia: string;
-  }>;
-};
+    topic: string;
+    meetingDate: string;
+    meetingDateFormatted: string;
+    workloadHours: number;
+    workloadMinutes: number;
+    totalMinutes: number;
+    workloadFormatted: string;
+  };
+  participants: AttendanceSheetParticipant[];
+  totalParticipants: number;
+  responsibleSignature: {
+    label: string;
+    responsibleName: string;
+    trainerOrTeam: string;
+  };
+  generatedAt: string;
+}

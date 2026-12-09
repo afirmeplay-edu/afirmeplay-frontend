@@ -2,7 +2,7 @@ import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { sanitizeFilenamePart } from '@/components/formacao-continuada/formacaoContinuadaFormat';
 import { formatDataBr, formatDuracao } from '@/types/formacao-continuada';
-import type { ListaPresencaPdfInput } from '@/types/formacao-continuada';
+import type { AttendanceSheetResponse } from '@/types/formacao-continuada';
 import { downloadBlob } from '@/services/reports/hierarchicalDownload';
 import { urlToPngAsset } from '@/utils/pdfCityBranding';
 
@@ -16,8 +16,16 @@ function buildFilename(formacaoTitulo: string, dataIso: string): string {
   return `Lista_Presenca_${sanitizeFilenamePart(formacaoTitulo)}_${dataPart}.pdf`;
 }
 
+function formatParticipantRef(roleLabel?: string, schoolNames?: string[]): string {
+  const parts: string[] = [];
+  if (roleLabel?.trim()) parts.push(roleLabel.trim());
+  const schools = (schoolNames ?? []).filter((s) => Boolean(s?.trim()));
+  if (schools.length > 0) parts.push(schools.join(', '));
+  return parts.join(' · ');
+}
+
 export async function downloadListaPresencaFormacaoPdf(
-  input: ListaPresencaPdfInput,
+  sheet: AttendanceSheetResponse,
 ): Promise<string> {
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' }) as JsPdfWithAutoTable;
   const margin = 14;
@@ -55,20 +63,27 @@ export async function downloadListaPresencaFormacaoPdf(
     y += 7;
 
     doc.setFontSize(11);
-    doc.text(input.formacao.titulo, pageWidth / 2, y, { align: 'center' });
+    doc.text(sheet.header.formationTitle, pageWidth / 2, y, { align: 'center' });
     y += 6;
 
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(9);
     doc.setTextColor(70, 70, 70);
-    const meta = [input.formacao.instituicao, input.formacao.municipioLabel, input.formacao.formador]
+    const meta = [
+      sheet.header.institution,
+      sheet.header.municipality?.label || sheet.header.municipality?.name,
+      sheet.header.trainerOrTeam,
+    ]
       .filter(Boolean)
       .join(' · ');
     const metaLines = doc.splitTextToSize(meta, contentWidth);
     doc.text(metaLines, pageWidth / 2, y, { align: 'center' });
     y += metaLines.length * 4.5 + 3;
 
-    const encontroLine = `${formatDataBr(input.encontro.data)} · ${input.encontro.tematica} · ${formatDuracao(input.encontro.duracaoMinutos)}`;
+    const dateText = sheet.meeting.meetingDateFormatted || formatDataBr(sheet.meeting.meetingDate);
+    const workloadText =
+      sheet.meeting.workloadFormatted || formatDuracao(sheet.meeting.totalMinutes);
+    const encontroLine = [dateText, sheet.meeting.topic, workloadText].filter(Boolean).join(' · ');
     const encLines = doc.splitTextToSize(encontroLine, contentWidth);
     doc.setTextColor(40, 40, 40);
     doc.text(encLines, pageWidth / 2, y, { align: 'center' });
@@ -79,11 +94,10 @@ export async function downloadListaPresencaFormacaoPdf(
 
   const y = drawHeaderBlock(margin);
 
-  const rows = input.profissionais.map((p, i) => [
-    String(i + 1),
-    p.referencia ? `${p.nome}\n${p.referencia}` : p.nome,
-    '',
-  ]);
+  const rows = sheet.participants.map((p, i) => {
+    const ref = formatParticipantRef(p.roleLabel, p.schoolNames);
+    return [String(p.order ?? i + 1), ref ? `${p.name}\n${ref}` : p.name, p.signature || ''];
+  });
 
   autoTable(doc, {
     startY: y,
@@ -114,16 +128,11 @@ export async function downloadListaPresencaFormacaoPdf(
     },
     margin: { left: margin, right: margin, bottom: 28 },
     rowPageBreak: 'avoid',
-    didDrawPage: (data) => {
-      if (data.pageNumber > 1) {
-        // Cabeçalho da tabela já se repete via autoTable; mantém margem superior limpa.
-      }
-    },
   });
 
   const finalY = doc.lastAutoTable?.finalY ?? y + 20;
   let footerY = finalY + 14;
-  if (footerY > pageHeight - 24) {
+  if (footerY > pageHeight - 28) {
     doc.addPage();
     footerY = margin + 10;
   }
@@ -131,10 +140,20 @@ export async function downloadListaPresencaFormacaoPdf(
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(10);
   doc.setTextColor(30, 30, 30);
-  doc.text('Responsável pela chamada: ____________________', margin, footerY);
-  doc.text('Data: ___/___/______', margin, footerY + 8);
+  const sigLabel = sheet.responsibleSignature?.label || 'Responsável pela chamada';
+  const sigName = sheet.responsibleSignature?.responsibleName;
+  doc.text(`${sigLabel}: ________________________________`, margin, footerY);
+  if (sigName) {
+    doc.setFontSize(9);
+    doc.setTextColor(80, 80, 80);
+    doc.text(sigName, margin, footerY + 6);
+    footerY += 6;
+  }
+  doc.setFontSize(10);
+  doc.setTextColor(30, 30, 30);
+  doc.text(`Data: ${sheet.meeting.meetingDateFormatted || '___/___/______'}`, margin, footerY + 8);
 
-  const filename = buildFilename(input.formacao.titulo, input.encontro.data);
+  const filename = buildFilename(sheet.header.formationTitle, sheet.meeting.meetingDate);
   const blob = doc.output('blob');
   downloadBlob(blob, filename);
   return filename;

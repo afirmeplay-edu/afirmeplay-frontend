@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Loader2, Pencil, Plus, Trash2 } from 'lucide-react';
+import { ClipboardCheck, Loader2, Pencil, Plus, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -41,42 +42,59 @@ import {
   FormMessage,
 } from '@/components/ui/form';
 import { useToast } from '@/hooks/use-toast';
+import { getErrorMessage } from '@/services/formacaoContinuadaService';
+import { useFormacaoContinuadaSelection } from '@/stores/formacaoContinuadaSelection';
 import type { EncontroFormValues, Formacao, FormacaoEncontro } from '@/types/formacao-continuada';
 import { formatDataBr, formatDuracao } from '@/types/formacao-continuada';
 
-const encontroSchema = z.object({
-  tematica: z.string().trim().min(1, 'Informe a temática').max(220),
-  data: z.string().min(1, 'Informe a data'),
-  horas: z.coerce.number().min(0).max(24),
-  minutos: z.coerce.number().min(0).max(59),
-});
+const encontroSchema = z
+  .object({
+    tematica: z.string().trim().min(1, 'Informe a temática').max(220),
+    data: z.string().min(1, 'Informe a data'),
+    horas: z.coerce.number().min(0).max(24),
+    minutos: z.coerce.number().min(0).max(59),
+  })
+  .refine((d) => d.horas * 60 + d.minutos > 0, {
+    message: 'A duração deve ser maior que zero',
+    path: ['horas'],
+  });
 
 type EncontroSchema = z.infer<typeof encontroSchema>;
 
 interface EncontrosCalendarProps {
   formacao: Formacao;
+  encontros: FormacaoEncontro[];
+  loading?: boolean;
   onAdd: (values: EncontroFormValues) => void | Promise<void>;
   onUpdate: (encontroId: string, values: EncontroFormValues) => void | Promise<void>;
-  onRemove: (encontroId: string) => { ok: boolean; reason?: string } | Promise<{ ok: boolean; reason?: string }>;
+  onRemove: (
+    encontroId: string,
+  ) => { ok: boolean; reason?: string } | Promise<{ ok: boolean; reason?: string }>;
   busy?: boolean;
 }
 
 export function EncontrosCalendar({
   formacao,
+  encontros,
+  loading,
   onAdd,
   onUpdate,
   onRemove,
   busy,
 }: EncontrosCalendarProps) {
   const { toast } = useToast();
+  const navigate = useNavigate();
+  const setFormacaoId = useFormacaoContinuadaSelection((s) => s.setFormacaoId);
+  const setEncontroId = useFormacaoContinuadaSelection((s) => s.setEncontroId);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<FormacaoEncontro | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<FormacaoEncontro | null>(null);
   const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   const sorted = useMemo(
-    () => [...formacao.encontros].sort((a, b) => a.data.localeCompare(b.data)),
-    [formacao.encontros]
+    () => [...encontros].sort((a, b) => a.data.localeCompare(b.data)),
+    [encontros],
   );
 
   const form = useForm<EncontroSchema>({
@@ -92,7 +110,7 @@ export function EncontrosCalendar({
   const openCreate = () => {
     setEditing(null);
     form.reset({
-      tematica: formacao.encontros.length === 0 ? formacao.titulo : '',
+      tematica: encontros.length === 0 ? formacao.titulo : '',
       data: '',
       horas: 4,
       minutos: 0,
@@ -105,10 +123,16 @@ export function EncontrosCalendar({
     form.reset({
       tematica: encontro.tematica,
       data: encontro.data,
-      horas: Math.floor(encontro.duracaoMinutos / 60),
-      minutos: encontro.duracaoMinutos % 60,
+      horas: encontro.horas ?? Math.floor(encontro.duracaoMinutos / 60),
+      minutos: encontro.minutos ?? encontro.duracaoMinutos % 60,
     });
     setDialogOpen(true);
+  };
+
+  const abrirChamada = (encontro: FormacaoEncontro) => {
+    setFormacaoId(formacao.id);
+    setEncontroId(encontro.id);
+    navigate(`/app/formacao-continuada/frequencia?encontroId=${encodeURIComponent(encontro.id)}`);
   };
 
   const handleSave = form.handleSubmit(async (values) => {
@@ -128,9 +152,10 @@ export function EncontrosCalendar({
         toast({ title: 'Encontro adicionado' });
       }
       setDialogOpen(false);
-    } catch {
+    } catch (err) {
       toast({
         title: 'Não foi possível salvar o encontro',
+        description: getErrorMessage(err),
         variant: 'destructive',
       });
     } finally {
@@ -140,20 +165,31 @@ export function EncontrosCalendar({
 
   const handleDelete = async () => {
     if (!deleteTarget) return;
-    const result = await onRemove(deleteTarget.id);
-    if (!result.ok) {
+    setDeleting(true);
+    try {
+      const result = await onRemove(deleteTarget.id);
+      if (!result.ok) {
+        toast({
+          title: 'Exclusão bloqueada',
+          description:
+            result.reason ||
+            'Este encontro possui chamada. Limpe as marcações antes de excluir.',
+          variant: 'destructive',
+        });
+        setDeleteTarget(null);
+        return;
+      }
+      toast({ title: 'Encontro excluído' });
+      setDeleteTarget(null);
+    } catch (err) {
       toast({
-        title: 'Exclusão bloqueada',
-        description:
-          result.reason ||
-          'Este encontro possui chamada. Limpe as marcações antes de excluir.',
+        title: 'Não foi possível excluir o encontro',
+        description: getErrorMessage(err),
         variant: 'destructive',
       });
-      setDeleteTarget(null);
-      return;
+    } finally {
+      setDeleting(false);
     }
-    toast({ title: 'Encontro excluído' });
-    setDeleteTarget(null);
   };
 
   return (
@@ -161,18 +197,23 @@ export function EncontrosCalendar({
       <Card>
         <CardHeader className="flex flex-row items-start justify-between gap-4 space-y-0">
           <div>
-            <CardTitle>Calendário de encontros</CardTitle>
+            <CardTitle>Calendário de encontros · {formacao.titulo}</CardTitle>
             <CardDescription>
               Cadastre datas, temáticas e a carga horária de cada encontro.
             </CardDescription>
           </div>
-          <Button type="button" size="sm" onClick={openCreate} disabled={busy}>
+          <Button type="button" size="sm" onClick={openCreate} disabled={busy || loading}>
             <Plus className="mr-2 h-4 w-4" />
             Adicionar encontro
           </Button>
         </CardHeader>
         <CardContent>
-          {sorted.length === 0 ? (
+          {loading ? (
+            <div className="flex items-center justify-center gap-2 py-8 text-muted-foreground">
+              <Loader2 className="h-5 w-5 animate-spin" />
+              Carregando encontros…
+            </div>
+          ) : sorted.length === 0 ? (
             <div className="rounded-lg border border-dashed border-border p-8 text-center">
               <h3 className="text-base font-semibold">Adicione o primeiro encontro</h3>
               <p className="mt-1 text-sm text-muted-foreground">
@@ -188,20 +229,29 @@ export function EncontrosCalendar({
                     <TableHead>Temática</TableHead>
                     <TableHead>Duração</TableHead>
                     <TableHead>Chamada</TableHead>
-                    <TableHead className="w-[100px]" />
+                    <TableHead className="w-[180px]" />
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {sorted.map((encontro) => (
                     <TableRow key={encontro.id}>
                       <TableCell>{formatDataBr(encontro.data)}</TableCell>
-                      <TableCell>{encontro.tematica}</TableCell>
-                      <TableCell>{formatDuracao(encontro.duracaoMinutos)}</TableCell>
+                      <TableCell>{encontro.tematica || '—'}</TableCell>
                       <TableCell>
-                        {encontro.temChamada ? 'Registrada' : '—'}
+                        {encontro.cargaFormatada || formatDuracao(encontro.duracaoMinutos)}
                       </TableCell>
+                      <TableCell>{encontro.temChamada ? 'Registrada' : '—'}</TableCell>
                       <TableCell>
                         <div className="flex items-center justify-end gap-1">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => abrirChamada(encontro)}
+                          >
+                            <ClipboardCheck className="mr-1.5 h-3.5 w-3.5" />
+                            Chamada
+                          </Button>
                           <Button
                             type="button"
                             size="icon"
@@ -230,8 +280,7 @@ export function EncontrosCalendar({
             </div>
           )}
           <p className="mt-3 text-xs text-muted-foreground">
-            A frequência por encontro fica disponível em etapa futura. Exclusão fica bloqueada quando
-            houver chamada registrada.
+            Exclusão fica bloqueada quando houver chamada registrada no encontro.
           </p>
         </CardContent>
       </Card>
@@ -325,15 +374,15 @@ export function EncontrosCalendar({
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogCancel disabled={deleting}>Cancelar</AlertDialogCancel>
             <AlertDialogAction
               onClick={(e) => {
                 e.preventDefault();
                 void handleDelete();
               }}
-              disabled={!!deleteTarget?.temChamada}
+              disabled={deleting || !!deleteTarget?.temChamada}
             >
-              Excluir
+              {deleting ? 'Excluindo…' : 'Excluir'}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
