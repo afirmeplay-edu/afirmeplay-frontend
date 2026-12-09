@@ -4,12 +4,15 @@
 
 import axios from 'axios';
 import { api } from '@/lib/api';
+import { fetchAuthenticatedDownload } from '@/lib/fetch-authenticated-download';
+import { sanitizeFilenamePart } from '@/components/formacao-continuada/formacaoContinuadaFormat';
 import {
   DEFAULT_SECRETARIO_CARGO,
   type AttendanceSheetResponse,
   type AttendanceSummary,
   type ChamadaListResult,
   type EncontroFormValues,
+  type FiltroSituacaoRelatorio,
   type FiltroVinculoApi,
   type Formacao,
   type FormacaoDashboard,
@@ -19,6 +22,12 @@ import {
   type MunicipioResumo,
   type ProfissionaisListResult,
   type ProfissionalFormacao,
+  type RelatorioEncontroItem,
+  type RelatorioEncontrosResponse,
+  type RelatorioImpressaoResponse,
+  type RelatorioProfissionaisResponse,
+  type RelatorioProfissionalItem,
+  type SituacaoRelatorio,
   type StatusChamada,
 } from '@/types/formacao-continuada';
 
@@ -27,6 +36,7 @@ export type {
   AttendanceSummary,
   ChamadaListResult,
   EncontroFormValues,
+  FiltroSituacaoRelatorio,
   FiltroVinculoApi,
   Formacao,
   FormacaoDashboard,
@@ -35,6 +45,12 @@ export type {
   ItemChamada,
   ProfissionaisListResult,
   ProfissionalFormacao,
+  RelatorioEncontroItem,
+  RelatorioEncontrosResponse,
+  RelatorioImpressaoResponse,
+  RelatorioProfissionaisResponse,
+  RelatorioProfissionalItem,
+  SituacaoRelatorio,
   StatusChamada,
 };
 
@@ -549,4 +565,66 @@ export async function obterListaPresenca(
     `${BASE}/formations/${formacaoId}/meetings/${encontroId}/attendance-sheet`,
   );
   return data;
+}
+
+// --- Relatórios ---
+
+export async function obterRelatorioProfissionais(
+  formacaoId: string,
+  params?: { situation?: FiltroSituacaoRelatorio; search?: string },
+  signal?: AbortSignal,
+): Promise<RelatorioProfissionaisResponse> {
+  const trimmedSearch = params?.search?.trim();
+  const { data } = await api.get<RelatorioProfissionaisResponse>(
+    `${BASE}/formations/${formacaoId}/reports/professionals`,
+    {
+      params: {
+        situation: params?.situation || 'all',
+        search: trimmedSearch || undefined,
+      },
+      signal,
+    },
+  );
+  return data;
+}
+
+export async function obterRelatorioEncontros(
+  formacaoId: string,
+  signal?: AbortSignal,
+): Promise<RelatorioEncontrosResponse> {
+  const { data } = await api.get<RelatorioEncontrosResponse>(
+    `${BASE}/formations/${formacaoId}/reports/meetings`,
+    { signal },
+  );
+  return data;
+}
+
+export async function obterRelatorioImpressao(
+  formacaoId: string,
+): Promise<RelatorioImpressaoResponse> {
+  const { data } = await api.get<RelatorioImpressaoResponse>(
+    `${BASE}/formations/${formacaoId}/reports/print`,
+  );
+  return data;
+}
+
+export async function exportarRelatorioExcel(
+  formacaoId: string,
+  params?: { situation?: FiltroSituacaoRelatorio; search?: string; tituloFormacao?: string },
+): Promise<void> {
+  const trimmedSearch = params?.search?.trim();
+  const fallbackFilename = `relatorio_participacao_${sanitizeFilenamePart(
+    params?.tituloFormacao || 'formacao',
+  )}.xlsx`;
+
+  await fetchAuthenticatedDownload(
+    `${BASE}/formations/${formacaoId}/reports/export.xlsx`,
+    fallbackFilename,
+    {
+      params: {
+        situation: params?.situation && params.situation !== 'all' ? params.situation : undefined,
+        search: trimmedSearch || undefined,
+      },
+    },
+  );
 }

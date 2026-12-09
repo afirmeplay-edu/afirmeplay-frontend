@@ -177,6 +177,9 @@ const FormacaoContinuadaProfissionaisPage = React.lazy(
 const FormacaoContinuadaFrequenciaPage = React.lazy(
   () => import("@/pages/formacao-continuada/FrequenciaPage")
 );
+const FormacaoContinuadaRelatoriosPage = React.lazy(
+  () => import("@/pages/formacao-continuada/RelatoriosPage")
+);
 const StudentAgenda = React.lazy(() => import("@/pages/agenda/StudentAgendaOptimized"));
 const AdminAgenda = React.lazy(() => import("@/pages/agenda/AdminAgendaOptimized"));
 const IdebCalculatorPage = React.lazy(() => import("@/pages/reports/IdebCalculatorPage"));
@@ -464,6 +467,7 @@ const App = () => {
               <Route path="/app/formacao-continuada/formacoes" element={<PrivateRoute><RoleRoute allowed={['admin', 'tecadm', 'diretor', 'coordenador', 'professor']}><FormacoesPage /></RoleRoute></PrivateRoute>} />
               <Route path="/app/formacao-continuada/profissionais" element={<PrivateRoute><RoleRoute allowed={['admin', 'tecadm', 'diretor', 'coordenador', 'professor']}><FormacaoContinuadaProfissionaisPage /></RoleRoute></PrivateRoute>} />
               <Route path="/app/formacao-continuada/frequencia" element={<PrivateRoute><RoleRoute allowed={['admin', 'tecadm', 'diretor', 'coordenador', 'professor']}><FormacaoContinuadaFrequenciaPage /></RoleRoute></PrivateRoute>} />
+              <Route path="/app/formacao-continuada/relatorios" element={<PrivateRoute><RoleRoute allowed={['admin', 'tecadm', 'diretor', 'coordenador', 'professor']}><FormacaoContinuadaRelatoriosPage /></RoleRoute></PrivateRoute>} />
 
               {/* Rotas de gerenciamento de questões */}
               <Route path="/app/cadastros/questao" element={<PrivateRoute><QuestionsPage /></PrivateRoute>} />
