@@ -259,14 +259,25 @@ export function QuestionBank({
 
   const [erro, setErro] = useState<string | null>(null);
 
-  // Pré-marca as questões já na avaliação só ao abrir o modal.
-  // Não depende de existingQuestionIds: se sincronizar a cada adição, a seleção
-  // em andamento (e a página/busca) seria resetada no meio da sessão.
+  // Seleção do pop-up atual começa vazia a cada abertura.
+  // Questões já na avaliação ficam só em existingQuestionIds (não entram no contador).
   useEffect(() => {
-    if (!open) return;
-    setSelectedQuestions(existingQuestionIds.filter(Boolean));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    if (!open) {
+      setSelectedQuestions([]);
+      return;
+    }
+    setSelectedQuestions([]);
   }, [open]);
+
+  const existingSet = useMemo(
+    () => new Set(existingQuestionIds.filter(Boolean)),
+    [existingQuestionIds]
+  );
+
+  const newlySelectedCount = useMemo(
+    () => selectedQuestions.filter((id) => !existingSet.has(id)).length,
+    [selectedQuestions, existingSet]
+  );
 
   // [QuestionBank] Log para debug: props ao abrir
   useEffect(() => {
@@ -536,29 +547,31 @@ export function QuestionBank({
   };
 
   const handleSelectAll = (checked: boolean) => {
+    const selectablePageIds = paginatedQuestions
+      .filter((q) => !existingSet.has(q.id))
+      .map((q) => q.id);
     if (checked) {
-      setSelectedQuestions((prev) => [
-        ...new Set([...prev, ...paginatedQuestions.map((q) => q.id)]),
-      ]);
+      setSelectedQuestions((prev) => [...new Set([...prev, ...selectablePageIds])]);
     } else {
-      const pageIds = new Set(paginatedQuestions.map((q) => q.id));
+      const pageIds = new Set(selectablePageIds);
       setSelectedQuestions((prev) => prev.filter((id) => !pageIds.has(id)));
     }
   };
 
   const handleSelectQuestions = () => {
-    const existingSet = new Set(existingQuestionIds.filter(Boolean));
     const questionsById = new Map((questions || []).map((q) => [q.id, q]));
     const newQuestions = selectedQuestions
+      .filter((id) => !existingSet.has(id))
       .map((id) => questionsById.get(id))
-      .filter((q): q is Question => Boolean(q) && !existingSet.has(q.id));
+      .filter((q): q is Question => Boolean(q));
 
     newQuestions.forEach((q) => onQuestionSelected(q));
+    setSelectedQuestions([]);
 
     if (newQuestions.length === 0) {
       toast({
         title: "Nenhuma questão nova",
-        description: "As questões selecionadas já estavam na avaliação.",
+        description: "Selecione questões ainda não adicionadas à avaliação.",
       });
       return;
     }
@@ -570,7 +583,7 @@ export function QuestionBank({
   };
 
   const handleQuickAdd = (question: Question) => {
-    if (existingQuestionIds.includes(question.id)) {
+    if (existingSet.has(question.id)) {
       toast({
         title: "Questão já adicionada",
         description: "Esta questão já está na avaliação.",
@@ -579,9 +592,7 @@ export function QuestionBank({
     }
 
     onQuestionSelected(question);
-    setSelectedQuestions((prev) =>
-      prev.includes(question.id) ? prev : [...prev, question.id]
-    );
+    setSelectedQuestions((prev) => prev.filter((id) => id !== question.id));
     toast({
       title: "Questão adicionada",
       description: "A questão foi adicionada à avaliação.",
@@ -624,15 +635,17 @@ export function QuestionBank({
 
   const innerContent = (
     <>
-          <DialogHeader className={embedded ? "pb-2" : undefined}>
-            <DialogTitle className="flex items-center gap-2">
-              <Book className="h-5 w-5" />
-              Banco de Questões
-            </DialogTitle>
-            <DialogDescription>
-              Pesquise e selecione questões para adicionar. Use os filtros para refinar a lista.
-            </DialogDescription>
-          </DialogHeader>
+          {!embedded && (
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <Book className="h-5 w-5" />
+                Banco de Questões
+              </DialogTitle>
+              <DialogDescription>
+                Pesquise e selecione questões para adicionar. Use os filtros para refinar a lista.
+              </DialogDescription>
+            </DialogHeader>
+          )}
 
           {/* Filtros e Pesquisa */}
           <div className="space-y-4">
@@ -754,13 +767,13 @@ export function QuestionBank({
                 </Button>
               </div>
               
-              {selectedQuestions.length > 0 && (
+              {newlySelectedCount > 0 && (
                 <Button
                   onClick={handleSelectQuestions}
                   size="sm"
                   className="bg-green-600 hover:bg-green-700"
                 >
-                  Adicionar {selectedQuestions.length} questões
+                  Adicionar {newlySelectedCount} {newlySelectedCount === 1 ? "questão" : "questões"}
                 </Button>
               )}
             </div>
@@ -799,27 +812,36 @@ export function QuestionBank({
                     <div className="flex items-center gap-2 p-3 bg-muted dark:bg-muted/50 rounded-lg border border-border">
                       <Checkbox
                         checked={
-                          paginatedQuestions.length > 0 &&
-                          paginatedQuestions.every((q) => selectedQuestions.includes(q.id))
+                          paginatedQuestions.filter((q) => !existingSet.has(q.id)).length > 0 &&
+                          paginatedQuestions
+                            .filter((q) => !existingSet.has(q.id))
+                            .every((q) => selectedQuestions.includes(q.id))
                         }
                         onCheckedChange={handleSelectAll}
                       />
                       <Label className="text-sm font-medium">
-                        Selecionar todas desta página ({paginatedQuestions.length})
+                        Selecionar todas desta página (
+                        {paginatedQuestions.filter((q) => !existingSet.has(q.id)).length})
                       </Label>
                     </div>
 
-                    {paginatedQuestions.map((question, index) => (
+                    {paginatedQuestions.map((question, index) => {
+                      const alreadyAdded = existingSet.has(question.id);
+                      return (
                       <Card key={question.id} className={cn(
                         "transition-all duration-200 hover:shadow-md dark:hover:shadow-lg",
-                        selectedQuestions.includes(question.id) && "ring-2 ring-blue-500 dark:ring-blue-400 bg-blue-50 dark:bg-blue-950/30"
+                        selectedQuestions.includes(question.id) && !alreadyAdded && "ring-2 ring-blue-500 dark:ring-blue-400 bg-blue-50 dark:bg-blue-950/30",
+                        alreadyAdded && "opacity-70"
                       )}>
                         <CardContent className="p-4">
                           <div className="flex items-start gap-3">
                             <div className="flex items-center mt-1">
                               <Checkbox
-                                checked={selectedQuestions.includes(question.id)}
-                                onCheckedChange={(checked) => toggleQuestionSelection(question.id)}
+                                checked={alreadyAdded || selectedQuestions.includes(question.id)}
+                                disabled={alreadyAdded}
+                                onCheckedChange={() => {
+                                  if (!alreadyAdded) toggleQuestionSelection(question.id);
+                                }}
                               />
                               <span className="ml-2 text-xs text-muted-foreground font-mono">
                                 #{index + 1 + (currentPage - 1) * pageSize}
@@ -853,6 +875,11 @@ export function QuestionBank({
                                 <Badge variant="outline" className="text-xs font-semibold">
                                   {question.value} pt(s)
                                 </Badge>
+                                {alreadyAdded && (
+                                  <Badge variant="secondary" className="text-xs">
+                                    Já adicionada
+                                  </Badge>
+                                )}
                               </div>
                             </div>
                             
@@ -861,6 +888,7 @@ export function QuestionBank({
                                 variant="ghost"
                                 size="sm"
                                 onClick={() => handleQuickAdd(question)}
+                                disabled={alreadyAdded}
                                 className="transition-colors hover:bg-green-50 dark:hover:bg-green-950/30 hover:text-green-700 dark:hover:text-green-400"
                                 title="Adicionar questão"
                               >
@@ -879,7 +907,8 @@ export function QuestionBank({
                           </div>
                         </CardContent>
                       </Card>
-                    ))}
+                    );
+                    })}
                   </>
                 ) : (
                   <Card>
@@ -974,7 +1003,8 @@ export function QuestionBank({
                 <Alert>
                   <AlertCircle className="h-4 w-4" />
                   <AlertDescription>
-                    {filteredQuestions.length} questões encontradas • {selectedQuestions.length} selecionadas
+                    {filteredQuestions.length} questões encontradas • {newlySelectedCount} selecionada
+                    {newlySelectedCount === 1 ? "" : "s"} neste pop-up
                   </AlertDescription>
                 </Alert>
               )}

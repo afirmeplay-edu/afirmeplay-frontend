@@ -770,13 +770,13 @@ export default function AdminAgendaOptimized() {
   };
 
   return (
-    <div className="p-4">
-      <div className="mb-6">
-        <h1 className="text-3xl font-bold tracking-tight flex items-center gap-3 mb-2">
-          <Calendar className="w-8 h-8 text-primary" />
+    <div className="space-y-6 p-4 md:p-6">
+      <div className="space-y-1.5">
+        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight flex flex-wrap items-center gap-2 sm:gap-3">
+          <Calendar className="w-7 h-7 sm:w-8 sm:h-8 text-primary shrink-0" />
           Agenda Administrativa
         </h1>
-        <p className="text-muted-foreground">Gerencie eventos e atividades da instituição</p>
+        <p className="text-muted-foreground text-sm sm:text-base">Gerencie eventos e atividades da instituição</p>
       </div>
 
       <div className="bg-card rounded-lg shadow-sm border border-border relative">

@@ -123,6 +123,10 @@ const CoinsAdmin = React.lazy(() => import("@/pages/store/CoinsAdmin"));
 const OfflinePackPage = React.lazy(() => import("@/pages/offline/OfflinePackPage"));
 const OfflinePackEditPage = React.lazy(() => import("@/pages/offline/OfflinePackEditPage"));
 
+// formacao continuada
+const FormacaoVisaoGeralPage = React.lazy(() => import("@/pages/formacao-continuada/VisaoGeralPage"));
+const FormacoesPage = React.lazy(() => import("@/pages/formacao-continuada/FormacoesPage"));
+
 // olimpiadas
 const Olimpiadas = React.lazy(() => import("@/pages/olimpiadas/Olimpiadas"));
 const OlimpiadasStudent = React.lazy(() => import("@/pages/olimpiadas/OlimpiadasStudent"));
@@ -167,6 +171,12 @@ const AtaSalaPage = React.lazy(() => import("@/pages/documents/AtaSalaPage"));
 const FolhaRascunhoPage = React.lazy(() => import("@/pages/documents/FolhaRascunhoPage"));
 const TermoCompromissoPage = React.lazy(() => import("@/pages/documents/TermoCompromissoPage"));
 const EtiquetasPage = React.lazy(() => import("@/pages/documents/EtiquetasPage"));
+const FormacaoContinuadaProfissionaisPage = React.lazy(
+  () => import("@/pages/formacao-continuada/ProfissionaisPage")
+);
+const FormacaoContinuadaFrequenciaPage = React.lazy(
+  () => import("@/pages/formacao-continuada/FrequenciaPage")
+);
 const StudentAgenda = React.lazy(() => import("@/pages/agenda/StudentAgendaOptimized"));
 const AdminAgenda = React.lazy(() => import("@/pages/agenda/AdminAgendaOptimized"));
 const IdebCalculatorPage = React.lazy(() => import("@/pages/reports/IdebCalculatorPage"));
@@ -448,6 +458,12 @@ const App = () => {
               <Route path="/app/loja/gerenciar/novo" element={<PrivateRoute><RoleRoute allowed={['admin', 'coordenador', 'diretor', 'tecadm', 'professor']}><StoreAdminForm /></RoleRoute></PrivateRoute>} />
               <Route path="/app/loja/gerenciar/lote" element={<PrivateRoute><RoleRoute allowed={['admin', 'coordenador', 'diretor', 'tecadm', 'professor']}><StoreAdminBatchForm /></RoleRoute></PrivateRoute>} />
               <Route path="/app/loja/gerenciar/:id/editar" element={<PrivateRoute><RoleRoute allowed={['admin', 'coordenador', 'diretor', 'tecadm', 'professor']}><StoreAdminForm /></RoleRoute></PrivateRoute>} />
+
+              {/* Formação Continuada (UI E1–E3; API oficial pendente do backend) */}
+              <Route path="/app/formacao-continuada" element={<PrivateRoute><RoleRoute allowed={['admin', 'tecadm', 'diretor', 'coordenador', 'professor']}><FormacaoVisaoGeralPage /></RoleRoute></PrivateRoute>} />
+              <Route path="/app/formacao-continuada/formacoes" element={<PrivateRoute><RoleRoute allowed={['admin', 'tecadm', 'diretor', 'coordenador', 'professor']}><FormacoesPage /></RoleRoute></PrivateRoute>} />
+              <Route path="/app/formacao-continuada/profissionais" element={<PrivateRoute><RoleRoute allowed={['admin', 'tecadm', 'diretor', 'coordenador', 'professor']}><FormacaoContinuadaProfissionaisPage /></RoleRoute></PrivateRoute>} />
+              <Route path="/app/formacao-continuada/frequencia" element={<PrivateRoute><RoleRoute allowed={['admin', 'tecadm', 'diretor', 'coordenador', 'professor']}><FormacaoContinuadaFrequenciaPage /></RoleRoute></PrivateRoute>} />
 
               {/* Rotas de gerenciamento de questões */}
               <Route path="/app/cadastros/questao" element={<PrivateRoute><QuestionsPage /></PrivateRoute>} />

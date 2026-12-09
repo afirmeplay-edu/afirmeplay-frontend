@@ -27,6 +27,8 @@ import { getCertificateStats, getStudentsAwaitingApproval } from '@/utils/certif
 import type { CertificateTemplate, ApprovedStudent, EvaluationWithCertificates } from '@/types/certificates';
 import type { CertificateArtwork } from '@/types/certificate-artwork';
 import { CertificateArtworksApiService } from '@/services/certificateArtworksApi';
+import { FormationCityModelsCard } from '@/components/certificates/formation/FormationCityModelsCard';
+import { useLimoeiroCertificateAccess } from '@/hooks/useLimoeiroCertificateAccess';
 import {
   buildPreviewCertificate,
   certificatePdfFilename,
@@ -43,9 +45,17 @@ export default function Certificates() {
   const [selectedEvaluationData, setSelectedEvaluationData] = useState<EvaluationWithCertificates | null>(null);
   const [schoolId, setSchoolId] = useState<string | null>(null);
   const [municipalityId, setMunicipalityId] = useState<string | null>(null);
+  const [municipalityName, setMunicipalityName] = useState<string | null>(null);
+  const [municipalityState, setMunicipalityState] = useState<string | null>(null);
   const [students, setStudents] = useState<ApprovedStudent[]>([]);
   const [template, setTemplate] = useState<CertificateTemplate | null>(null);
   const [isLoadingHierarchy, setIsLoadingHierarchy] = useState(true);
+  const { allowed: isLimoeiro } = useLimoeiroCertificateAccess({
+    id: municipalityId,
+    name: municipalityName,
+    state: municipalityState,
+    enabled: !isLoadingHierarchy,
+  });
   const [isCustomizing, setIsCustomizing] = useState(false);
   const [isApproving, setIsApproving] = useState(false);
   const [studentListRefreshKey, setStudentListRefreshKey] = useState(0);
@@ -104,6 +114,8 @@ export default function Certificates() {
         if (hierarchy.municipality?.id) {
           setMunicipalityId(hierarchy.municipality.id);
         }
+        setMunicipalityName(hierarchy.municipality?.name || null);
+        setMunicipalityState(hierarchy.municipality?.state || null);
       } catch (error) {
         console.error('Erro ao carregar hierarquia:', error);
         toast({
@@ -394,7 +406,7 @@ export default function Certificates() {
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="space-y-1.5">
             <h1 className="text-2xl sm:text-3xl font-bold tracking-tight flex flex-wrap items-center gap-2 sm:gap-3">
-              <Award className="w-7 h-7 sm:w-8 sm:h-8 text-blue-600 shrink-0" />
+              <Award className="w-7 h-7 sm:w-8 sm:h-8 text-primary shrink-0" />
               Certificados
             </h1>
             <p className="text-muted-foreground text-sm sm:text-base">
@@ -410,6 +422,7 @@ export default function Certificates() {
             </Link>
           </Button>
         </div>
+        {isLimoeiro ? <FormationCityModelsCard /> : null}
         <CertificateList
           schoolId={schoolId || undefined}
           municipalityId={municipalityId || undefined}
@@ -426,7 +439,7 @@ export default function Certificates() {
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="space-y-1.5">
             <h1 className="text-2xl sm:text-3xl font-bold tracking-tight flex flex-wrap items-center gap-2 sm:gap-3">
-              <Award className="w-7 h-7 sm:w-8 sm:h-8 text-blue-600 shrink-0" />
+              <Award className="w-7 h-7 sm:w-8 sm:h-8 text-primary shrink-0" />
               Personalizar Certificado
             </h1>
             <p className="text-muted-foreground text-sm sm:text-base">
@@ -454,7 +467,7 @@ export default function Certificates() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="space-y-1.5">
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight flex flex-wrap items-center gap-2 sm:gap-3">
-            <Award className="w-7 h-7 sm:w-8 sm:h-8 text-blue-600 shrink-0" />
+            <Award className="w-7 h-7 sm:w-8 sm:h-8 text-primary shrink-0" />
             Gerenciar Certificados
           </h1>
           <p className="text-muted-foreground text-sm sm:text-base">

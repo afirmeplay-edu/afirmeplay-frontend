@@ -14,12 +14,18 @@ export interface FormationParticipant {
   createdAt?: string | null;
 }
 
+/** Modelo gráfico da frente. `semed-limoeiro` é temporário e só para Limoeiro de Anadia. */
+export type FormationDesign = 'system' | 'semed-limoeiro';
+
 export interface FormationCertificateEvent {
   id: string;
   title: string;
   trainer: string;
   audience: string;
   subtitle?: string | null;
+  /** Preenchido no cliente. A API persiste a escolha dentro de `subtitle`. */
+  design?: FormationDesign;
+  showCertificationIntro?: boolean;
   certificateText: string;
   year: string;
   issuedText?: string | null;

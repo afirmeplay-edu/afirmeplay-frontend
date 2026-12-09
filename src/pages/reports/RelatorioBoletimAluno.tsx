@@ -899,9 +899,12 @@ export default function RelatorioBoletimAluno({
   return (
     <div className="space-y-6">
       {!hidePageHeading && (
-        <header className="space-y-1">
-          <h1 className="text-2xl font-bold tracking-tight">Boletim do aluno</h1>
-          <p className="text-muted-foreground">
+        <header className="space-y-1.5">
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight flex flex-wrap items-center gap-2 sm:gap-3">
+            <UserRound className="w-7 h-7 sm:w-8 sm:h-8 text-primary shrink-0" />
+            Boletim do aluno
+          </h1>
+          <p className="text-muted-foreground text-sm sm:text-base">
             Marcações, gabarito e indicadores do aluno na avaliação selecionada.
           </p>
           {user?.role && (

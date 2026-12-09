@@ -2070,8 +2070,8 @@ export default function AtaSalaPage() {
   return (
     <div className="container mx-auto space-y-6 px-4 py-6">
       <header className="space-y-1.5">
-        <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight sm:text-3xl">
-          <ClipboardList className="h-8 w-8 text-primary" />
+        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight flex flex-wrap items-center gap-2 sm:gap-3">
+          <ClipboardList className="w-7 h-7 sm:w-8 sm:h-8 text-primary shrink-0" />
           {editingId ? "Editar Ata de Sala" : "Impressão de Ata de Sala"}
         </h1>
         <p className="text-sm text-muted-foreground sm:text-base">

@@ -5,9 +5,12 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { CertificateList } from '@/components/certificates/CertificateList';
 import { FormationGenerateForm } from '@/components/certificates/formation/FormationGenerateForm';
+import { SEMED_LIMOEIRO_DESIGN } from '@/components/certificates/formation/semedLimoeiroDesign';
 import { useAuth } from '@/context/authContext';
+import { useLimoeiroCertificateAccess } from '@/hooks/useLimoeiroCertificateAccess';
 import { getUserHierarchyContext } from '@/utils/userHierarchy';
 import type { EvaluationWithCertificates } from '@/types/certificates';
+import type { FormationDesign } from '@/types/formation-certificates';
 
 type Modality = 'performance' | 'formation';
 
@@ -21,21 +24,37 @@ export default function CertificateGeneratePage() {
 
   const [schoolId, setSchoolId] = useState<string | null>(null);
   const [municipalityId, setMunicipalityId] = useState<string | null>(null);
+  const [municipalityName, setMunicipalityName] = useState<string | null>(null);
+  const [municipalityState, setMunicipalityState] = useState<string | null>(null);
+  const [hierarchyReady, setHierarchyReady] = useState(false);
+  const { allowed: isLimoeiro, ready: cityReady } = useLimoeiroCertificateAccess({
+    id: municipalityId,
+    name: municipalityName,
+    state: municipalityState,
+    enabled: hierarchyReady,
+  });
 
   useEffect(() => {
     let cancelled = false;
     const load = async () => {
       if (!user.id) return;
+      setHierarchyReady(false);
       try {
         const hierarchy = await getUserHierarchyContext(user.id, user.role);
         if (cancelled) return;
         setSchoolId(hierarchy.school?.id || null);
         setMunicipalityId(hierarchy.municipality?.id || null);
+        setMunicipalityName(hierarchy.municipality?.name || null);
+        setMunicipalityState(hierarchy.municipality?.state || null);
       } catch {
         if (!cancelled) {
           setSchoolId(null);
           setMunicipalityId(null);
+          setMunicipalityName(null);
+          setMunicipalityState(null);
         }
+      } finally {
+        if (!cancelled) setHierarchyReady(true);
       }
     };
     void load();
@@ -65,11 +84,11 @@ export default function CertificateGeneratePage() {
     <div className="container mx-auto space-y-6 p-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="space-y-1.5">
-          <h1 className="flex flex-wrap items-center gap-2 text-2xl font-bold tracking-tight sm:text-3xl">
-            <Award className="h-7 w-7 shrink-0 text-blue-600 sm:h-8 sm:w-8" />
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight flex flex-wrap items-center gap-2 sm:gap-3">
+            <Award className="w-7 h-7 sm:w-8 sm:h-8 text-primary shrink-0" />
             {title}
           </h1>
-          <p className="text-sm text-muted-foreground sm:text-base">
+          <p className="text-muted-foreground text-sm sm:text-base">
             Escolha a modalidade e preencha os dados para emitir certificados dinamicamente.
           </p>
         </div>
@@ -114,6 +133,9 @@ export default function CertificateGeneratePage() {
               <CardDescription>
                 Modelo institucional com frente/verso, temáticas, carga horária, participantes
                 manuais/CSV ou usuários do sistema.
+                {isLimoeiro
+                  ? ' Neste município também é possível usar o modelo oficial da SEMED.'
+                  : ''}
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -150,7 +172,20 @@ export default function CertificateGeneratePage() {
               Trocar modalidade
             </Button>
           </div>
-          <FormationGenerateForm />
+          {cityReady ? (
+            <FormationGenerateForm
+              key={`${searchParams.get('eventId') || 'new'}-${searchParams.get('design') || 'system'}-${isLimoeiro ? 'city' : 'default'}`}
+              allowCityDesign={isLimoeiro}
+              initialEventId={searchParams.get('eventId')}
+              initialDesign={
+                isLimoeiro && searchParams.get('design') === SEMED_LIMOEIRO_DESIGN
+                  ? SEMED_LIMOEIRO_DESIGN
+                  : ('system' as FormationDesign)
+              }
+            />
+          ) : (
+            <p className="text-sm text-muted-foreground">Carregando opções do município...</p>
+          )}
         </div>
       ) : null}
     </div>

@@ -527,6 +527,7 @@ export const CreateEvaluationStep2 = ({
             gradeName={gradeName}
             subjects={data.subjects}
             selectedSubjectId={selectedSubjectForQuestion}
+            existingQuestionIds={allQuestions.map((q) => q.id).filter(Boolean)}
           />
         </DialogContent>
       </Dialog>

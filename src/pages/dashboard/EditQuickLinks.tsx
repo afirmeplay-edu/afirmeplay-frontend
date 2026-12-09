@@ -321,7 +321,10 @@ const EditQuickLinks = () => {
           Voltar
         </Button>
         <div className="space-y-1.5">
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Edição de atalhos</h1>
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight flex flex-wrap items-center gap-2 sm:gap-3">
+            <Sparkles className="w-7 h-7 sm:w-8 sm:h-8 text-primary shrink-0" />
+            Edição de atalhos
+          </h1>
           <p className="text-muted-foreground text-sm sm:text-base">Adicione, remova e ordene os seus atalhos favoritos.</p>
         </div>
       </div>

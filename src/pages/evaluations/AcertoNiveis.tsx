@@ -3793,7 +3793,7 @@ export default function AcertoNiveis({ hidePageHeading = false }: { hidePageHead
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="space-y-1.5">
             <h1 className="text-2xl sm:text-3xl font-bold tracking-tight flex flex-wrap items-center gap-2 sm:gap-3">
-              <FileText className="w-7 h-7 sm:w-8 sm:h-8 text-blue-600 shrink-0" />
+              <FileText className="w-7 h-7 sm:w-8 sm:h-8 text-primary shrink-0" />
               Acerto e Níveis
             </h1>
             <p className="text-muted-foreground text-sm sm:text-base">
