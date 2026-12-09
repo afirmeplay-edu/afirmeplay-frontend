@@ -125,10 +125,13 @@ const SubjectiveCorrectionHub = () => {
   }, [items, query, statusFilter, gradeFilter, subjectFilter, typeFilter]);
 
   return (
-    <div className="container mx-auto max-w-7xl space-y-6 px-4 py-6">
-      <div>
-        <h1 className="text-2xl font-bold">Correção</h1>
-        <p className="text-sm text-muted-foreground">
+    <div className="container mx-auto max-w-7xl space-y-6 p-4 md:p-6">
+      <div className="space-y-1.5">
+        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight flex flex-wrap items-center gap-2 sm:gap-3">
+          <PencilRuler className="w-7 h-7 sm:w-8 sm:h-8 text-primary shrink-0" />
+          Correção
+        </h1>
+        <p className="text-muted-foreground text-sm sm:text-base">
           Escolha uma avaliação para lançar as marcações. Turmas já concluídas ficam identificadas no próximo passo.
         </p>
       </div>

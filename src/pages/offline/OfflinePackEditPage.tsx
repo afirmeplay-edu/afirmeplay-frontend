@@ -191,16 +191,14 @@ function OfflinePackEditForm({
             Voltar
           </Link>
         </Button>
-        <div className="flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary/10 text-primary">
-            <Smartphone className="h-5 w-5" aria-hidden />
-          </div>
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight">Editar pacote offline</h1>
-            <p className="text-muted-foreground text-sm">
-              O código não muda. Ajuste escopo, validade ou limite de dispositivos.
-            </p>
-          </div>
+        <div className="space-y-1.5">
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight flex flex-wrap items-center gap-2 sm:gap-3">
+            <Smartphone className="w-7 h-7 sm:w-8 sm:h-8 text-primary shrink-0" />
+            Editar pacote offline
+          </h1>
+          <p className="text-muted-foreground text-sm sm:text-base">
+            O código não muda. Ajuste escopo, validade ou limite de dispositivos.
+          </p>
         </div>
       </header>
 

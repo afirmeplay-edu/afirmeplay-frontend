@@ -691,14 +691,14 @@ const SubjectiveDashboard = () => {
   const getStudentsForLevel = (level: SubjectiveSaebLevel) => studentsByLevel?.[level] || [];
 
   return (
-    <div className="container mx-auto max-w-7xl space-y-6 px-4 py-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <p className="text-xs uppercase tracking-wider text-muted-foreground">Painel de resultados</p>
-          <h1 className="mt-1 text-2xl font-bold text-foreground md:text-3xl">
+    <div className="container mx-auto max-w-7xl space-y-6 p-4 md:p-6">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="space-y-1.5">
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight flex flex-wrap items-center gap-2 sm:gap-3">
+            <ClipboardCheck className="w-7 h-7 sm:w-8 sm:h-8 text-primary shrink-0" />
             Análise de Avaliações Subjetivas
           </h1>
-          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
+          <p className="text-muted-foreground text-sm sm:text-base max-w-2xl">
             Acompanhe desempenho por habilidade e turma. Selecione uma avaliação para explorar os
             resultados.
           </p>

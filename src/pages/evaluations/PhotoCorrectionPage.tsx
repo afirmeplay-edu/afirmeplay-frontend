@@ -738,8 +738,8 @@ export default function PhotoCorrectionPage() {
   return (
     <div className="container mx-auto max-w-7xl space-y-6 p-4 pb-16">
       <div>
-        <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
-          <Camera className="h-6 w-6" />
+        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight flex flex-wrap items-center gap-2 sm:gap-3">
+          <Camera className="w-7 h-7 sm:w-8 sm:h-8 text-primary shrink-0" />
           Correção por Foto
         </h1>
         <p className="mt-1 max-w-3xl text-sm text-muted-foreground">{HELP_FRAMING}</p>

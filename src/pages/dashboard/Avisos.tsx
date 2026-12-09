@@ -117,12 +117,12 @@ export default function Avisos() {
   };
 
   return (
-    <div className="container mx-auto py-6 px-4 space-y-6">
+    <div className="container mx-auto space-y-6 p-4 md:p-6">
       {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-1.5">
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight flex flex-wrap items-center gap-2 sm:gap-3">
-            <AlertCircle className="w-7 h-7 sm:w-8 sm:h-8 text-blue-600 shrink-0" />
+            <AlertCircle className="w-7 h-7 sm:w-8 sm:h-8 text-primary shrink-0" />
             Avisos
           </h1>
           <p className="text-muted-foreground text-sm sm:text-base">

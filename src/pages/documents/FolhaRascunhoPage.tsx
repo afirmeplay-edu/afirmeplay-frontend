@@ -386,14 +386,14 @@ export default function FolhaRascunhoPage() {
 
   return (
     <div className="container mx-auto max-w-5xl space-y-6 p-4 md:p-6">
-      <div className="flex items-center gap-3">
-        <FileText className="h-8 w-8 text-primary" />
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Folha de rascunho</h1>
-          <p className="text-sm text-muted-foreground">
-            Gere folhas em branco por aluno em PDF. Inclui todos os alunos matriculados nas turmas do filtro.
-          </p>
-        </div>
+      <div className="space-y-1.5">
+        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight flex flex-wrap items-center gap-2 sm:gap-3">
+          <FileText className="w-7 h-7 sm:w-8 sm:h-8 text-primary shrink-0" />
+          Folha de rascunho
+        </h1>
+        <p className="text-muted-foreground text-sm sm:text-base">
+          Gere folhas em branco por aluno em PDF. Inclui todos os alunos matriculados nas turmas do filtro.
+        </p>
       </div>
 
       <Card>

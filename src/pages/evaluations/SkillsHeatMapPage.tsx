@@ -1715,10 +1715,15 @@ export default function SkillsHeatMapPage() {
       <div className="flex flex-wrap items-center gap-3">
         <Thermometer className="h-8 w-8 text-primary" aria-hidden />
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Mapa de habilidades</h1>
-          <p className="text-sm text-muted-foreground">
-            Desempenho por habilidade em faixas de acertos; clique em uma habilidade para ver detalhes e listas de acertos e erros (apenas participantes).
-          </p>
+          <div className="space-y-1.5">
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight flex flex-wrap items-center gap-2 sm:gap-3">
+              <Thermometer className="w-7 h-7 sm:w-8 sm:h-8 text-primary shrink-0" />
+              Mapa de habilidades
+            </h1>
+            <p className="text-muted-foreground text-sm sm:text-base">
+              Desempenho por habilidade em faixas de acertos; clique em uma habilidade para ver detalhes e listas de acertos e erros (apenas participantes).
+            </p>
+          </div>
         </div>
       </div>
 

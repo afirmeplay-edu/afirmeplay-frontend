@@ -237,7 +237,7 @@ export default function AnswerSheetCorrection() {
     <div className="container mx-auto px-4 py-6 space-y-6 max-w-5xl">
       {/* Header */}
       <div className="space-y-1.5">
-        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight flex flex-wrap items-center gap-2">
+        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight flex flex-wrap items-center gap-2 sm:gap-3">
           <ScanLine className="w-7 h-7 sm:w-8 sm:h-8 text-primary shrink-0" />
           Correção de Cartão Resposta
         </h1>

@@ -655,8 +655,11 @@ export default function AnswerSheetCreateGabarito() {
         <div className="relative z-10">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
-              <h1 className="text-2xl font-bold tracking-tight md:text-3xl">Cadastrar cartão resposta</h1>
-              <p className="mt-1 text-muted-foreground">Preencha as etapas abaixo para criar um novo gabarito. Depois você poderá gerar os cartões a partir dele.</p>
+              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight flex flex-wrap items-center gap-2 sm:gap-3">
+                <FileText className="w-7 h-7 sm:w-8 sm:h-8 text-primary shrink-0" />
+                Cadastrar cartão resposta
+              </h1>
+              <p className="text-muted-foreground text-sm sm:text-base">Preencha as etapas abaixo para criar um novo gabarito. Depois você poderá gerar os cartões a partir dele.</p>
             </div>
             <Button type="button" variant="outline" onClick={() => setIsImportOpen(true)}>
               <FileSpreadsheet className="mr-2 h-4 w-4" />

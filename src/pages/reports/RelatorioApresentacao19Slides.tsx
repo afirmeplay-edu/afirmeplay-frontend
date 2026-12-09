@@ -746,12 +746,15 @@ export default function RelatorioApresentacao19Slides() {
   );
 
   return (
-    <div className="p-6 min-h-screen bg-background">
+    <div className="min-h-screen space-y-6 bg-background p-4 md:p-6">
       <div className="max-w-7xl mx-auto">
         <div className="flex items-start justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-black">Relatório Apresentação</h1>
-            <p className="text-sm text-muted-foreground mt-1">
+          <div className="space-y-1.5">
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight flex flex-wrap items-center gap-2 sm:gap-3">
+              <FileText className="w-7 h-7 sm:w-8 sm:h-8 text-primary shrink-0" />
+              Relatório Apresentação
+            </h1>
+            <p className="text-muted-foreground text-sm sm:text-base">
               Gere um deck exportável em PDF/PPTX com personalização de logo e cor principal.
             </p>
           </div>

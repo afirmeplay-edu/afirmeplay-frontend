@@ -323,8 +323,8 @@ export default function RelatorioComparativo() {
     <div className="space-y-6 p-4 md:p-6">
       <div className="flex flex-col gap-2 md:flex-row md:items-end md:justify-between">
         <div>
-          <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
-            <GitCompareArrows className="h-6 w-6" />
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight flex flex-wrap items-center gap-2 sm:gap-3">
+            <GitCompareArrows className="w-7 h-7 sm:w-8 sm:h-8 text-primary shrink-0" />
             Relatório Comparativo
           </h1>
           <p className="text-sm text-muted-foreground">

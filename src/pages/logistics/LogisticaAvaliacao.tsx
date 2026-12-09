@@ -1189,8 +1189,8 @@ export default function LogisticaAvaliacao() {
 
   const header = (
     <header className="space-y-1">
-      <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
-        <Truck className="h-6 w-6" />
+      <h1 className="text-2xl sm:text-3xl font-bold tracking-tight flex flex-wrap items-center gap-2 sm:gap-3">
+        <Truck className="w-7 h-7 sm:w-8 sm:h-8 text-primary shrink-0" />
         Logística de Avaliação
       </h1>
       <p className="text-muted-foreground">

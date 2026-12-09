@@ -655,6 +655,7 @@ export default function QuestionSelectionStep({
         gradeName={gradeName}
         subjects={safeSubjects}
         selectedSubjectId={undefined}
+        existingQuestionIds={selectedQuestions.map((q) => q.id).filter(Boolean)}
       />
 
       {/* Question Preview Modal */}
