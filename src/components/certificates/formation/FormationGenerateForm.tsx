@@ -5,20 +5,35 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
+import { Checkbox } from '@/components/ui/checkbox';
 import { FormationCertificatesApiService } from '@/services/formationCertificatesApi';
 import {
   DEFAULT_FORMATION_TEXT,
   DEFAULT_FORMATION_TOPICS,
   type FormationCertificateEvent,
+  type FormationDesign,
   type FormationParticipant,
   type FormationTopic,
 } from '@/types/formation-certificates';
 import { Download, Loader2, Plus, Trash2, Upload, Users } from 'lucide-react';
 import { FormationCertificatePreview } from './FormationCertificatePreview';
+import { SemedLimoeiroCertificate } from './SemedLimoeiroCertificate';
 import {
   downloadFormationCertificatePdf,
   downloadFormationCertificatesBatch,
 } from './formationCertificatePdf';
+import {
+  SEMED_LIMOEIRO_DESIGN,
+  SEMED_OFFICIAL_TEXT,
+  packFormationSubtitle,
+  unpackFormationSubtitle,
+} from './semedLimoeiroDesign';
+
+interface FormationGenerateFormProps {
+  allowCityDesign?: boolean;
+  initialEventId?: string | null;
+  initialDesign?: FormationDesign;
+}
 
 interface SystemUserOption {
   id: string;
@@ -27,9 +42,18 @@ interface SystemUserOption {
   role?: string;
 }
 
-export function FormationGenerateForm() {
+export function FormationGenerateForm({
+  allowCityDesign = false,
+  initialEventId = null,
+  initialDesign = 'system',
+}: FormationGenerateFormProps) {
   const { toast } = useToast();
-  const [eventId, setEventId] = useState<string | null>(null);
+  const [eventId, setEventId] = useState<string | null>(initialEventId);
+  const [loadingEvent, setLoadingEvent] = useState(Boolean(initialEventId));
+  const [design, setDesign] = useState<FormationDesign>(
+    allowCityDesign && initialDesign === SEMED_LIMOEIRO_DESIGN ? SEMED_LIMOEIRO_DESIGN : 'system'
+  );
+  const [showIntro, setShowIntro] = useState(true);
   const [saving, setSaving] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [title, setTitle] = useState('Certificação de Formação Continuada');
@@ -64,6 +88,8 @@ export function FormationGenerateForm() {
       verifyUrl: verifyUrl || null,
       topics,
       status: 'draft',
+      design,
+      showCertificationIntro: showIntro,
       participants,
       totalHours: topics.reduce((sum, topic) => sum + Number(topic.hours || 0), 0),
     }),
@@ -74,6 +100,8 @@ export function FormationGenerateForm() {
       issuedText,
       participants,
       signerRole,
+      design,
+      showIntro,
       subtitle,
       title,
       topics,
@@ -104,6 +132,50 @@ export function FormationGenerateForm() {
   }, [participants, previewParticipantId]);
 
   useEffect(() => {
+    if (!initialEventId) return;
+    let cancelled = false;
+    setLoadingEvent(true);
+    FormationCertificatesApiService.getEvent(initialEventId)
+      .then((event) => {
+        if (cancelled) return;
+        const stored = unpackFormationSubtitle(event.subtitle);
+        const nextDesign =
+          allowCityDesign && stored.design === SEMED_LIMOEIRO_DESIGN
+            ? SEMED_LIMOEIRO_DESIGN
+            : 'system';
+        setDesign(nextDesign);
+        setShowIntro(stored.showIntro);
+        setEventId(event.id);
+        setTitle(event.title || '');
+        setTrainer(event.trainer || '');
+        setAudience(event.audience || '');
+        setSubtitle(stored.subtitle);
+        setCertificateText(event.certificateText || DEFAULT_FORMATION_TEXT);
+        setYear(event.year || String(new Date().getFullYear()));
+        setIssuedText(event.issuedText || '');
+        setSignerRole(event.signerRole || 'Secretário Municipal de Educação');
+        setVerifyUrl(event.verifyUrl || '');
+        setTopics(event.topics?.length ? event.topics : DEFAULT_FORMATION_TOPICS);
+        setParticipants(event.participants || []);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          toast({
+            title: 'Erro ao abrir formação',
+            description: 'Não foi possível carregar os dados para edição.',
+            variant: 'destructive',
+          });
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingEvent(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [allowCityDesign, initialEventId]);
+
+  useEffect(() => {
     let cancelled = false;
     const timer = window.setTimeout(() => {
       void FormationCertificatesApiService.searchSystemUsers(userSearch, 'professor')
@@ -124,8 +196,12 @@ export function FormationGenerateForm() {
     title,
     trainer,
     audience,
-    subtitle,
-    certificateText,
+    subtitle: packFormationSubtitle({
+      design: allowCityDesign ? design : 'system',
+      subtitle,
+      showIntro,
+    }),
+    certificateText: design === SEMED_LIMOEIRO_DESIGN ? SEMED_OFFICIAL_TEXT : certificateText,
     year,
     issuedText,
     signerRole,
@@ -282,7 +358,50 @@ export function FormationGenerateForm() {
     }
   };
 
+  if (loadingEvent) {
+    return (
+      <Card>
+        <CardContent className="flex items-center gap-2 py-8 text-sm text-muted-foreground">
+          <Loader2 className="h-4 w-4 animate-spin" />
+          Carregando formação...
+        </CardContent>
+      </Card>
+    );
+  }
+
+  const isSemed = allowCityDesign && design === SEMED_LIMOEIRO_DESIGN;
+
   return (
+    <div className="space-y-4">
+      {allowCityDesign ? (
+        <div className="grid gap-3 md:grid-cols-2">
+          <button
+            type="button"
+            onClick={() => setDesign('system')}
+            className={`rounded-lg border p-4 text-left transition ${
+              design === 'system' ? 'border-blue-600 bg-blue-50 ring-1 ring-blue-600' : 'hover:border-blue-300'
+            }`}
+          >
+            <p className="font-semibold">Modelo do sistema</p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Frente e verso, com texto livre e lista de temáticas.
+            </p>
+          </button>
+          <button
+            type="button"
+            onClick={() => setDesign(SEMED_LIMOEIRO_DESIGN)}
+            className={`rounded-lg border p-4 text-left transition ${
+              isSemed ? 'border-blue-600 bg-blue-50 ring-1 ring-blue-600' : 'hover:border-blue-300'
+            }`}
+          >
+            <p className="font-semibold">Modelo SEMED — Limoeiro de Anadia</p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Arte oficial da formação continuada. Temporário: só os campos variáveis são editados.
+            </p>
+          </button>
+        </div>
+      ) : null}
+
     <div className="grid gap-6 lg:grid-cols-2">
       <div className="space-y-6">
         <Card>
@@ -291,21 +410,35 @@ export function FormationGenerateForm() {
           </CardHeader>
           <CardContent className="grid gap-3 sm:grid-cols-2">
             <div className="sm:col-span-2 space-y-2">
-              <Label>Título</Label>
+              <Label>{isSemed ? 'Nome interno do evento' : 'Título'}</Label>
               <Input value={title} onChange={(e) => setTitle(e.target.value)} />
             </div>
             <div className="space-y-2">
               <Label>Formador(a)</Label>
               <Input value={trainer} onChange={(e) => setTrainer(e.target.value)} />
             </div>
+            {isSemed ? null : (
             <div className="space-y-2">
               <Label>Público-alvo</Label>
               <Input value={audience} onChange={(e) => setAudience(e.target.value)} />
             </div>
+            )}
+            {isSemed ? (
+              <div className="sm:col-span-2 flex items-center gap-2">
+                <Checkbox
+                  id="semed-intro"
+                  checked={showIntro}
+                  onCheckedChange={(checked) => setShowIntro(checked === true)}
+                />
+                <Label htmlFor="semed-intro">Exibir “Certificamos que” acima do nome</Label>
+              </div>
+            ) : (
             <div className="sm:col-span-2 space-y-2">
               <Label>Subtítulo do verso</Label>
               <Input value={subtitle} onChange={(e) => setSubtitle(e.target.value)} />
             </div>
+            )}
+            {isSemed ? null : (
             <div className="sm:col-span-2 space-y-2">
               <Label>Texto da frente (use {'{publico}'}, {'{formador}'}, {'{ano}'})</Label>
               <Textarea
@@ -314,6 +447,7 @@ export function FormationGenerateForm() {
                 onChange={(e) => setCertificateText(e.target.value)}
               />
             </div>
+            )}
             <div className="space-y-2">
               <Label>Ano</Label>
               <Input value={year} onChange={(e) => setYear(e.target.value)} />
@@ -348,6 +482,11 @@ export function FormationGenerateForm() {
             <CardTitle>2. Temáticas e cargas horárias</CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
+            {isSemed ? (
+              <p className="text-sm text-muted-foreground">
+                No modelo da cidade, a soma das temáticas é o valor impresso em “Carga horária total”.
+              </p>
+            ) : null}
             {topics.map((topic, index) => (
               <div key={index} className="grid grid-cols-[1fr_90px_40px] items-center gap-2">
                 <Input
@@ -548,10 +687,15 @@ export function FormationGenerateForm() {
                 </select>
               </div>
             ) : null}
-            <FormationCertificatePreview event={draftEvent} participant={previewParticipant} />
+            {isSemed ? (
+              <SemedLimoeiroCertificate event={draftEvent} participant={previewParticipant} />
+            ) : (
+              <FormationCertificatePreview event={draftEvent} participant={previewParticipant} />
+            )}
           </CardContent>
         </Card>
       </div>
+    </div>
     </div>
   );
 }
