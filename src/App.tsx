@@ -183,6 +183,9 @@ const FormacaoContinuadaRelatoriosPage = React.lazy(
 const FormacaoContinuadaCertificadosPage = React.lazy(
   () => import("@/pages/formacao-continuada/CertificadosPage")
 );
+const ValidarCertificadoPage = React.lazy(
+  () => import("@/pages/formacao-continuada/ValidarCertificadoPage")
+);
 const StudentAgenda = React.lazy(() => import("@/pages/agenda/StudentAgendaOptimized"));
 const AdminAgenda = React.lazy(() => import("@/pages/agenda/AdminAgendaOptimized"));
 const IdebCalculatorPage = React.lazy(() => import("@/pages/reports/IdebCalculatorPage"));
@@ -256,6 +259,7 @@ const App = () => {
 
             {/* Página pública — não exige subdomínio nem autenticação */}
             <Route path="/privacy-policy" element={<PrivacyPolicy />} />
+            <Route path="/validar-certificado/:code" element={<ValidarCertificadoPage />} />
 
             {/* Rotas de autenticação */}
             <Route path="/forgot-password" element={<ForgotPassword key="forgot-password" />} />
