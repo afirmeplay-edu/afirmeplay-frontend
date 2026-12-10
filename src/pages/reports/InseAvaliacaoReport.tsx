@@ -68,6 +68,8 @@ import {
   urlToPngAsset,
 } from '@/utils/pdfCityBranding';
 import { formatDecimal1PtBr } from '@/utils/numberFormat';
+import { getReportProficiencyTagClass } from '@/utils/report/reportTagStyles';
+import { resolveProficienciaNivelStyle } from '@/services/reports/relatorioConsolidadoPdf/proficienciaPdfCellStyles';
 import { normalizeResultsPeriodYm } from '@/utils/resultsPeriod';
 
 // --- Tipos da API de resultados ---
@@ -168,6 +170,7 @@ interface InseAvaliacaoResultsResponse extends InseComparativos {
   resumo: {
     total_alunos_questionario: number;
     media_proficiencia_escopo: number;
+    nivel_classificacao?: string | null;
     inse_medio: number;
     total_receberam_formulario?: number;
     total_nao_responderam?: number;
@@ -1776,16 +1779,12 @@ const InseAvaliacaoReport = () => {
         doc.setFont('helvetica', 'normal');
         doc.setTextColor(...textMuted);
       }
-      if (distProf) {
-        const niveis = [
-          { key: 'avancado', label: 'Avançado' },
-          { key: 'adequado', label: 'Adequado' },
-          { key: 'basico', label: 'Básico' },
-          { key: 'abaixo_do_basico', label: 'Abaixo do Básico' },
-        ];
-        const withQtd = niveis.map((n) => ({ ...n, qtd: (distProf as Record<string, number>)[n.key] ?? 0 }));
-        const maior = withQtd.reduce((a, b) => (a.qtd >= b.qtd ? a : b));
-        const badgeLabel = maior.label;
+      const badgeLabel = resumo?.nivel_classificacao?.trim() || null;
+      if (badgeLabel) {
+        const badgeStyle = resolveProficienciaNivelStyle(badgeLabel) ?? {
+          fill: [241, 245, 249] as [number, number, number],
+          text: textDark,
+        };
         doc.setFontSize(9);
         doc.setFont('helvetica', 'bold');
         const badgePadX = 4;
@@ -1795,15 +1794,15 @@ const InseAvaliacaoReport = () => {
         );
         const badgeH = 9;
         const badgeY = y + 32;
-        doc.setFillColor(234, 179, 8);
-        doc.setDrawColor(202, 138, 4);
+        doc.setFillColor(...badgeStyle.fill);
+        doc.setDrawColor(...badgeStyle.fill);
         doc.setLineWidth(0.2);
         if (typeof (doc as import('jspdf').jsPDF & { roundedRect?: unknown }).roundedRect === 'function') {
           (doc as import('jspdf').jsPDF & { roundedRect: (x: number, y: number, w: number, h: number, rx: number, ry: number, style: string) => void }).roundedRect(cardX2 + cardPad, badgeY, badgeW, badgeH, 3, 3, 'FD');
         } else {
           doc.rect(cardX2 + cardPad, badgeY, badgeW, badgeH, 'FD');
         }
-        doc.setTextColor(0, 0, 0);
+        doc.setTextColor(...badgeStyle.text);
         fitFontSizeToWidth(doc, badgeLabel, badgeW - 2, 9, 6.5);
         doc.text(badgeLabel, cardX2 + cardPad + badgeW / 2, badgeY + badgeH / 2 + 1.5, { align: 'center' });
         doc.setTextColor(...textMuted);
@@ -2846,23 +2845,13 @@ const InseAvaliacaoReport = () => {
                       <p className="text-2xl font-bold mt-1 w-full text-left">
                         {formatReportMetric(resumo?.media_proficiencia_escopo)}
                       </p>
-                      {distProf && (() => {
-                        const niveis = [
-                          { key: 'avancado', label: 'Avançado' },
-                          { key: 'adequado', label: 'Adequado' },
-                          { key: 'basico', label: 'Básico' },
-                          { key: 'abaixo_do_basico', label: 'Abaixo do Básico' },
-                        ];
-                        const withQtd = niveis.map((n) => ({ ...n, qtd: (distProf as Record<string, number>)[n.key] ?? 0 }));
-                        const maior = withQtd.reduce((a, b) => (a.qtd >= b.qtd ? a : b));
-                        return (
-                          <div className="mt-2 flex w-full justify-center">
-                            <Badge className="bg-yellow-500 text-yellow-900 hover:bg-yellow-500/90">
-                              {maior.label}
-                            </Badge>
-                          </div>
-                        );
-                      })()}
+                      {resumo?.nivel_classificacao?.trim() ? (
+                        <div className="mt-2 flex w-full justify-center">
+                          <span className={getReportProficiencyTagClass(resumo.nivel_classificacao)}>
+                            {resumo.nivel_classificacao}
+                          </span>
+                        </div>
+                      ) : null}
                     </div>
                     <div className="rounded-lg bg-primary/10 p-2 flex-shrink-0">
                       <TrendingUp className="h-6 w-6 text-primary" />
