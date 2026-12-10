@@ -239,3 +239,119 @@ export interface AttendanceSheetResponse {
   };
   generatedAt: string;
 }
+
+export type SituacaoRelatorio =
+  | 'apto'
+  | 'abaixo_do_minimo'
+  | 'chamada_pendente'
+  | 'em_andamento'
+  | 'sem_encontros';
+
+export type FiltroSituacaoRelatorio = 'all' | SituacaoRelatorio;
+
+export interface RelatorioFormationInfo {
+  id: string;
+  municipalityId?: string | null;
+  municipality?: MunicipioResumo | null;
+  title: string;
+  institution: string;
+  minAttendancePercent: number;
+  secretaryName?: string | null;
+  secretaryRole?: string | null;
+  trainerOrTeam?: string | null;
+  meetingsCount: number;
+  participantsCount: number;
+  totalWorkloadMinutes: number;
+  totalWorkloadFormatted: string;
+}
+
+export interface RelatorioBySituationCounts {
+  apto: number;
+  abaixo_do_minimo: number;
+  chamada_pendente: number;
+  em_andamento: number;
+  sem_encontros: number;
+}
+
+export interface RelatorioProfissionaisSummary {
+  total: number;
+  filtered: number;
+  bySituation: RelatorioBySituationCounts;
+}
+
+export interface RelatorioProfissionalItem {
+  userId: string;
+  name: string;
+  email?: string | null;
+  role?: string | null;
+  roleLabel?: string | null;
+  schoolNames: string[];
+  completedMinutes: number;
+  completedWorkloadFormatted: string;
+  launchedMinutes: number;
+  launchedWorkloadFormatted: string;
+  expectedMinutes: number;
+  expectedWorkloadFormatted: string;
+  attendancePercent: number | null;
+  pendingCount: number;
+  presentCount: number;
+  partialCount: number;
+  absentCount: number;
+  situation: SituacaoRelatorio;
+  situationLabel: string;
+}
+
+export interface RelatorioProfissionaisResponse {
+  formation: RelatorioFormationInfo;
+  minAttendancePercent: number;
+  filters: {
+    situation: FiltroSituacaoRelatorio;
+    search: string;
+  };
+  summary: RelatorioProfissionaisSummary;
+  items: RelatorioProfissionalItem[];
+}
+
+export interface RelatorioEncontrosSummary {
+  totalMeetings: number;
+  linkedProfessionalsCount: number;
+  averageParticipationRatePercent: number | null;
+}
+
+export interface RelatorioEncontroItem {
+  meetingId: string;
+  meetingDate: string;
+  meetingDateFormatted: string;
+  topic: string;
+  workloadHours: number;
+  workloadMinutes: number;
+  totalMinutes: number;
+  workloadFormatted: string;
+  linkedCount: number;
+  presentCount: number;
+  partialCount: number;
+  participatedCount: number;
+  absentCount: number;
+  pendingCount: number;
+  participationRatePercent: number | null;
+  completedMinutes: number;
+  expectedMinutes: number;
+  hasAttendance: boolean;
+}
+
+export interface RelatorioEncontrosResponse {
+  formation: RelatorioFormationInfo;
+  minAttendancePercent: number;
+  summary: RelatorioEncontrosSummary;
+  items: RelatorioEncontroItem[];
+}
+
+export interface RelatorioImpressaoResponse {
+  formation: RelatorioFormationInfo;
+  minAttendancePercent: number;
+  professionalsSummary: RelatorioProfissionaisSummary;
+  professionals: RelatorioProfissionalItem[];
+  meetingsSummary: RelatorioEncontrosSummary;
+  meetings: RelatorioEncontroItem[];
+  generatedAt: string;
+}
