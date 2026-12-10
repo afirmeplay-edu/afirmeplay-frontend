@@ -4,9 +4,13 @@ import type {
   BatchIssueResult,
   CertificateCatalogItem,
   CertificateConflictDetails,
+  CertificateFieldPosition,
+  CertificateFileInfo,
   CertificateHistoryResponse,
   CertificateHistoryStatusFilter,
+  CertificateReadiness,
   CertificateSide,
+  CertificateSideState,
   CertificateValidationResult,
   FormationCertificateState,
   IssuedCertificate,
@@ -82,6 +86,49 @@ function filenameFromDisposition(header: unknown, fallback: string): string {
   return simpleMatch?.[1]?.trim() || fallback;
 }
 
+function asRecord(value: unknown): Record<string, unknown> | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  return value as Record<string, unknown>;
+}
+
+function normalizeSide(value: unknown): CertificateSideState {
+  const record = asRecord(value);
+  if (!record) return { file: null, fields: [] };
+  return {
+    file: asRecord(record.file) ? (record.file as CertificateFileInfo) : null,
+    fields: Array.isArray(record.fields) ? (record.fields as CertificateFieldPosition[]) : [],
+  };
+}
+
+function normalizeReadiness(value: unknown): CertificateReadiness {
+  const record = asRecord(value);
+  if (!record) return { ready: false, missingFile: [], missingFields: {} };
+  return {
+    ready: Boolean(record.ready),
+    missingFile: Array.isArray(record.missingFile) ? (record.missingFile as CertificateSide[]) : [],
+    missingFields: asRecord(record.missingFields)
+      ? (record.missingFields as CertificateReadiness['missingFields'])
+      : {},
+  };
+}
+
+/** Aceita o estado direto ou embrulhado em `{ data }`. Sem `sides`, devolve null. */
+export function parseFormationCertificateState(payload: unknown): FormationCertificateState | null {
+  const root = asRecord(payload);
+  if (!root) return null;
+  const nested = asRecord(root.data);
+  const source = asRecord(root.sides) ? root : nested && asRecord(nested.sides) ? nested : null;
+  const sides = source ? asRecord(source.sides) : null;
+  if (!source || !sides || !('front' in sides || 'back' in sides)) return null;
+  return {
+    sides: {
+      front: normalizeSide(sides.front),
+      back: normalizeSide(sides.back),
+    },
+    readiness: normalizeReadiness(source.readiness),
+  };
+}
+
 export function triggerBlobDownload(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
@@ -94,6 +141,16 @@ export function triggerBlobDownload(blob: Blob, filename: string): void {
 }
 
 export class FormacaoCertificadosApi {
+  private static async ensureState(
+    formationId: string,
+    payload: unknown,
+  ): Promise<FormationCertificateState> {
+    const parsed = parseFormationCertificateState(payload);
+    if (parsed) return parsed;
+    console.warn('Resposta de certificado sem sides; recarregando o estado.', payload);
+    return this.getState(formationId, { fresh: true });
+  }
+
   static async getCatalog(): Promise<CertificateCatalogItem[]> {
     const { data } = await api.get<{ data: CertificateCatalogItem[] }>(
       `${BASE}/certificate-catalog`,
@@ -101,11 +158,19 @@ export class FormacaoCertificadosApi {
     return Array.isArray(data?.data) ? data.data : [];
   }
 
-  static async getState(formationId: string): Promise<FormationCertificateState> {
-    const { data } = await api.get<FormationCertificateState>(
+  static async getState(
+    formationId: string,
+    options?: { fresh?: boolean },
+  ): Promise<FormationCertificateState> {
+    const { data } = await api.get(
       `${BASE}/formations/${formationId}/certificate`,
+      options?.fresh ? { params: { v: Date.now() } } : undefined,
     );
-    return data;
+    const parsed = parseFormationCertificateState(data);
+    if (!parsed) {
+      throw new Error('Resposta inválida ao carregar o estado do certificado.');
+    }
+    return parsed;
   }
 
   static async uploadFile(
@@ -116,12 +181,12 @@ export class FormacaoCertificadosApi {
     const formData = new FormData();
     formData.append('file', file);
     formData.append('side', side);
-    const { data } = await api.post<FormationCertificateState>(
+    const { data } = await api.post(
       `${BASE}/formations/${formationId}/certificate/files`,
       formData,
       { headers: { 'Content-Type': 'multipart/form-data' } },
     );
-    return data;
+    return this.ensureState(formationId, data);
   }
 
   static async getFileContentBlob(
@@ -133,6 +198,9 @@ export class FormacaoCertificadosApi {
       {
         responseType: 'blob',
         headers: { Accept: '*/*' },
+        // max-age=3600 grava a URL no disco. Cache-Control no pedido dispara
+        // preflight e o backend não libera esse cabeçalho. O ?v= troca a URL.
+        params: { v: Date.now() },
       },
     );
     const blob = await ensureBlobIsFile(data, 'Não foi possível carregar o arquivo do modelo.');
@@ -147,21 +215,21 @@ export class FormacaoCertificadosApi {
     formationId: string,
     side: CertificateSide,
   ): Promise<FormationCertificateState> {
-    const { data } = await api.delete<FormationCertificateState>(
+    const { data } = await api.delete(
       `${BASE}/formations/${formationId}/certificate/files/${side}`,
     );
-    return data;
+    return this.ensureState(formationId, data);
   }
 
   static async saveFields(
     formationId: string,
     payload: SaveCertificateFieldsPayload,
   ): Promise<FormationCertificateState> {
-    const { data } = await api.put<FormationCertificateState>(
+    const { data } = await api.put(
       `${BASE}/formations/${formationId}/certificate/fields`,
       payload,
     );
-    return data;
+    return this.ensureState(formationId, data);
   }
 
   static async previewPdf(

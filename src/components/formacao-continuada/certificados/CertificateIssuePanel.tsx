@@ -244,7 +244,7 @@ export function CertificateIssuePanel({
     }
   };
 
-  const notReady = certificateState != null && !certificateState.readiness.ready;
+  const notReady = certificateState != null && !certificateState.readiness?.ready;
 
   return (
     <div className="space-y-4">

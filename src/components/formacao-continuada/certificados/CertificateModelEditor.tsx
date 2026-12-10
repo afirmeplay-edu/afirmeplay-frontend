@@ -198,6 +198,7 @@ export function CertificateModelEditor({
     back: null,
   });
   const bgUrlsRef = useRef<Record<CertificateSide, string | null>>({ front: null, back: null });
+  const bgLoadSeq = useRef<Record<CertificateSide, number>>({ front: 0, back: 0 });
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const revokeBgUrl = useCallback((side: CertificateSide) => {
@@ -210,6 +211,7 @@ export function CertificateModelEditor({
 
   const loadSideBackground = useCallback(
     async (fId: string, side: CertificateSide, file: CertificateFileInfo | null) => {
+      const seq = ++bgLoadSeq.current[side];
       revokeBgUrl(side);
       if (!file || file.sourceKind === 'pdf') {
         setBgUrls((prev) => ({ ...prev, [side]: null }));
@@ -217,10 +219,16 @@ export function CertificateModelEditor({
       }
       try {
         const { blob } = await FormacaoCertificadosApi.getFileContentBlob(fId, side);
+        if (bgLoadSeq.current[side] !== seq) return;
         const url = URL.createObjectURL(blob);
+        if (bgLoadSeq.current[side] !== seq) {
+          URL.revokeObjectURL(url);
+          return;
+        }
         bgUrlsRef.current[side] = url;
         setBgUrls((prev) => ({ ...prev, [side]: url }));
       } catch {
+        if (bgLoadSeq.current[side] !== seq) return;
         setBgUrls((prev) => ({ ...prev, [side]: null }));
       }
     },
@@ -229,17 +237,19 @@ export function CertificateModelEditor({
 
   const applyServerState = useCallback(
     (next: FormationCertificateState, syncFields = true) => {
-      setCertState(next);
-      onStateChange?.(next);
+      const front = next?.sides?.front;
+      const back = next?.sides?.back;
+      setCertState(next?.sides ? next : null);
+      onStateChange?.(next?.sides ? next : null);
       if (syncFields) {
         setFieldsBySide({
-          front: (next.sides.front.fields || []).map(toCoverField),
-          back: (next.sides.back.fields || []).map(toCoverField),
+          front: (front?.fields || []).map(toCoverField),
+          back: (back?.fields || []).map(toCoverField),
         });
         setDirtySides({ front: false, back: false });
       }
-      void loadSideBackground(formationId, 'front', next.sides.front.file);
-      void loadSideBackground(formationId, 'back', next.sides.back.file);
+      void loadSideBackground(formationId, 'front', front?.file ?? null);
+      void loadSideBackground(formationId, 'back', back?.file ?? null);
     },
     [formationId, loadSideBackground, onStateChange],
   );
@@ -285,7 +295,7 @@ export function CertificateModelEditor({
     };
   }, [previewPdfUrl]);
 
-  const activeFile = certState?.sides[activeSide]?.file ?? null;
+  const activeFile = certState?.sides?.[activeSide]?.file ?? null;
   const activeFields = fieldsBySide[activeSide];
   const selectedField = useMemo(
     () => activeFields.find((f) => f.id === selectedId) ?? null,
@@ -338,15 +348,8 @@ export function CertificateModelEditor({
     setUploadingSide(activeSide);
     try {
       const next = await FormacaoCertificadosApi.uploadFile(formationId, activeSide, file);
-      setCertState(next);
-      onStateChange?.(next);
-      setFieldsBySide((prev) => ({
-        ...prev,
-        [activeSide]: (next.sides[activeSide].fields || []).map(toCoverField),
-      }));
-      setDirtySides((prev) => ({ ...prev, [activeSide]: false }));
+      applyServerState(next, true);
       setSelectedId(null);
-      await loadSideBackground(formationId, activeSide, next.sides[activeSide].file);
       toast({
         title: 'Arquivo enviado',
         description: `Modelo do lado ${activeSide === 'front' ? 'frente' : 'verso'} salvo. As posições deste lado foram reiniciadas.`,
@@ -366,19 +369,42 @@ export function CertificateModelEditor({
   };
 
   const handleRemoveFile = async () => {
-    if (!activeFile) return;
-    setRemovingSide(activeSide);
+    if (!activeFile || !certState?.sides) return;
+    const side = activeSide;
+    const previousFile = activeFile;
+    const previousFields = fieldsBySide[side];
+    setRemovingSide(side);
+    bgLoadSeq.current[side] += 1;
+    revokeBgUrl(side);
+    setBgUrls((prev) => ({ ...prev, [side]: null }));
+    setFieldsBySide((prev) => ({ ...prev, [side]: [] }));
+    setDirtySides((prev) => ({ ...prev, [side]: false }));
+    setSelectedId(null);
+    const optimistic: FormationCertificateState = {
+      ...certState,
+      sides: {
+        ...certState.sides,
+        [side]: { file: null, fields: [] },
+      },
+    };
+    setCertState(optimistic);
+    onStateChange?.(optimistic);
     try {
-      const next = await FormacaoCertificadosApi.removeFile(formationId, activeSide);
-      setCertState(next);
-      onStateChange?.(next);
-      setFieldsBySide((prev) => ({ ...prev, [activeSide]: [] }));
-      setDirtySides((prev) => ({ ...prev, [activeSide]: false }));
-      setSelectedId(null);
-      revokeBgUrl(activeSide);
-      setBgUrls((prev) => ({ ...prev, [activeSide]: null }));
+      const next = await FormacaoCertificadosApi.removeFile(formationId, side);
+      applyServerState(next, true);
       toast({ title: 'Arquivo removido' });
     } catch (error) {
+      const restored: FormationCertificateState = {
+        ...certState,
+        sides: {
+          ...certState.sides,
+          [side]: { file: previousFile, fields: certState.sides[side]?.fields ?? [] },
+        },
+      };
+      setCertState(restored);
+      onStateChange?.(restored);
+      setFieldsBySide((prev) => ({ ...prev, [side]: previousFields }));
+      void loadSideBackground(formationId, side, previousFile);
       toast({
         title: 'Erro ao remover arquivo',
         description: await formacaoCertificadosApiError(error, 'Não foi possível remover o arquivo.'),
@@ -448,7 +474,7 @@ export function CertificateModelEditor({
   const buildFieldsPayload = (): Partial<Record<CertificateSide, CertificateFieldPosition[]>> => {
     const payload: Partial<Record<CertificateSide, CertificateFieldPosition[]>> = {};
     (['front', 'back'] as CertificateSide[]).forEach((side) => {
-      if (certState?.sides[side].file) {
+      if (certState?.sides?.[side]?.file) {
         payload[side] = fieldsBySide[side].map((f) =>
           toApiField(f, f.key === 'validacao.qr' || catalogByKey.get(f.key)?.kind === 'qr'),
         );
@@ -489,7 +515,7 @@ export function CertificateModelEditor({
   };
 
   const handlePreview = async () => {
-    if (!certState?.sides.front.file) {
+    if (!certState?.sides?.front?.file) {
       toast({
         title: 'Falta o arquivo da frente',
         description: 'Envie o modelo da frente para pré-visualizar o PDF.',
@@ -574,7 +600,7 @@ export function CertificateModelEditor({
               size="sm"
               variant="outline"
               onClick={() => void handlePreview()}
-              disabled={previewing || !certState?.sides.front.file}
+              disabled={previewing || !certState?.sides?.front?.file}
             >
               {previewing ? (
                 <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
@@ -587,7 +613,7 @@ export function CertificateModelEditor({
               type="button"
               size="sm"
               onClick={() => void handleSave()}
-              disabled={saving || !certState?.sides.front.file}
+              disabled={saving || !certState?.sides?.front?.file}
             >
               {saving ? (
                 <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
@@ -670,7 +696,7 @@ export function CertificateModelEditor({
                 }}
               >
                 Frente
-                {certState?.sides.front.file ? ' ✓' : ''}
+                {certState?.sides?.front?.file ? ' ✓' : ''}
               </Button>
               <Button
                 type="button"
@@ -682,7 +708,7 @@ export function CertificateModelEditor({
                 }}
               >
                 Verso (opcional)
-                {certState?.sides.back.file ? ' ✓' : ''}
+                {certState?.sides?.back?.file ? ' ✓' : ''}
               </Button>
             </div>
 
