@@ -5,6 +5,7 @@ import {
   formatFormationHours,
   resolveFormationPresentation,
   semedArtworkUrl,
+  semedBackHeading,
   semedBodyText,
 } from './semedLimoeiroDesign';
 
@@ -48,6 +49,7 @@ export function SemedLimoeiroCertificate({ event, participant }: Props) {
   }, [link]);
 
   return (
+    <div className="space-y-4">
     <div
       className="relative w-full overflow-hidden rounded-md border shadow-sm"
       style={{ aspectRatio: '3 / 2', containerType: 'inline-size' }}
@@ -175,6 +177,112 @@ export function SemedLimoeiroCertificate({ event, participant }: Props) {
           style={{ left: '11%', top: '79%', width: '7.2%' }}
         />
       ) : null}
+    </div>
+    <SemedLimoeiroCertificateBack event={event} participant={participant} hoursLabel={hoursLabel} />
+    </div>
+  );
+}
+
+function SemedLimoeiroCertificateBack({
+  event,
+  participant,
+  hoursLabel,
+}: Props & { hoursLabel: string }) {
+  const heading = semedBackHeading(event);
+  const name = participant?.name || 'Nome do participante';
+  const code = participant?.certificateCode || 'código-pendente';
+
+  return (
+    <div
+      className="relative w-full overflow-hidden rounded-md border shadow-sm"
+      style={{ aspectRatio: '3 / 2', background: '#F4F7FB', containerType: 'inline-size' }}
+    >
+      <div className="absolute border-[#D4A017]" style={{ inset: '2.2%', borderWidth: '1.5px' }} />
+      <div
+        className="absolute flex items-center justify-center"
+        style={{ left: '2.2%', right: '2.2%', top: '2.2%', height: '11%', background: '#0B1F5C' }}
+      >
+        <p
+          className="font-bold uppercase"
+          style={{
+            color: '#F5C842',
+            fontFamily: 'Montserrat, sans-serif',
+            fontSize: '2cqw',
+            letterSpacing: '0.06em',
+          }}
+        >
+          Temáticas e cargas horárias
+        </p>
+      </div>
+      <p
+        className="absolute text-center font-medium"
+        style={{
+          left: '8%',
+          right: '8%',
+          top: '16.5%',
+          color: '#14275E',
+          fontFamily: 'Montserrat, sans-serif',
+          fontSize: '1.35cqw',
+        }}
+      >
+        {heading}
+      </p>
+      <div className="absolute overflow-hidden" style={{ left: '8%', right: '8%', top: '23%', bottom: '16%' }}>
+        <div
+          className="flex items-center justify-between border-b font-semibold"
+          style={{
+            borderColor: '#D4A017',
+            color: '#0B1F5C',
+            fontFamily: 'Montserrat, sans-serif',
+            fontSize: '1.4cqw',
+            paddingBottom: '1.2%',
+          }}
+        >
+          <span>Encontro</span>
+          <span>Carga horária</span>
+        </div>
+        <ul>
+          {(event.topics || []).map((topic, index) => (
+            <li
+              key={`${topic.text}-${index}`}
+              className="flex items-start justify-between gap-[4%] border-b"
+              style={{
+                borderColor: '#E4D3A1',
+                color: '#1F2F5C',
+                fontFamily: 'Montserrat, sans-serif',
+                fontSize: '1.35cqw',
+                paddingTop: '1.6%',
+                paddingBottom: '1.6%',
+              }}
+            >
+              <span>
+                {index + 1}. {topic.text}
+              </span>
+              <span className="shrink-0 font-semibold">{formatFormationHours(Number(topic.hours || 0))} h</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div
+        className="absolute flex items-end justify-between border-t"
+        style={{
+          left: '8%',
+          right: '8%',
+          bottom: '6%',
+          borderColor: '#D4A017',
+          color: '#1F2F5C',
+          fontFamily: 'Montserrat, sans-serif',
+          fontSize: '1.25cqw',
+          paddingTop: '1.5%',
+        }}
+      >
+        <span>
+          {name} · {code}
+        </span>
+        <span className="font-bold" style={{ color: '#0B1F5C' }}>
+          Total: {hoursLabel}
+        </span>
+      </div>
     </div>
   );
 }

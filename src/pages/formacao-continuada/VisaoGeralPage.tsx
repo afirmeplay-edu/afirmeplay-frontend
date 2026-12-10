@@ -346,23 +346,31 @@ export default function VisaoGeralPage() {
             </Button>
           </CardContent>
         </Card>
-        <Card className="opacity-70">
+        <Card>
           <CardHeader className="pb-2">
             <CardTitle className="flex items-center gap-2 text-base">
               <FileBarChart className="h-4 w-4" />
               Relatórios
             </CardTitle>
-            <CardDescription>Em breve</CardDescription>
           </CardHeader>
+          <CardContent>
+            <Button variant="outline" size="sm" asChild>
+              <Link to="/app/formacao-continuada/relatorios">Abrir</Link>
+            </Button>
+          </CardContent>
         </Card>
-        <Card className="opacity-70">
+        <Card>
           <CardHeader className="pb-2">
             <CardTitle className="flex items-center gap-2 text-base">
               <Award className="h-4 w-4" />
               Certificados
             </CardTitle>
-            <CardDescription>Em breve</CardDescription>
           </CardHeader>
+          <CardContent>
+            <Button variant="outline" size="sm" asChild>
+              <Link to="/app/formacao-continuada/certificados">Abrir</Link>
+            </Button>
+          </CardContent>
         </Card>
       </div>
     </div>
