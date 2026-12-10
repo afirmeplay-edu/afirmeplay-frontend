@@ -98,6 +98,16 @@ export function formatFormationHours(total: number): string {
   return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
 }
 
+export function semedBackHeading(event: Pick<
+  FormationCertificateEvent,
+  'subtitle' | 'audience' | 'design' | 'showCertificationIntro'
+>): string {
+  const custom = resolveFormationPresentation(event).subtitle.trim();
+  if (custom) return custom;
+  const audience = (event.audience || 'Professores e formadores').trim();
+  return `PARA ${audience.toUpperCase()}`;
+}
+
 export function semedBodyText(trainer: string, year: string): string {
   const trainerLabel = trainer.trim() || '_______________';
   const yearLabel = year.trim() || '______';

@@ -424,6 +424,7 @@ export function FormationGenerateForm({
             </div>
             )}
             {isSemed ? (
+              <>
               <div className="sm:col-span-2 flex items-center gap-2">
                 <Checkbox
                   id="semed-intro"
@@ -432,6 +433,15 @@ export function FormationGenerateForm({
                 />
                 <Label htmlFor="semed-intro">Exibir “Certificamos que” acima do nome</Label>
               </div>
+              <div className="sm:col-span-2 space-y-2">
+                <Label>Subtítulo do verso</Label>
+                <Input
+                  value={subtitle}
+                  onChange={(e) => setSubtitle(e.target.value)}
+                  placeholder="PARA PROFESSORES E FORMADORES"
+                />
+              </div>
+              </>
             ) : (
             <div className="sm:col-span-2 space-y-2">
               <Label>Subtítulo do verso</Label>
@@ -484,7 +494,7 @@ export function FormationGenerateForm({
           <CardContent className="space-y-3">
             {isSemed ? (
               <p className="text-sm text-muted-foreground">
-                No modelo da cidade, a soma das temáticas é o valor impresso em “Carga horária total”.
+                No modelo da cidade, a soma das temáticas aparece na frente e a lista completa vai no verso.
               </p>
             ) : null}
             {topics.map((topic, index) => (
