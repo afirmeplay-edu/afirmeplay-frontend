@@ -332,7 +332,7 @@ export class FormacaoCertificadosApi {
     code: string,
     cityId?: string | null,
   ): Promise<CertificateValidationResult> {
-    const query = cityId ? `?cityId=${encodeURIComponent(cityId)}` : '';
+    const query = cityId ? `?city_id=${encodeURIComponent(cityId)}` : '';
     const response = await fetch(
       `${BASE_URL}${BASE}/certificates/validate/${encodeURIComponent(code)}${query}`,
       { headers: { Accept: 'application/json' } },

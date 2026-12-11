@@ -22,7 +22,7 @@ function formatDate(iso?: string | null): string {
 export default function ValidarCertificadoPage() {
   const { code = '' } = useParams<{ code: string }>();
   const [searchParams] = useSearchParams();
-  const cityId = searchParams.get('cityId');
+  const cityId = searchParams.get('city_id') || searchParams.get('cityId');
 
   const [loading, setLoading] = useState(true);
   const [result, setResult] = useState<CertificateValidationResult | null>(null);
