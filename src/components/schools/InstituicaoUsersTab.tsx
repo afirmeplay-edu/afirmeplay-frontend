@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { api } from "@/lib/api";
 import { useToast } from "@/hooks/use-toast";
-import { Loader2, Users, User, Eye, EyeOff, Pencil, Building, MapPin, School, UserPlus, Trash2 } from "lucide-react";
+import { Loader2, Users, User, Eye, EyeOff, Pencil, Building, MapPin, School, UserPlus, Trash2, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -39,6 +39,7 @@ import { cn } from "@/lib/utils";
 import { useAuth } from "@/context/authContext";
 import type { AvatarConfig } from "@/context/authContext";
 import { AvatarPreview } from "@/components/profile/AvatarPreview";
+import { BulkCreateStaffModal } from "./BulkCreateStaffModal";
 
 const ROLE_ORDER = ["admin", "tecadm", "aplicador", "diretor", "coordenador", "professor", "aluno"];
 
@@ -245,6 +246,7 @@ export function InstituicaoUsersTab({
   const [isDeletingUser, setIsDeletingUser] = useState(false);
   const [isBatchDeleteDialogOpen, setIsBatchDeleteDialogOpen] = useState(false);
   const [isDeletingBatch, setIsDeletingBatch] = useState(false);
+  const [bulkStaffModalOpen, setBulkStaffModalOpen] = useState(false);
   const { toast } = useToast();
   const { user: authUser } = useAuth();
   const canFetchSchoolEnrichment = authUser?.role === "admin" || authUser?.role === "tecadm";
@@ -779,6 +781,9 @@ export function InstituicaoUsersTab({
   const canCreateTecAdmin = authUser?.role === "admin" || authUser?.role === "tecadm";
   const canCreateAplicador =
     authUser?.role === "admin" || authUser?.role === "tecadm" || authUser?.role === "coordenador";
+  const canBulkCreateStaff = authUser?.role === "admin" || authUser?.role === "tecadm";
+  const effectiveCityName =
+    data?.municipio?.name || cities.find((c) => c.id === effectiveCityId)?.name || "";
 
   return (
     <div className="space-y-6 mt-6">
@@ -836,6 +841,28 @@ export function InstituicaoUsersTab({
               <UserPlus className="h-4 w-4 mr-2" />
               Adicionar Aplicador
             </Button>
+          )}
+          {canBulkCreateStaff && (
+            <span
+              className="inline-flex items-center gap-2 shrink-0"
+              title={!effectiveCityId ? "Selecione um município acima para cadastrar em lote" : undefined}
+            >
+              <Button
+                type="button"
+                variant="outline"
+                disabled={!effectiveCityId}
+                onClick={() => setBulkStaffModalOpen(true)}
+                className="shrink-0"
+              >
+                <Upload className="h-4 w-4 mr-2" />
+                Cadastrar em lote
+              </Button>
+              {!effectiveCityId && (
+                <span className="text-xs text-muted-foreground">
+                  Selecione um município
+                </span>
+              )}
+            </span>
           )}
         </div>
       </div>
@@ -1539,6 +1566,22 @@ export function InstituicaoUsersTab({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {canBulkCreateStaff && effectiveCityId && (
+        <BulkCreateStaffModal
+          isOpen={bulkStaffModalOpen}
+          onClose={() => setBulkStaffModalOpen(false)}
+          cityId={effectiveCityId}
+          cityName={effectiveCityName}
+          existingUsers={(data?.users ?? []).map((u) => ({
+            id: u.id,
+            name: u.name,
+            email: u.email,
+            role: u.role,
+          }))}
+          onSuccess={fetchUsers}
+        />
+      )}
     </div>
   );
 }
