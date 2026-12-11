@@ -260,6 +260,7 @@ const App = () => {
             {/* Página pública — não exige subdomínio nem autenticação */}
             <Route path="/privacy-policy" element={<PrivacyPolicy />} />
             <Route path="/validar-certificado/:code" element={<ValidarCertificadoPage />} />
+            <Route path="/certificados/validar/:code" element={<ValidarCertificadoPage />} />
 
             {/* Rotas de autenticação */}
             <Route path="/forgot-password" element={<ForgotPassword key="forgot-password" />} />
