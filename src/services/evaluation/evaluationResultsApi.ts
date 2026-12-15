@@ -3192,16 +3192,26 @@ export class EvaluationResultsApiService {
   ): Promise<RelatorioCompleto> {
     const startTime = Date.now();
     let attempts = 0;
+
+    const timeoutMessage = () => {
+      const elapsedMinutes = Math.max(1, Math.floor((Date.now() - startTime) / 60000));
+      return (
+        `Timeout: o relatório não ficou pronto em cerca de ${elapsedMinutes} min. ` +
+        'Confirme se o worker Celery do backend está em execução (o cache de /reports/dados-json é gerado em background).'
+      );
+    };
     
     while (attempts < maxAttempts) {
       try {
         // Verificar status do relatório
         const status = await this.checkReportStatus(evaluationId, options);
-        
-        // ✅ CONTINUAR enquanto status for "processing"
-        if (status.status === 'processing') {
+
+        // not_found é o estado normal até o Celery criar o agregado após o 202.
+        if (status.status === 'processing' || status.status === 'not_found') {
           const elapsed = Math.floor((Date.now() - startTime) / 1000);
-          console.log(`Relatório processando... (tentativa ${attempts + 1}/${maxAttempts}, ${elapsed}s decorridos)`);
+          console.log(
+            `Relatório ${status.status}... (tentativa ${attempts + 1}/${maxAttempts}, ${elapsed}s decorridos)`
+          );
           
           // Aguardar antes da próxima verificação
           await new Promise(resolve => setTimeout(resolve, pollInterval));
@@ -3224,11 +3234,6 @@ export class EvaluationResultsApiService {
           return response.data;
         }
         
-        // Se status for 'not_found', lançar erro
-        if (status.status === 'not_found') {
-          throw new Error('Relatório não encontrado');
-        }
-        
         // Status desconhecido - continuar tentando
         console.warn(`Status desconhecido: ${status.status}, continuando polling...`);
         await new Promise(resolve => setTimeout(resolve, pollInterval));
@@ -3238,13 +3243,13 @@ export class EvaluationResultsApiService {
       } catch (error: unknown) {
         const axiosError = error as { response?: { status?: number }; message?: string };
         
-        // ✅ NÃO PARAR em erros HTTP (exceto 404 que indica not_found)
+        // ✅ NÃO PARAR em erros HTTP (exceto 404 de avaliação/recorte inexistente)
         if (axiosError.response) {
           const httpStatus = axiosError.response.status;
           
-          // 404 = not_found, pode parar
+          // 404 = avaliação inexistente ou sem aplicação no escopo — definitivo
           if (httpStatus === 404) {
-            throw new Error('Relatório não encontrado');
+            throw new Error('Relatório não encontrado para esta avaliação/escola.');
           }
           
           // Outros erros HTTP (500, 503, etc.) - continuar tentando
@@ -3255,28 +3260,39 @@ export class EvaluationResultsApiService {
         }
         
         // Erro de rede ou outro erro - continuar tentando até timeout
-        console.error('Erro ao verificar status:', error);
+        console.warn('Erro ao verificar status, tentando novamente:', error);
         await new Promise(resolve => setTimeout(resolve, pollInterval));
         attempts++;
         
         // Se for o último attempt, lançar erro de timeout
         if (attempts >= maxAttempts) {
-          const elapsedMinutes = Math.floor((Date.now() - startTime) / 60000);
-          throw new Error(`Timeout: O relatório demorou mais de ${elapsedMinutes} minutos para processar. Tente novamente em alguns instantes.`);
+          throw new Error(timeoutMessage());
         }
       }
     }
     
     // Timeout após todas as tentativas
-    const elapsedMinutes = Math.floor((Date.now() - startTime) / 60000);
-    throw new Error(`Timeout: O relatório demorou mais de ${elapsedMinutes} minutos para processar. Tente novamente em alguns instantes.`);
+    throw new Error(timeoutMessage());
   }
 
   // ✅ ATUALIZADO: Buscar relatório completo de uma avaliação com suporte a polling
   static async getRelatorioCompleto(
     evaluationId: string, 
-    options?: RelatorioCompletoRequestOptions
+    options?: RelatorioCompletoRequestOptions & {
+      maxPollAttempts?: number;
+      pollIntervalMs?: number;
+    }
   ): Promise<RelatorioCompleto> {
+    const maxPollAttempts = options?.maxPollAttempts;
+    const pollIntervalMs = options?.pollIntervalMs;
+    const poll = () =>
+      this.pollUntilReady(
+        evaluationId,
+        options,
+        maxPollAttempts ?? 120,
+        pollIntervalMs ?? 5000
+      );
+
     try {
       const params = new URLSearchParams();
       appendRelatorioCompletoQueryParams(params, options);
@@ -3290,7 +3306,7 @@ export class EvaluationResultsApiService {
       // ✅ NOVO: Verificar status HTTP
       if (response.status === 202) {
         // Relatório está sendo processado - fazer polling
-        return await this.pollUntilReady(evaluationId, options);
+        return await poll();
       }
       
       // ✅ NOVO: Verificar campo status na resposta (caso HTTP 200 mas status processing)
@@ -3302,9 +3318,9 @@ export class EvaluationResultsApiService {
           if (data.status === 'ready') {
             // Relatório pronto - retornar dados normalmente
             return data as RelatorioCompleto;
-          } else if (data.status === 'processing') {
+          } else if (data.status === 'processing' || data.status === 'not_found') {
             // Relatório sendo processado - fazer polling
-            return await this.pollUntilReady(evaluationId, options);
+            return await poll();
           }
         }
         

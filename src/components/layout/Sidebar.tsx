@@ -389,6 +389,7 @@ export default function Sidebar({ onMobileMenuClose, isMobileOpen = false }: Sid
             { icon: Combine, label: "Relatório Unificado", href: "/app/relatorios/relatorio-unificado", role: ["admin", "professor", "diretor", "coordenador", "tecadm"], feature: "afirme_reading" },
             { icon: PieChart, label: "Análise das Avaliações", href: "/app/relatorios/analise-avaliacoes", role: ["admin", "professor", "diretor", "coordenador", "tecadm"] },
             { icon: School, label: "Relatório Escolar", href: "/app/relatorios/relatorio-escolar", role: ["admin", "professor", "diretor", "coordenador", "tecadm"] },
+            { icon: Users2, label: "Relatório por turma", href: "/app/relatorios/relatorio-turma", role: ["admin", "professor", "diretor", "coordenador", "tecadm"] },
             { icon: Presentation, label: "Relatório Apresentação", href: "/app/relatorios/relatorio-apresentacao-19-slides", role: ["admin", "professor", "diretor", "coordenador", "tecadm"] },
             { icon: Medal, label: "Relatório de ranking", href: "/app/relatorios/ranking", role: ["admin", "professor", "diretor", "coordenador", "tecadm"] },
             { icon: Trophy, label: "Ranking Geral", href: "/app/relatorios/ranking-geral", role: ["admin", "professor", "diretor", "coordenador", "tecadm"] },
