@@ -39,7 +39,8 @@ export async function loadStandardPdfBranding(
 export type StandardCoverParams = {
   title: string;
   subtitle?: string;
-  summaryRows: Array<[string, string]>;
+  /** Se omitido ou vazio, o card "RESUMO" não é desenhado. */
+  summaryRows?: Array<[string, string]>;
   filterRows?: Array<[string, string]>;
   note?: string;
   branding: StandardPdfBranding;
@@ -164,9 +165,13 @@ export function drawStandardReportCover(doc: jsPDF, params: StandardCoverParams)
     return top + cardH;
   };
 
-  let y = drawCard("RESUMO", params.summaryRows, bandH + 10);
+  let y = bandH + 10;
+  if (params.summaryRows && params.summaryRows.length > 0) {
+    y = drawCard("RESUMO", params.summaryRows, y);
+    y += 8;
+  }
   if (params.filterRows && params.filterRows.length > 0) {
-    y = drawCard("FILTROS APLICADOS", params.filterRows, y + 8);
+    y = drawCard("FILTROS APLICADOS", params.filterRows, y);
   }
 
   if (params.note) {
@@ -177,12 +182,18 @@ export function drawStandardReportCover(doc: jsPDF, params: StandardCoverParams)
   }
 }
 
-export function drawStandardSectionTitle(doc: jsPDF, title: string, y: number): number {
+export function drawStandardSectionTitle(
+  doc: jsPDF,
+  title: string,
+  y: number,
+  options?: { afterGap?: number }
+): number {
   const C = STANDARD_PDF_COLORS;
   const pageW = doc.internal.pageSize.getWidth();
   const fontSize = 13;
   const lineHeightFactor = 1.15;
   const lineH = (fontSize * lineHeightFactor * 25.4) / 72;
+  const afterGap = options?.afterGap ?? 10;
   doc.setFont("helvetica", "bold");
   doc.setFontSize(fontSize);
   doc.setTextColor(...C.primary);
@@ -192,7 +203,7 @@ export function drawStandardSectionTitle(doc: jsPDF, title: string, y: number): 
   doc.setDrawColor(...C.borderLight);
   doc.setLineWidth(0.3);
   doc.line(STANDARD_PDF_MARGIN, lastBaselineY + 2, pageW - STANDARD_PDF_MARGIN, lastBaselineY + 2);
-  return lastBaselineY + 10;
+  return lastBaselineY + afterGap;
 }
 
 export function getLastAutoTableFinalY(doc: jsPDF, fallback: number): number {

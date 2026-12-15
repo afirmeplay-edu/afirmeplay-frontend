@@ -58,6 +58,7 @@ const AnswerSheetCorrection = React.lazy(() => import("@/pages/answer-sheet/Answ
 const RelatoriosAcertoNiveisHub = React.lazy(() => import("@/pages/reports/RelatoriosAcertoNiveisHub"));
 const RelatoriosAnaliseAvaliacoesHub = React.lazy(() => import("@/pages/reports/RelatoriosAnaliseAvaliacoesHub"));
 const RelatoriosRelatorioEscolarHub = React.lazy(() => import("@/pages/reports/RelatoriosRelatorioEscolarHub"));
+const RelatorioTurma = React.lazy(() => import("@/pages/reports/RelatorioTurma"));
 const RelatoriosRelatorioGeralHub = React.lazy(() => import("@/pages/reports/RelatoriosRelatorioGeralHub"));
 const RelatoriosResultadosHub = React.lazy(() => import("@/pages/reports/RelatoriosResultadosHub"));
 const RankingHub = React.lazy(() => import("@/pages/reports/RankingHub"));
@@ -530,6 +531,7 @@ const App = () => {
                 }
               />
               <Route path="/app/relatorios/relatorio-escolar" element={<PrivateRoute><RelatoriosRelatorioEscolarHub /></PrivateRoute>} />
+              <Route path="/app/relatorios/relatorio-turma" element={<PrivateRoute><RelatorioTurma /></PrivateRoute>} />
               <Route path="/app/relatorios/relatorio-geral" element={<PrivateRoute><RelatoriosRelatorioGeralHub /></PrivateRoute>} />
               <Route
                 path="/app/relatorios/relatorio-escolar-cartao-resposta"
