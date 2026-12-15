@@ -23,6 +23,12 @@ import {
   downloadFormationCertificatesBatch,
 } from './formationCertificatePdf';
 import {
+  downloadFormationParticipantsCsvTemplate,
+  downloadFormationParticipantsXlsxTemplate,
+  normalizeParticipantKey,
+  parseFormationParticipantsFile,
+} from './formationParticipantsImport';
+import {
   SEMED_LIMOEIRO_DESIGN,
   SEMED_OFFICIAL_TEXT,
   packFormationSubtitle,
@@ -40,6 +46,22 @@ interface SystemUserOption {
   name: string;
   email?: string;
   role?: string;
+}
+
+const STAFF_ROLES = new Set(['professor', 'diretor', 'coordenador']);
+
+function normalizeUserSearch(value: string): string {
+  return value
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+}
+
+function userMatchesSearch(user: SystemUserOption, query: string): boolean {
+  if (!query) return true;
+  const haystack = `${normalizeUserSearch(user.name)} ${normalizeUserSearch(user.email || '')}`;
+  return query.split(/\s+/).filter(Boolean).every((term) => haystack.includes(term));
 }
 
 export function FormationGenerateForm({
@@ -71,6 +93,7 @@ export function FormationGenerateForm({
   const [manualRef, setManualRef] = useState('');
   const [userSearch, setUserSearch] = useState('');
   const [userOptions, setUserOptions] = useState<SystemUserOption[]>([]);
+  const [usersLoading, setUsersLoading] = useState(true);
   const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
   const [previewParticipantId, setPreviewParticipantId] = useState('');
 
@@ -177,20 +200,33 @@ export function FormationGenerateForm({
 
   useEffect(() => {
     let cancelled = false;
-    const timer = window.setTimeout(() => {
-      void FormationCertificatesApiService.searchSystemUsers(userSearch, 'professor')
-        .then((users) => {
-          if (!cancelled) setUserOptions(users);
-        })
-        .catch(() => {
-          if (!cancelled) setUserOptions([]);
-        });
-    }, 300);
+    setUsersLoading(true);
+    void FormationCertificatesApiService.searchSystemUsers()
+      .then((users) => {
+        if (!cancelled) setUserOptions(users);
+      })
+      .catch(() => {
+        if (!cancelled) setUserOptions([]);
+      })
+      .finally(() => {
+        if (!cancelled) setUsersLoading(false);
+      });
     return () => {
       cancelled = true;
-      window.clearTimeout(timer);
     };
-  }, [userSearch]);
+  }, []);
+
+  const staffUsers = useMemo(() => {
+    const query = normalizeUserSearch(userSearch);
+    return userOptions
+      .filter((user) => STAFF_ROLES.has((user.role || '').toLowerCase()))
+      .filter((user) => userMatchesSearch(user, query))
+      .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+  }, [userOptions, userSearch]);
+
+  const visibleUserIds = staffUsers.map((user) => user.id);
+  const allVisibleSelected =
+    visibleUserIds.length > 0 && visibleUserIds.every((id) => selectedUserIds.includes(id));
 
   const payload = () => ({
     title,
@@ -268,23 +304,64 @@ export function FormationGenerateForm({
     }
   };
 
-  const handleCsv = async (file?: File) => {
+  const handleImportSpreadsheet = async (file?: File) => {
     if (!file) return;
-    setBusy('csv');
+    setBusy('import');
     try {
+      const imported = await parseFormationParticipantsFile(file);
+      const existing = new Set(participants.map((item) => normalizeParticipantKey(item.name)));
+      const fresh = imported.participants.filter(
+        (item) => !existing.has(normalizeParticipantKey(item.name))
+      );
+      if (!fresh.length) {
+        toast({
+          title: 'Nenhum nome novo',
+          description: 'Os participantes dessa planilha já estão na lista.',
+        });
+        return;
+      }
       const event = await ensureEvent();
-      await FormationCertificatesApiService.addParticipantsFromCsv(event.id, file);
+      const chunkSize = 100;
+      for (let index = 0; index < fresh.length; index += chunkSize) {
+        await FormationCertificatesApiService.addParticipants(
+          event.id,
+          fresh.slice(index, index + chunkSize).map((item) => ({
+            name: item.name,
+            ...(item.externalRef ? { externalRef: item.externalRef } : {}),
+          }))
+        );
+      }
       await refreshParticipants(event.id);
-      toast({ title: 'CSV importado' });
-    } catch (error: any) {
+      const skipped = imported.participants.length - fresh.length;
       toast({
-        title: 'Erro no CSV',
-        description: error?.response?.data?.erro || 'Falha ao importar CSV.',
+        title: 'Planilha importada',
+        description: `${fresh.length} participante(s) da ${imported.source}.${
+          skipped > 0 ? ` ${skipped} já estavam na lista.` : ''
+        }`,
+      });
+    } catch (error: any) {
+      const parserMessage =
+        !error?.response && typeof error?.message === 'string' ? error.message : '';
+      toast({
+        title: 'Erro na planilha',
+        description: error?.response?.data?.erro || parserMessage || 'Falha ao importar a planilha.',
         variant: 'destructive',
       });
     } finally {
       setBusy(null);
     }
+  };
+
+  const toggleVisibleUsers = () => {
+    setSelectedUserIds((current) => {
+      if (allVisibleSelected) {
+        const visible = new Set(visibleUserIds);
+        return current.filter((id) => !visible.has(id));
+      }
+      const merged = new Set(current);
+      visibleUserIds.forEach((id) => merged.add(id));
+      return [...merged];
+    });
   };
 
   const handleAddUsers = async () => {
@@ -567,29 +644,76 @@ export function FormationGenerateForm({
                 Adicionar participante
               </Button>
               <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm">
-                <Upload className="h-4 w-4" />
-                Importar CSV
+                {busy === 'import' ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Upload className="h-4 w-4" />
+                )}
+                Importar planilha
                 <input
                   type="file"
-                  accept=".csv,text/csv"
+                  accept=".csv,.xlsx,.xls,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                   className="sr-only"
+                  disabled={busy === 'import'}
                   onChange={(e) => {
-                    void handleCsv(e.target.files?.[0]);
+                    void handleImportSpreadsheet(e.target.files?.[0]);
                     e.currentTarget.value = '';
                   }}
                 />
               </label>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => void downloadFormationParticipantsXlsxTemplate()}
+              >
+                <Download className="mr-2 h-4 w-4" />
+                Modelo Excel
+              </Button>
+              <Button type="button" variant="outline" onClick={downloadFormationParticipantsCsvTemplate}>
+                <Download className="mr-2 h-4 w-4" />
+                Modelo CSV
+              </Button>
             </div>
+            <p className="text-sm text-muted-foreground">
+              O modelo usa as colunas nome e matrícula. Substitua as linhas de exemplo. Também
+              aceitamos uma lista de nomes, como a aba de chamada, e a coluna Professor de
+              relatórios da escola.
+            </p>
 
             <div className="space-y-2 rounded-md border p-3">
-              <Label>Usuários do sistema (professores)</Label>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <Label>Equipe da escola</Label>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={toggleVisibleUsers}
+                  disabled={!staffUsers.length}
+                >
+                  {allVisibleSelected ? 'Desmarcar todos' : `Marcar todos (${staffUsers.length})`}
+                </Button>
+              </div>
               <Input
-                placeholder="Buscar por nome ou e-mail"
+                placeholder="Pesquisar por nome ou e-mail"
                 value={userSearch}
+                autoComplete="off"
                 onChange={(e) => setUserSearch(e.target.value)}
               />
+              <p className="text-xs text-muted-foreground">
+                {usersLoading
+                  ? 'Carregando a equipe para pesquisar...'
+                  : userSearch.trim()
+                    ? `${staffUsers.length} resultado(s) para “${userSearch.trim()}”.`
+                    : 'Digite o nome. Cada palavra é pesquisada, mesmo com sobrenome no meio.'}
+              </p>
               <div className="max-h-40 space-y-1 overflow-auto text-sm">
-                {userOptions.map((user) => {
+                {usersLoading ? (
+                  <p className="px-2 py-1 text-muted-foreground">Carregando usuários...</p>
+                ) : null}
+                {!usersLoading && staffUsers.length === 0 ? (
+                  <p className="px-2 py-1 text-muted-foreground">Nenhum usuário encontrado.</p>
+                ) : null}
+                {staffUsers.map((user) => {
                   const checked = selectedUserIds.includes(user.id);
                   return (
                     <label key={user.id} className="flex items-center gap-2 rounded px-2 py-1 hover:bg-muted">
@@ -604,16 +728,14 @@ export function FormationGenerateForm({
                           )
                         }
                       />
-                      <span>
-                        {user.name}
-                        {user.email ? ` · ${user.email}` : ''}
-                      </span>
+                      <span>{user.name}</span>
                     </label>
                   );
                 })}
               </div>
               <Button variant="outline" onClick={() => void handleAddUsers()} disabled={busy === 'users'}>
                 Vincular selecionados
+                {selectedUserIds.length > 0 ? ` (${selectedUserIds.length})` : ''}
               </Button>
             </div>
 
