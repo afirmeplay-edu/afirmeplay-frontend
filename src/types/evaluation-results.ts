@@ -391,6 +391,10 @@ export interface RelatorioCompletoAvaliacao {
   titulo: string;
   descricao: string;
   disciplinas: string[];
+  /** Séries/anos das turmas no escopo (quando o backend envia). */
+  series?: string[];
+  series_label?: string | null;
+  course_name?: string;
 }
 
 export interface TotalAlunosTurma {

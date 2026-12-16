@@ -1,5 +1,10 @@
 import { jsPDF } from 'jspdf';
 import { toDataURL } from 'qrcode';
+import {
+  downloadBlob,
+  generateZipBlob,
+  sanitizePathSegment,
+} from '@/services/reports/hierarchicalDownload';
 import type {
   FormationCertificateEvent,
   FormationParticipant,
@@ -7,6 +12,7 @@ import type {
 } from '@/types/formation-certificates';
 import {
   SEMED_LIMOEIRO_DESIGN,
+  fillFormationTokens,
   formatFormationHours,
   resolveFormationPresentation,
   semedArtworkUrl,
@@ -14,12 +20,15 @@ import {
   semedBodyText,
 } from './semedLimoeiroDesign';
 
-function fillTokens(text: string, event: FormationCertificateEvent) {
-  return text
-    .replaceAll('{publico}', event.audience || '')
-    .replaceAll('{formador}', event.trainer || '')
-    .replaceAll('{ano}', event.year || '');
-}
+const SEMED_BODY_MAX_CQW = 1.55;
+const SEMED_BODY_MIN_CQW = 1.05;
+
+export type FormationBatchDownloadResult = {
+  total: number;
+  downloaded: number;
+  missingNames: string[];
+  bodyOverflow: boolean;
+};
 
 function drawFront(
   doc: jsPDF,
@@ -54,7 +63,7 @@ function drawFront(
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(11);
-  const body = fillTokens(event.certificateText || '', event);
+  const body = fillFormationTokens(event.certificateText || '', event);
   const lines = doc.splitTextToSize(body, width - 40);
   doc.text(lines, width / 2, 92, { align: 'center' });
 
@@ -203,7 +212,7 @@ async function drawSemed(
   participant: FormationParticipant,
   pageW: number,
   pageH: number
-) {
+): Promise<boolean> {
   const presentation = resolveFormationPresentation(event);
   const sheet = semedSheet(pageW, pageH);
   const artwork = await loadArtwork();
@@ -257,22 +266,35 @@ async function drawSemed(
   const bodyMaxW = sheet.w * 0.76;
   const bodyTop = yOf(0.524);
   const bodyH = sheet.h * 0.135;
-  let bodyCqw = 1.55;
+  const bodyLh = 1.45;
+  const bodySource = semedBodyText(event);
   doc.setFont('helvetica', 'normal');
   doc.setTextColor(31, 47, 92);
+  let bodyCqw = SEMED_BODY_MAX_CQW;
   let bodyPt = fontPtFromCqw(bodyCqw, sheet.w);
-  doc.setFontSize(bodyPt);
-  let bodyLines = asLines(doc.splitTextToSize(semedBodyText(event.trainer, event.year), bodyMaxW));
-  if (bodyLines.length > 3) {
-    bodyCqw = 1.35;
+  let bodyLines = asLines(doc.splitTextToSize(bodySource, bodyMaxW));
+  let bodyFits = false;
+  while (bodyCqw >= SEMED_BODY_MIN_CQW - 0.001) {
     bodyPt = fontPtFromCqw(bodyCqw, sheet.w);
     doc.setFontSize(bodyPt);
-    bodyLines = asLines(doc.splitTextToSize(semedBodyText(event.trainer, event.year), bodyMaxW));
+    bodyLines = asLines(doc.splitTextToSize(bodySource, bodyMaxW));
+    const needed = bodyLines.length * bodyPt * MM_PER_PT * bodyLh;
+    if (needed <= bodyH) {
+      bodyFits = true;
+      break;
+    }
+    bodyCqw -= 0.05;
   }
-  const bodyLh = 1.45;
+  if (!bodyFits) {
+    bodyPt = fontPtFromCqw(SEMED_BODY_MIN_CQW, sheet.w);
+    doc.setFontSize(bodyPt);
+    bodyLines = asLines(doc.splitTextToSize(bodySource, bodyMaxW));
+    const maxLines = Math.max(1, Math.floor(bodyH / (bodyPt * MM_PER_PT * bodyLh)));
+    bodyLines = bodyLines.slice(0, maxLines);
+  }
   const bodyStackH = bodyLines.length * bodyPt * MM_PER_PT * bodyLh;
   cursor = bodyTop + Math.max(0, (bodyH - bodyStackH) / 2);
-  bodyLines.slice(0, 4).forEach((line) => {
+  bodyLines.forEach((line) => {
     drawLine(doc, line, centerX, cursor, bodyPt, bodyLh);
     cursor += bodyPt * MM_PER_PT * bodyLh;
   });
@@ -312,6 +334,8 @@ async function drawSemed(
     const size = sheet.w * 0.072;
     doc.addImage(qr, 'PNG', xOf(0.11), yOf(0.79), size, size);
   }
+
+  return !bodyFits;
 }
 
 function drawSemedBack(
@@ -398,16 +422,37 @@ function withPresentation(event: FormationCertificateEvent): FormationCertificat
   };
 }
 
-export async function downloadFormationCertificatePdf(
+function formationParticipantFileStem(name: string): string {
+  const safe = sanitizePathSegment(name, 'participante').replace(/\s+/g, '_');
+  return safe || 'participante';
+}
+
+function uniqueFormationPdfFileName(name: string, usedCounts: Map<string, number>): string {
+  const stem = formationParticipantFileStem(name);
+  const next = (usedCounts.get(stem) || 0) + 1;
+  usedCounts.set(stem, next);
+  return next === 1
+    ? `certificado_formacao_${stem}.pdf`
+    : `certificado_formacao_${stem}_${next}.pdf`;
+}
+
+function formationZipFileName(event: FormationCertificateEvent): string {
+  const title = sanitizePathSegment(event.title || 'formacao', 'formacao').replace(/\s+/g, '_');
+  const date = new Date().toISOString().slice(0, 10);
+  return `certificados_formacao_${title}_${date}.zip`;
+}
+
+async function buildFormationCertificatePdf(
   event: FormationCertificateEvent,
   participant: FormationParticipant
-) {
+): Promise<{ blob: Blob; bodyOverflow: boolean }> {
   const view = withPresentation(event);
   const width = 297;
   const height = 210;
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+  let bodyOverflow = false;
   if (view.design === SEMED_LIMOEIRO_DESIGN) {
-    await drawSemed(doc, view, participant, width, height);
+    bodyOverflow = await drawSemed(doc, view, participant, width, height);
     doc.addPage();
     drawSemedBack(doc, view, participant, width, height);
   } else {
@@ -415,15 +460,83 @@ export async function downloadFormationCertificatePdf(
     doc.addPage();
     drawBack(doc, view, participant, width, height);
   }
-  const safeName = participant.name.replace(/[^\w\s-]/g, '').trim().replace(/\s+/g, '_') || 'participante';
-  doc.save(`certificado_formacao_${safeName}.pdf`);
+  return { blob: doc.output('blob'), bodyOverflow };
+}
+
+export async function downloadFormationCertificatePdf(
+  event: FormationCertificateEvent,
+  participant: FormationParticipant
+): Promise<{ bodyOverflow: boolean }> {
+  const { blob, bodyOverflow } = await buildFormationCertificatePdf(event, participant);
+  const fileName = uniqueFormationPdfFileName(participant.name, new Map());
+  downloadBlob(blob, fileName);
+  return { bodyOverflow };
+}
+
+async function buildParticipantPdfWithRetry(
+  event: FormationCertificateEvent,
+  participant: FormationParticipant
+): Promise<{ blob: Blob; bodyOverflow: boolean } | null> {
+  try {
+    return await buildFormationCertificatePdf(event, participant);
+  } catch {
+    try {
+      return await buildFormationCertificatePdf(event, participant);
+    } catch {
+      return null;
+    }
+  }
+}
+
+function yieldToUi(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+async function countFilesInZip(zipBlob: Blob): Promise<number> {
+  const JSZip = (await import('jszip')).default;
+  const zip = await JSZip.loadAsync(zipBlob);
+  return Object.values(zip.files).filter((entry) => !entry.dir).length;
 }
 
 export async function downloadFormationCertificatesBatch(
   event: FormationCertificateEvent,
-  participants: FormationParticipant[]
-) {
-  for (const participant of participants) {
-    await downloadFormationCertificatePdf(event, participant);
+  participants: FormationParticipant[],
+  onProgress?: (current: number, total: number) => void
+): Promise<FormationBatchDownloadResult> {
+  const total = participants.length;
+  const entries: { path: string; blob: Blob }[] = [];
+  const missingNames: string[] = [];
+  const usedCounts = new Map<string, number>();
+  let bodyOverflow = false;
+
+  for (let index = 0; index < participants.length; index += 1) {
+    const participant = participants[index];
+    onProgress?.(index + 1, total);
+    const built = await buildParticipantPdfWithRetry(event, participant);
+    if (!built) {
+      missingNames.push(participant.name);
+    } else {
+      if (built.bodyOverflow) bodyOverflow = true;
+      entries.push({
+        path: uniqueFormationPdfFileName(participant.name, usedCounts),
+        blob: built.blob,
+      });
+    }
+    await yieldToUi();
   }
+
+  let downloaded = 0;
+  if (entries.length > 0) {
+    const zipBlob = await generateZipBlob(entries);
+    // Contagem final pelos arquivos realmente presentes no ZIP.
+    downloaded = await countFilesInZip(zipBlob);
+    downloadBlob(zipBlob, formationZipFileName(event));
+  }
+
+  return {
+    total,
+    downloaded,
+    missingNames,
+    bodyOverflow,
+  };
 }

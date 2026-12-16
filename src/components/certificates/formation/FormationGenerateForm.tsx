@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -31,9 +31,15 @@ import {
 import {
   SEMED_LIMOEIRO_DESIGN,
   SEMED_OFFICIAL_TEXT,
+  normalizeSemedCertificateText,
   packFormationSubtitle,
   unpackFormationSubtitle,
 } from './semedLimoeiroDesign';
+
+type CertificateTextByDesign = {
+  system: string;
+  [SEMED_LIMOEIRO_DESIGN]: string;
+};
 
 interface FormationGenerateFormProps {
   allowCityDesign?: boolean;
@@ -82,7 +88,10 @@ export function FormationGenerateForm({
   const [trainer, setTrainer] = useState('');
   const [audience, setAudience] = useState('Professores e formadores');
   const [subtitle, setSubtitle] = useState('');
-  const [certificateText, setCertificateText] = useState(DEFAULT_FORMATION_TEXT);
+  const [certificateTexts, setCertificateTexts] = useState<CertificateTextByDesign>({
+    system: DEFAULT_FORMATION_TEXT,
+    [SEMED_LIMOEIRO_DESIGN]: SEMED_OFFICIAL_TEXT,
+  });
   const [year, setYear] = useState(String(new Date().getFullYear()));
   const [issuedText, setIssuedText] = useState('');
   const [signerRole, setSignerRole] = useState('Secretário Municipal de Educação');
@@ -96,6 +105,21 @@ export function FormationGenerateForm({
   const [usersLoading, setUsersLoading] = useState(true);
   const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
   const [previewParticipantId, setPreviewParticipantId] = useState('');
+  const [batchProgress, setBatchProgress] = useState<string | null>(null);
+  const issueLockRef = useRef(false);
+
+  const isSemedDesign = allowCityDesign && design === SEMED_LIMOEIRO_DESIGN;
+  const certificateText = isSemedDesign
+    ? certificateTexts[SEMED_LIMOEIRO_DESIGN]
+    : certificateTexts.system;
+
+  const setActiveCertificateText = (value: string) => {
+    setCertificateTexts((current) =>
+      isSemedDesign
+        ? { ...current, [SEMED_LIMOEIRO_DESIGN]: value }
+        : { ...current, system: value }
+    );
+  };
 
   const draftEvent: FormationCertificateEvent = useMemo(
     () => ({
@@ -173,7 +197,18 @@ export function FormationGenerateForm({
         setTrainer(event.trainer || '');
         setAudience(event.audience || '');
         setSubtitle(stored.subtitle);
-        setCertificateText(event.certificateText || DEFAULT_FORMATION_TEXT);
+        // API tem um único certificateText: carrega o do modelo atual e o outro volta ao padrão.
+        setCertificateTexts(
+          nextDesign === SEMED_LIMOEIRO_DESIGN
+            ? {
+                system: DEFAULT_FORMATION_TEXT,
+                [SEMED_LIMOEIRO_DESIGN]: normalizeSemedCertificateText(event.certificateText),
+              }
+            : {
+                system: (event.certificateText || '').trim() || DEFAULT_FORMATION_TEXT,
+                [SEMED_LIMOEIRO_DESIGN]: SEMED_OFFICIAL_TEXT,
+              }
+        );
         setYear(event.year || String(new Date().getFullYear()));
         setIssuedText(event.issuedText || '');
         setSignerRole(event.signerRole || 'Secretário Municipal de Educação');
@@ -237,7 +272,10 @@ export function FormationGenerateForm({
       subtitle,
       showIntro,
     }),
-    certificateText: design === SEMED_LIMOEIRO_DESIGN ? SEMED_OFFICIAL_TEXT : certificateText,
+    certificateText:
+      design === SEMED_LIMOEIRO_DESIGN
+        ? normalizeSemedCertificateText(certificateTexts[SEMED_LIMOEIRO_DESIGN])
+        : certificateTexts.system.trim() || DEFAULT_FORMATION_TEXT,
     year,
     issuedText,
     signerRole,
@@ -402,11 +440,14 @@ export function FormationGenerateForm({
   };
 
   const handleIssueAndDownload = async (mode: 'one' | 'all') => {
+    if (issueLockRef.current) return;
     if (!participants.length) {
       toast({ title: 'Sem participantes', variant: 'destructive' });
       return;
     }
+    issueLockRef.current = true;
     setBusy(mode === 'one' ? 'pdf-one' : 'pdf-all');
+    setBatchProgress(null);
     try {
       const event = await ensureEvent();
       const issued = await FormationCertificatesApiService.issue(event.id);
@@ -416,14 +457,41 @@ export function FormationGenerateForm({
       if (mode === 'one') {
         const target =
           nextParticipants.find((item) => item.id === previewParticipantId) || nextParticipants[0];
-        await downloadFormationCertificatePdf(full, target);
+        const { bodyOverflow } = await downloadFormationCertificatePdf(full, target);
+        toast({
+          title: 'Certificado emitido',
+          description: bodyOverflow
+            ? 'PDF baixado. O texto da frente está longo demais para a área disponível.'
+            : 'PDF individual baixado.',
+          variant: bodyOverflow ? 'destructive' : 'default',
+        });
       } else {
-        await downloadFormationCertificatesBatch(full, nextParticipants);
+        const result = await downloadFormationCertificatesBatch(
+          full,
+          nextParticipants,
+          (current, total) => setBatchProgress(`Gerando ${current} de ${total}`)
+        );
+        if (result.downloaded !== result.total || result.missingNames.length) {
+          const missingSuffix = result.missingNames.length
+            ? ` Faltaram: ${result.missingNames.join(', ')}.`
+            : '';
+          toast({
+            title: 'Lote incompleto',
+            description: `${result.downloaded} de ${result.total} certificado(s) no ZIP.${missingSuffix}`,
+            variant: 'destructive',
+          });
+        } else {
+          toast({
+            title: 'Lote baixado',
+            description: `${result.downloaded} certificado(s) no ZIP.${
+              result.bodyOverflow
+                ? ' O texto da frente está longo demais para a área disponível.'
+                : ''
+            }`,
+            variant: result.bodyOverflow ? 'destructive' : 'default',
+          });
+        }
       }
-      toast({
-        title: 'Certificados emitidos',
-        description: `${issued.issued} certificado(s) processado(s).`,
-      });
     } catch (error: any) {
       toast({
         title: 'Erro na emissão',
@@ -431,7 +499,9 @@ export function FormationGenerateForm({
         variant: 'destructive',
       });
     } finally {
+      issueLockRef.current = false;
       setBusy(null);
+      setBatchProgress(null);
     }
   };
 
@@ -446,7 +516,7 @@ export function FormationGenerateForm({
     );
   }
 
-  const isSemed = allowCityDesign && design === SEMED_LIMOEIRO_DESIGN;
+  const isSemed = isSemedDesign;
 
   return (
     <div className="space-y-4">
@@ -525,16 +595,14 @@ export function FormationGenerateForm({
               <Input value={subtitle} onChange={(e) => setSubtitle(e.target.value)} />
             </div>
             )}
-            {isSemed ? null : (
             <div className="sm:col-span-2 space-y-2">
               <Label>Texto da frente (use {'{publico}'}, {'{formador}'}, {'{ano}'})</Label>
               <Textarea
                 rows={3}
                 value={certificateText}
-                onChange={(e) => setCertificateText(e.target.value)}
+                onChange={(e) => setActiveCertificateText(e.target.value)}
               />
             </div>
-            )}
             <div className="space-y-2">
               <Label>Ano</Label>
               <Input value={year} onChange={(e) => setYear(e.target.value)} />
@@ -798,11 +866,14 @@ export function FormationGenerateForm({
                 ) : (
                   <Download className="mr-2 h-4 w-4" />
                 )}
-                Emitir e baixar lote
+                {busy === 'pdf-all' && batchProgress ? batchProgress : 'Emitir e baixar lote'}
               </Button>
             </div>
           </CardHeader>
           <CardContent className="space-y-3">
+            {busy === 'pdf-all' && batchProgress ? (
+              <p className="text-sm text-muted-foreground">{batchProgress}</p>
+            ) : null}
             {participants.length > 0 ? (
               <div className="space-y-2">
                 <Label>Participante na prévia</Label>

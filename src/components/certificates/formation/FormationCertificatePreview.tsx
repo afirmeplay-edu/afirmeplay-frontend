@@ -1,11 +1,5 @@
 import type { FormationCertificateEvent, FormationParticipant } from '@/types/formation-certificates';
-
-function fillTokens(text: string, event: FormationCertificateEvent) {
-  return text
-    .replaceAll('{publico}', event.audience || '')
-    .replaceAll('{formador}', event.trainer || '')
-    .replaceAll('{ano}', event.year || '');
-}
+import { fillFormationTokens } from './semedLimoeiroDesign';
 
 interface Props {
   event: FormationCertificateEvent;
@@ -29,7 +23,7 @@ export function FormationCertificatePreview({ event, participant }: Props) {
           <h3 className="text-2xl font-bold text-[#dcae4c]">CERTIFICADO</h3>
           <p className="text-xl font-semibold">{name}</p>
           <p className="mx-auto max-w-2xl text-sm leading-relaxed text-white/90">
-            {fillTokens(event.certificateText || '', event)}
+            {fillFormationTokens(event.certificateText || '', event)}
           </p>
           <p className="text-sm font-semibold">Carga horária total: {hours} horas</p>
           {event.issuedText ? <p className="text-xs text-white/80">{event.issuedText}</p> : null}
