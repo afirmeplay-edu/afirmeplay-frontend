@@ -8,8 +8,36 @@ import type { FormationCertificateEvent, FormationDesign } from '@/types/formati
  */
 export const SEMED_LIMOEIRO_DESIGN: FormationDesign = 'semed-limoeiro';
 
+/**
+ * Texto oficial do SEMED (antes e depois desta demanda): já usa {formador} e {ano}.
+ * Não tem {publico} — “Professores e formadores” fica fixo na frase.
+ * Antes, o save forçava exatamente esta string em certificateText.
+ */
 export const SEMED_OFFICIAL_TEXT =
   'participou das Formações Continuadas para Professores e formadores da Secretaria Municipal de Educação (SEMED), ministradas por {formador}, realizadas no ano de {ano}';
+
+/** Mesma substituição de variáveis do modelo do sistema. */
+export function fillFormationTokens(
+  text: string,
+  event: Pick<FormationCertificateEvent, 'audience' | 'trainer' | 'year'>
+): string {
+  return text
+    .replaceAll('{publico}', event.audience || '')
+    .replaceAll('{formador}', event.trainer || '')
+    .replaceAll('{ano}', event.year || '');
+}
+
+/**
+ * Normaliza o texto salvo do SEMED sem gravar no banco:
+ * vazio/nulo → padrão com variáveis; texto oficial antigo (já com tokens) → padrão.
+ */
+export function normalizeSemedCertificateText(saved?: string | null): string {
+  const trimmed = (saved ?? '').trim();
+  if (!trimmed || trimmed === SEMED_OFFICIAL_TEXT) {
+    return SEMED_OFFICIAL_TEXT;
+  }
+  return trimmed;
+}
 
 const MARKER_RE = /^\[\[afirme-design:([a-z0-9-]+)(?:;intro=(0|1))?\]\]\n?/;
 
@@ -108,10 +136,16 @@ export function semedBackHeading(event: Pick<
   return `PARA ${audience.toUpperCase()}`;
 }
 
-export function semedBodyText(trainer: string, year: string): string {
-  const trainerLabel = trainer.trim() || '_______________';
-  const yearLabel = year.trim() || '______';
-  return `participou das Formações Continuadas para Professores e formadores da Secretaria Municipal de Educação (SEMED), ministradas por ${trainerLabel}, realizadas no ano de ${yearLabel}`;
+/** Texto da frente do SEMED com tokens; formador/ano vazios viram traços como hoje. */
+export function semedBodyText(
+  event: Pick<FormationCertificateEvent, 'certificateText' | 'audience' | 'trainer' | 'year'>
+): string {
+  const template = normalizeSemedCertificateText(event.certificateText);
+  return fillFormationTokens(template, {
+    audience: event.audience || '',
+    trainer: (event.trainer || '').trim() || '_______________',
+    year: (event.year || '').trim() || '______',
+  });
 }
 
 function fold(value: string): string {
