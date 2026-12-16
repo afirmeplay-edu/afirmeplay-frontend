@@ -1,42 +1,43 @@
+export type RelatorioTurmaNivelLabel =
+  | 'Abaixo do Básico'
+  | 'Básico'
+  | 'Adequado'
+  | 'Avançado';
+
 export type RelatorioTurmaLinha = {
+  serie: string;
   turma: string;
   shift?: string;
-  matriculados: number;
+  /** Peso para médias dos cards (avaliados da turma / prova). */
   avaliados: number;
-  percentual: number;
-  nota: number | null;
+  notaLP: number | null;
+  notaMAT: number | null;
+  notaGeral: number | null;
   proficiencia: number | null;
-  abaixo_do_basico: number;
-  basico: number;
-  adequado: number;
-  avancado: number;
+  nivel: RelatorioTurmaNivelLabel | null;
 };
 
-export type RelatorioTurmaCelulaDisciplina = {
-  nota: number | null;
-  proficiencia: number | null;
-};
-
-export type RelatorioTurmaSecao = {
+/** Um bloco por escola no relatório (tela + PDF). */
+export type RelatorioTurmaEscola = {
   key: string;
   escolaId: string;
   escolaNome: string;
   municipioNome: string;
-  avaliacaoId: string;
-  avaliacaoTitulo: string;
-  error?: string;
-  mediaNotaGeral: number | null;
-  mediaProficienciaGeral: number | null;
-  participacao: {
-    matriculados: number;
-    avaliados: number;
-    percentual: number;
-  } | null;
+  totalTurmas: number;
+  mediaLP: number | null;
+  mediaMAT: number | null;
+  mediaGeral: number | null;
+  mediaProficiencia: number | null;
+  nivelProficiencia: RelatorioTurmaNivelLabel | null;
   turmas: RelatorioTurmaLinha[];
-  disciplinasExtra: string[];
-  /** disciplina -> turma -> celula */
-  porDisciplina: Record<string, Record<string, RelatorioTurmaCelulaDisciplina>>;
+  /** Falhas parciais (ex.: uma disciplina não carregou). */
+  avisos?: string[];
+  /** Escola sem dados utilizáveis. */
+  error?: string;
 };
+
+/** @deprecated Use RelatorioTurmaEscola — mantido só para migração gradual. */
+export type RelatorioTurmaSecao = RelatorioTurmaEscola;
 
 export type RelatorioTurmaPdfLabels = {
   estado: string;
