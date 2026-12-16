@@ -3,24 +3,21 @@ import { useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
   BarChart3,
+  BookOpen,
+  Building2,
+  Calculator,
   Download,
   Filter,
   Loader2,
   RefreshCw,
+  Sigma,
+  Target,
   Users2,
 } from 'lucide-react';
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts';
 import { AlunosFiltroSelect } from '@/components/filters/AlunosFiltroSelect';
 import { RelatorioConsolidadoItensPicker } from '@/components/reports/relatorio-geral/RelatorioConsolidadoItensPicker';
 import type { RelatorioConsolidadoItemOption } from '@/components/reports/relatorio-geral/RelatorioConsolidadoItensModal';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { FormMultiSelect } from '@/components/ui/form-multi-select';
@@ -51,11 +48,11 @@ import { EvaluationResultsApiService } from '@/services/evaluation/evaluationRes
 import { ParticipationReportApiService } from '@/services/reports/participationReportApi';
 import { generateRelatorioTurmaPdf } from '@/services/reports/relatorioTurmaPdf';
 import type { ParticipationFilterEntity } from '@/types/participation-report';
-import type { RelatorioTurmaSecao } from '@/types/relatorio-turma';
+import type { RelatorioTurmaEscola, RelatorioTurmaNivelLabel } from '@/types/relatorio-turma';
 import {
-  buildRelatorioTurmaSecao,
-  buildRelatorioTurmaSecaoErro,
+  buildRelatorioTurmaEscolas,
   mapWithConcurrency,
+  type RelatorioTurmaFetchResult,
 } from '@/utils/reports/buildRelatorioTurmaSecao';
 import { toUserFacingErrorMessage } from '@/utils/userFacingError';
 import {
@@ -68,8 +65,6 @@ import {
 
 type FilterOption = ParticipationFilterEntity;
 
-const CHART_NOTA = '#33658A';
-const CHART_PROF = '#758E4F';
 const CONCURRENCY = 3;
 
 function formatNumber(value: number | null | undefined, digits = 1): string {
@@ -80,76 +75,189 @@ function formatNumber(value: number | null | undefined, digits = 1): string {
   });
 }
 
-function formatPercent(value: number | null | undefined): string {
-  if (value == null || Number.isNaN(value)) return '—';
-  return `${value.toLocaleString('pt-BR', {
-    minimumFractionDigits: 1,
-    maximumFractionDigits: 1,
-  })}%`;
-}
-
 function getAxiosStatus(error: unknown): number | undefined {
   return (error as { response?: { status?: number } })?.response?.status;
 }
 
-function SecaoHeader({ secao }: { secao: RelatorioTurmaSecao }) {
+function nivelBadgeClass(nivel: RelatorioTurmaNivelLabel | null | undefined): string {
+  switch (nivel) {
+    case 'Abaixo do Básico':
+      return 'bg-red-500 text-white hover:bg-red-500';
+    case 'Básico':
+      return 'bg-amber-500 text-white hover:bg-amber-500';
+    case 'Adequado':
+      return 'bg-blue-500 text-white hover:bg-blue-500';
+    case 'Avançado':
+      return 'bg-emerald-600 text-white hover:bg-emerald-600';
+    default:
+      return 'bg-muted text-muted-foreground';
+  }
+}
+
+function DestaqueCard({
+  icon: Icon,
+  title,
+  value,
+  subtitle,
+  badge,
+}: {
+  icon: typeof BookOpen;
+  title: string;
+  value: string;
+  subtitle: string;
+  badge?: RelatorioTurmaNivelLabel | null;
+}) {
   return (
-    <div className="rounded-md border bg-muted/40 px-3 py-2.5 sm:px-4">
-      <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
-        <h2 className="text-sm font-semibold text-foreground sm:text-base">{secao.escolaNome}</h2>
-        <p className="text-xs text-muted-foreground sm:text-sm">{secao.municipioNome}</p>
-      </div>
-      <p className="mt-0.5 text-xs text-muted-foreground sm:text-sm">
-        Avaliação: <span className="font-medium text-foreground">{secao.avaliacaoTitulo}</span>
-      </p>
-    </div>
+    <Card className="shadow-sm">
+      <CardContent className="flex items-start gap-3 p-4">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+          <Icon className="h-5 w-5" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+            {title}
+          </p>
+          <p className="mt-0.5 text-2xl font-bold tabular-nums leading-tight">{value}</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">{subtitle}</p>
+          {badge ? (
+            <Badge className={`mt-2 border-0 text-[10px] font-semibold ${nivelBadgeClass(badge)}`}>
+              {badge}
+            </Badge>
+          ) : null}
+        </div>
+      </CardContent>
+    </Card>
   );
 }
 
-function CompactChart({
-  title,
-  data,
-  color,
-  valueKey,
-}: {
-  title: string;
-  data: Array<{ turma: string; value: number }>;
-  color: string;
-  valueKey: string;
-}) {
-  if (data.length === 0) {
-    return (
-      <div className="rounded-md border border-dashed px-3 py-6 text-center text-xs text-muted-foreground">
-        Sem dados de {title.toLowerCase()}
-      </div>
-    );
-  }
-
-  const height = Math.min(280, Math.max(120, data.length * 22));
-
+function EscolaBloco({ escola }: { escola: RelatorioTurmaEscola }) {
   return (
-    <div className="rounded-md border p-2">
-      <p className="mb-1 px-1 text-xs font-medium text-muted-foreground">{title}</p>
-      <div style={{ height }}>
-        <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={data} layout="vertical" margin={{ top: 4, right: 12, left: 4, bottom: 4 }}>
-            <CartesianGrid strokeDasharray="3 3" horizontal={false} />
-            <XAxis type="number" tick={{ fontSize: 10 }} />
-            <YAxis
-              type="category"
-              dataKey="turma"
-              width={78}
-              tick={{ fontSize: 10 }}
-              interval={0}
-            />
-            <Tooltip
-              formatter={(value: number) => [formatNumber(value, value >= 100 ? 0 : 1), valueKey]}
-            />
-            <Bar dataKey="value" fill={color} radius={[0, 3, 3, 0]} barSize={12} />
-          </BarChart>
-        </ResponsiveContainer>
+    <section className="break-before-page space-y-4 print:break-before-page">
+      <div className="flex items-start gap-3">
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+          <Building2 className="h-5 w-5" />
+        </span>
+        <div className="min-w-0">
+          <h2 className="text-base font-bold uppercase tracking-tight text-foreground sm:text-lg">
+            {escola.escolaNome}
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            {escola.totalTurmas} {escola.totalTurmas === 1 ? 'turma' : 'turmas'}
+            {escola.municipioNome ? ` · ${escola.municipioNome}` : ''}
+          </p>
+        </div>
       </div>
-    </div>
+
+      {escola.error ? (
+        <div className="flex items-start gap-2 rounded-md border border-dashed px-3 py-4 text-sm text-muted-foreground">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>{escola.error}</span>
+        </div>
+      ) : (
+        <>
+          {escola.avisos && escola.avisos.length > 0 ? (
+            <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200">
+              {escola.avisos.map((aviso) => (
+                <p key={aviso}>{aviso}</p>
+              ))}
+            </div>
+          ) : null}
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <DestaqueCard
+              icon={BookOpen}
+              title="Média geral LP"
+              value={formatNumber(escola.mediaLP)}
+              subtitle="Língua Portuguesa"
+            />
+            <DestaqueCard
+              icon={Calculator}
+              title="Média geral MAT"
+              value={formatNumber(escola.mediaMAT)}
+              subtitle="Matemática"
+            />
+            <DestaqueCard
+              icon={Sigma}
+              title="Média geral"
+              value={formatNumber(escola.mediaGeral)}
+              subtitle="Todas Disciplinas"
+            />
+            <DestaqueCard
+              icon={Target}
+              title="Proficiência média"
+              value={formatNumber(escola.mediaProficiencia, 0)}
+              subtitle="Nível da escola"
+              badge={escola.nivelProficiencia}
+            />
+          </div>
+
+          <div className="overflow-x-auto rounded-md border">
+            <Table>
+              <TableHeader>
+                <TableRow className="bg-primary hover:bg-primary">
+                  <TableHead className="whitespace-nowrap text-primary-foreground">Série</TableHead>
+                  <TableHead className="whitespace-nowrap text-primary-foreground">Turma</TableHead>
+                  <TableHead className="whitespace-nowrap text-right text-primary-foreground">
+                    Nota Média LP
+                  </TableHead>
+                  <TableHead className="whitespace-nowrap text-right text-primary-foreground">
+                    Nota Média MAT
+                  </TableHead>
+                  <TableHead className="whitespace-nowrap text-right text-primary-foreground">
+                    Nota Média Geral
+                  </TableHead>
+                  <TableHead className="whitespace-nowrap text-right text-primary-foreground">
+                    Proficiência Média
+                  </TableHead>
+                  <TableHead className="whitespace-nowrap text-primary-foreground">
+                    Nível de Proficiência
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {escola.turmas.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={7} className="py-6 text-center text-muted-foreground">
+                      Nenhuma turma neste recorte.
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  escola.turmas.map((t, idx) => (
+                    <TableRow key={`${t.serie}::${t.turma}::${idx}`}>
+                      <TableCell className="whitespace-nowrap font-medium">{t.serie}</TableCell>
+                      <TableCell className="whitespace-nowrap">{t.turma}</TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {formatNumber(t.notaLP)}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {formatNumber(t.notaMAT)}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {formatNumber(t.notaGeral)}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {formatNumber(t.proficiencia, 0)}
+                      </TableCell>
+                      <TableCell>
+                        {t.nivel ? (
+                          <Badge
+                            className={`border-0 text-[10px] font-semibold ${nivelBadgeClass(t.nivel)}`}
+                          >
+                            {t.nivel}
+                          </Badge>
+                        ) : (
+                          '—'
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </div>
+        </>
+      )}
+    </section>
   );
 }
 
@@ -185,7 +293,7 @@ export default function RelatorioTurma() {
   const [generatingPdf, setGeneratingPdf] = useState(false);
   const [progressLabel, setProgressLabel] = useState<string | null>(null);
 
-  const [secoes, setSecoes] = useState<RelatorioTurmaSecao[] | null>(null);
+  const [paginas, setPaginas] = useState<RelatorioTurmaEscola[] | null>(null);
 
   const adminCityIdQuery = useMemo(
     () =>
@@ -416,7 +524,7 @@ export default function RelatorioTurma() {
           ? [userHierarchyContext.school.id]
           : []
       );
-      setSecoes(null);
+      setPaginas(null);
     },
     [roleRequiresSpecificSchool, userHierarchyContext?.school?.id]
   );
@@ -430,14 +538,14 @@ export default function RelatorioTurma() {
           ? [userHierarchyContext.school.id]
           : []
       );
-      setSecoes(null);
+      setPaginas(null);
     },
     [roleRequiresSpecificSchool, userHierarchyContext?.school?.id]
   );
 
   const handleAvaliacoesChange = useCallback((ids: string[]) => {
     setSelectedAvaliacoes(ids);
-    setSecoes(null);
+    setPaginas(null);
   }, []);
 
   const handleEscolasChange = useCallback(
@@ -447,7 +555,7 @@ export default function RelatorioTurma() {
       } else {
         setSelectedEscolas(ids);
       }
-      setSecoes(null);
+      setPaginas(null);
     },
     [roleRequiresSpecificSchool, userHierarchyContext?.school?.id]
   );
@@ -530,18 +638,19 @@ export default function RelatorioTurma() {
             cityId: selectedMunicipio !== 'all' ? selectedMunicipio : undefined,
             adminCityIdQuery: adminCityIdQuery || undefined,
             alunos: selectedAlunos,
-            // Evita esperar 10 min por combinação quando o worker não está no ar
             maxPollAttempts: 36,
             pollIntervalMs: 5000,
           });
-          return buildRelatorioTurmaSecao({
+          const ok: RelatorioTurmaFetchResult = {
+            ok: true,
             payload,
             escolaId: par.escolaId,
             escolaNome: par.escolaNome,
             municipioNome,
             avaliacaoId: par.avaliacaoId,
             avaliacaoTitulo: par.avaliacaoTitulo,
-          });
+          };
+          return ok;
         } catch (error) {
           const status = getAxiosStatus(error);
           const raw = toUserFacingErrorMessage(
@@ -554,29 +663,24 @@ export default function RelatorioTurma() {
               : /timeout|celery|não ficou pronto|não encontrado/i.test(raw)
                 ? 'Relatório ainda não disponível no cache. Suba o worker Celery no backend e gere novamente (o endpoint /reports/dados-json depende dele).'
                 : raw;
-          return buildRelatorioTurmaSecaoErro({
+          const err: RelatorioTurmaFetchResult = {
+            ok: false,
             escolaId: par.escolaId,
             escolaNome: par.escolaNome,
             municipioNome,
             avaliacaoId: par.avaliacaoId,
             avaliacaoTitulo: par.avaliacaoTitulo,
             error: message,
-          });
+          };
+          return err;
         } finally {
           done += 1;
           setProgressLabel(`${done} / ${pares.length}`);
         }
       });
 
-      const ordered = [...results].sort((a, b) => {
-        const m = a.municipioNome.localeCompare(b.municipioNome, 'pt-BR');
-        if (m !== 0) return m;
-        const e = a.escolaNome.localeCompare(b.escolaNome, 'pt-BR');
-        if (e !== 0) return e;
-        return a.avaliacaoTitulo.localeCompare(b.avaliacaoTitulo, 'pt-BR');
-      });
-
-      setSecoes(ordered);
+      const ordered = buildRelatorioTurmaEscolas(results);
+      setPaginas(ordered);
 
       const withData = ordered.filter((s) => !s.error && s.turmas.length > 0);
       if (withData.length === 0) {
@@ -601,7 +705,7 @@ export default function RelatorioTurma() {
   };
 
   const handleDownloadPdf = async () => {
-    if (!secoes?.length) return;
+    if (!paginas?.length) return;
 
     if (userHierarchyContext && user?.role) {
       const validation = validateReportAccess(
@@ -631,7 +735,7 @@ export default function RelatorioTurma() {
     try {
       setGeneratingPdf(true);
       await generateRelatorioTurmaPdf({
-        secoes,
+        escolas: paginas,
         labels: pdfFilterLabels,
         cityId: selectedMunicipio !== 'all' ? selectedMunicipio : null,
       });
@@ -666,8 +770,8 @@ export default function RelatorioTurma() {
           Relatório por turma
         </h1>
         <p className="text-sm text-muted-foreground sm:text-base">
-          Notas, proficiência, participação e níveis por turma, com várias escolas e avaliações no
-          mesmo relatório.
+          Médias e proficiência por turma, agrupadas por escola. Avaliações separadas de 1º e 2º ano
+          (LP/MAT) são reunidas na mesma linha.
         </p>
         {user?.role && (
           <p className="text-sm text-blue-600 dark:text-blue-400">
@@ -736,7 +840,7 @@ export default function RelatorioTurma() {
                 value={selectedAlunos}
                 onChange={(v) => {
                   setSelectedAlunos(v);
-                  setSecoes(null);
+                  setPaginas(null);
                 }}
               />
             </div>
@@ -800,9 +904,9 @@ export default function RelatorioTurma() {
                 </>
               )}
             </Button>
-            {secoes && (
+            {paginas && (
               <>
-                <Button variant="outline" onClick={() => setSecoes(null)} disabled={generating}>
+                <Button variant="outline" onClick={() => setPaginas(null)} disabled={generating}>
                   <RefreshCw className="mr-2 h-4 w-4" />
                   Limpar
                 </Button>
@@ -829,189 +933,11 @@ export default function RelatorioTurma() {
         </CardContent>
       </Card>
 
-      {secoes && (
-        <div className="space-y-8">
-          {secoes.map((secao) => {
-            const chartNota = secao.turmas
-              .filter((t) => t.nota != null)
-              .map((t) => ({ turma: t.turma, value: t.nota as number }));
-            const chartProf = secao.turmas
-              .filter((t) => t.proficiencia != null)
-              .map((t) => ({ turma: t.turma, value: t.proficiencia as number }));
-
-            return (
-              <section key={secao.key} className="space-y-3">
-                <SecaoHeader secao={secao} />
-
-                {secao.error ? (
-                  <div className="flex items-start gap-2 rounded-md border border-dashed px-3 py-4 text-sm text-muted-foreground">
-                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-                    <span>{secao.error}</span>
-                  </div>
-                ) : (
-                  <>
-                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-                      <Card className="shadow-none">
-                        <CardHeader className="space-y-0 p-3 pb-1">
-                          <CardDescription className="text-xs">Nota geral</CardDescription>
-                          <CardTitle className="text-xl tabular-nums">
-                            {formatNumber(secao.mediaNotaGeral)}
-                          </CardTitle>
-                        </CardHeader>
-                      </Card>
-                      <Card className="shadow-none">
-                        <CardHeader className="space-y-0 p-3 pb-1">
-                          <CardDescription className="text-xs">Proficiência geral</CardDescription>
-                          <CardTitle className="text-xl tabular-nums">
-                            {formatNumber(secao.mediaProficienciaGeral, 0)}
-                          </CardTitle>
-                        </CardHeader>
-                      </Card>
-                      <Card className="shadow-none">
-                        <CardHeader className="space-y-0 p-3 pb-1">
-                          <CardDescription className="text-xs">Participação</CardDescription>
-                          <CardTitle className="text-xl tabular-nums">
-                            {secao.participacao
-                              ? formatPercent(secao.participacao.percentual)
-                              : '—'}
-                          </CardTitle>
-                        </CardHeader>
-                        {secao.participacao && (
-                          <CardContent className="px-3 pb-3 pt-0 text-xs text-muted-foreground">
-                            {secao.participacao.avaliados} de {secao.participacao.matriculados}{' '}
-                            avaliados
-                          </CardContent>
-                        )}
-                      </Card>
-                    </div>
-
-                    <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-                      <CompactChart
-                        title="Nota geral por turma"
-                        data={chartNota}
-                        color={CHART_NOTA}
-                        valueKey="Nota"
-                      />
-                      <CompactChart
-                        title="Proficiência geral por turma"
-                        data={chartProf}
-                        color={CHART_PROF}
-                        valueKey="Proficiência"
-                      />
-                    </div>
-
-                    <div className="overflow-x-auto rounded-md border">
-                      <Table>
-                        <TableHeader>
-                          <TableRow>
-                            <TableHead className="whitespace-nowrap">Turma</TableHead>
-                            <TableHead className="text-right">Mat.</TableHead>
-                            <TableHead className="text-right">Aval.</TableHead>
-                            <TableHead className="text-right">%</TableHead>
-                            <TableHead className="text-right">Nota</TableHead>
-                            <TableHead className="text-right">Prof.</TableHead>
-                            <TableHead className="text-right">A.Bás.</TableHead>
-                            <TableHead className="text-right">Bás.</TableHead>
-                            <TableHead className="text-right">Adeq.</TableHead>
-                            <TableHead className="text-right">Avan.</TableHead>
-                          </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                          {secao.turmas.length === 0 ? (
-                            <TableRow>
-                              <TableCell colSpan={10} className="py-6 text-center text-muted-foreground">
-                                Nenhuma turma neste recorte.
-                              </TableCell>
-                            </TableRow>
-                          ) : (
-                            secao.turmas.map((t) => (
-                              <TableRow key={t.turma}>
-                                <TableCell className="font-medium whitespace-nowrap">
-                                  {t.turma}
-                                  {t.shift ? (
-                                    <span className="ml-1 text-xs font-normal text-muted-foreground">
-                                      ({t.shift})
-                                    </span>
-                                  ) : null}
-                                </TableCell>
-                                <TableCell className="text-right tabular-nums">
-                                  {t.matriculados}
-                                </TableCell>
-                                <TableCell className="text-right tabular-nums">
-                                  {t.avaliados}
-                                </TableCell>
-                                <TableCell className="text-right tabular-nums">
-                                  {formatPercent(t.percentual)}
-                                </TableCell>
-                                <TableCell className="text-right tabular-nums">
-                                  {formatNumber(t.nota)}
-                                </TableCell>
-                                <TableCell className="text-right tabular-nums">
-                                  {formatNumber(t.proficiencia, 0)}
-                                </TableCell>
-                                <TableCell className="text-right tabular-nums">
-                                  {t.abaixo_do_basico}
-                                </TableCell>
-                                <TableCell className="text-right tabular-nums">{t.basico}</TableCell>
-                                <TableCell className="text-right tabular-nums">
-                                  {t.adequado}
-                                </TableCell>
-                                <TableCell className="text-right tabular-nums">
-                                  {t.avancado}
-                                </TableCell>
-                              </TableRow>
-                            ))
-                          )}
-                        </TableBody>
-                      </Table>
-                    </div>
-
-                    {secao.disciplinasExtra.length > 0 && secao.turmas.length > 0 ? (
-                      <div className="overflow-x-auto rounded-md border">
-                        <p className="border-b bg-muted/30 px-3 py-2 text-xs font-medium text-muted-foreground">
-                          Disciplinas por turma (nota / proficiência)
-                        </p>
-                        <Table>
-                          <TableHeader>
-                            <TableRow>
-                              <TableHead>Turma</TableHead>
-                              {secao.disciplinasExtra.map((d) => (
-                                <TableHead key={d} className="text-right whitespace-nowrap">
-                                  {d}
-                                </TableHead>
-                              ))}
-                            </TableRow>
-                          </TableHeader>
-                          <TableBody>
-                            {secao.turmas.map((t) => (
-                              <TableRow key={`disc-${t.turma}`}>
-                                <TableCell className="font-medium whitespace-nowrap">
-                                  {t.turma}
-                                </TableCell>
-                                {secao.disciplinasExtra.map((d) => {
-                                  const cell = secao.porDisciplina[d]?.[t.turma];
-                                  return (
-                                    <TableCell
-                                      key={`${t.turma}-${d}`}
-                                      className="text-right tabular-nums text-xs"
-                                    >
-                                      {cell
-                                        ? `${formatNumber(cell.nota)} / ${formatNumber(cell.proficiencia, 0)}`
-                                        : '—'}
-                                    </TableCell>
-                                  );
-                                })}
-                              </TableRow>
-                            ))}
-                          </TableBody>
-                        </Table>
-                      </div>
-                    ) : null}
-                  </>
-                )}
-              </section>
-            );
-          })}
+      {paginas && (
+        <div className="space-y-10">
+          {paginas.map((escola) => (
+            <EscolaBloco key={escola.key} escola={escola} />
+          ))}
         </div>
       )}
     </div>
