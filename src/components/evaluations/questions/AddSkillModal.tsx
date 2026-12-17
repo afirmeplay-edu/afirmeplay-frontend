@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { api } from "@/lib/api";
+import { SKILL_MATRIZES } from "@/lib/skillMatriz";
 
 export interface AddSkillModalProps {
   open: boolean;
@@ -35,6 +36,7 @@ const AddSkillModal = ({
   const [description, setDescription] = useState("");
   const [subjectId, setSubjectId] = useState<string>(defaultSubjectId || "");
   const [gradeId, setGradeId] = useState<string>(defaultGradeId || "");
+  const [matriz, setMatriz] = useState<string>("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -43,6 +45,7 @@ const AddSkillModal = ({
     setDescription("");
     setSubjectId(defaultSubjectId || "");
     setGradeId(defaultGradeId || "");
+    setMatriz("");
     setError(null);
   };
 
@@ -70,6 +73,7 @@ const AddSkillModal = ({
       };
       if (subjectId) payload.subject_id = subjectId;
       if (gradeId) payload.grade_id = gradeId;
+      if (matriz) payload.matriz = matriz;
 
       await api.post("/skills", payload);
       resetForm();
@@ -139,6 +143,20 @@ const AddSkillModal = ({
                 <SelectItem value="none">Nenhuma</SelectItem>
                 {grades.map((g) => (
                   <SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div>
+            <Label>Matriz (opcional)</Label>
+            <Select value={matriz || "none"} onValueChange={(v) => setMatriz(v === "none" ? "" : v)}>
+              <SelectTrigger>
+                <SelectValue placeholder="Nenhuma" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">Nenhuma</SelectItem>
+                {SKILL_MATRIZES.map((item) => (
+                  <SelectItem key={item} value={item}>{item}</SelectItem>
                 ))}
               </SelectContent>
             </Select>
