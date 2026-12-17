@@ -9,6 +9,9 @@ import {
   semedBodyText,
 } from './semedLimoeiroDesign';
 
+const SEMED_BODY_MAX_CQW = 1.55;
+const SEMED_BODY_MIN_CQW = 1.05;
+
 interface Props {
   event: FormationCertificateEvent;
   participant?: FormationParticipant | null;
@@ -21,12 +24,23 @@ function validationLink(verifyUrl: string, code: string) {
   return `${base}/${encodeURIComponent(code)}`;
 }
 
+function estimateSemedBodyCqw(text: string): { cqw: number; overflow: boolean } {
+  const length = text.trim().length;
+  if (length <= 160) return { cqw: SEMED_BODY_MAX_CQW, overflow: false };
+  if (length <= 220) return { cqw: 1.35, overflow: false };
+  if (length <= 280) return { cqw: 1.2, overflow: false };
+  if (length <= 340) return { cqw: SEMED_BODY_MIN_CQW, overflow: false };
+  return { cqw: SEMED_BODY_MIN_CQW, overflow: true };
+}
+
 export function SemedLimoeiroCertificate({ event, participant }: Props) {
   const presentation = resolveFormationPresentation(event);
   const hours = (event.topics || []).reduce((sum, topic) => sum + Number(topic.hours || 0), 0);
   const name = participant?.name || 'Nome do participante';
   const code = participant?.certificateCode || 'código-pendente';
   const hoursLabel = `${formatFormationHours(hours)} horas`;
+  const bodyText = semedBodyText(event);
+  const bodyFit = estimateSemedBodyCqw(bodyText);
   const link = event.verifyUrl ? validationLink(event.verifyUrl, code) : '';
   const [qrUrl, setQrUrl] = useState('');
 
@@ -107,11 +121,11 @@ export function SemedLimoeiroCertificate({ event, participant }: Props) {
           style={{
             color: '#1F2F5C',
             fontFamily: 'Montserrat, sans-serif',
-            fontSize: '1.55cqw',
+            fontSize: `${bodyFit.cqw}cqw`,
             lineHeight: 1.45,
           }}
         >
-          {semedBodyText(event.trainer, event.year)}
+          {bodyText}
         </p>
       </div>
 
@@ -178,6 +192,12 @@ export function SemedLimoeiroCertificate({ event, participant }: Props) {
         />
       ) : null}
     </div>
+    {bodyFit.overflow ? (
+      <p className="text-sm text-amber-700">
+        O texto da frente está longo demais para a área disponível. Encurte o texto para não cobrir
+        outros campos.
+      </p>
+    ) : null}
     <SemedLimoeiroCertificateBack event={event} participant={participant} hoursLabel={hoursLabel} />
     </div>
   );

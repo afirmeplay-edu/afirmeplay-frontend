@@ -527,6 +527,44 @@ export class RankingApiService {
       totals: { students_count: total },
     };
   }
+
+  /** Ranking Municipal por turma e escola — só leitura; sem fórmulas no cliente. */
+  static async getMunicipalTurmaEscolaRanking(filters: {
+    municipio: string;
+    serie: string;
+    origem?: "online" | "cartao";
+    edicao_inicial: string;
+    edicao_final: string;
+    alunos?: string;
+  }): Promise<MunicipalTurmaEscolaRankingResponse> {
+    const municipio = String(filters.municipio || "").trim();
+    const serie = String(filters.serie || "").trim();
+    const edicaoInicial = String(filters.edicao_inicial || "").trim();
+    const edicaoFinal = String(filters.edicao_final || "").trim();
+    if (!municipio) throw new Error("Selecione o município.");
+    if (!serie) throw new Error("Selecione a série.");
+    if (!edicaoInicial || !edicaoFinal) {
+      throw new Error("Selecione a avaliação inicial e a final.");
+    }
+    const inicialIds = new Set(edicaoInicial.split(",").map((id) => id.trim()).filter(Boolean));
+    const finalIds = edicaoFinal.split(",").map((id) => id.trim()).filter(Boolean);
+    if (finalIds.some((id) => inicialIds.has(id))) {
+      throw new Error("A avaliação inicial e a final precisam ser diferentes.");
+    }
+    const params: Record<string, string> = {
+      municipio,
+      serie,
+      origem: filters.origem === "cartao" ? "cartao" : "online",
+      edicao_inicial: edicaoInicial,
+      edicao_final: edicaoFinal,
+      alunos: filters.alunos || "regular_adap",
+    };
+    const response = await api.get<MunicipalTurmaEscolaRankingResponse>(
+      "/ranking/municipal-turma-escola",
+      { params, meta: { cityId: municipio } }
+    );
+    return response.data;
+  }
 }
 
 export type ClassPeerScope = "municipio" | "escola";
@@ -651,6 +689,111 @@ export interface ClassPeerRankingResponse {
     peer_groups_count?: number;
     students_count?: number;
   };
+}
+
+/** Ranking Municipal por turma e escola (1º × 2º Avalie). */
+export type MunicipalRankingOrigem = "online" | "cartao";
+
+export interface MunicipalRankingFilters {
+  municipio: string;
+  serie: string;
+  origem?: MunicipalRankingOrigem;
+  edicao_inicial: string; // CSV de IDs (LP,MAT)
+  edicao_final: string;
+  alunos?: string;
+}
+
+export interface MunicipalRankingCabecalho {
+  municipio?: string;
+  municipio_id?: string;
+  uf?: string;
+  serie?: string;
+  ano?: number;
+  disciplinas?: string;
+  avaliacao_inicial?: string;
+  avaliacao_final?: string;
+  avaliacao_inicial_itens?: string[];
+  avaliacao_final_itens?: string[];
+  origem?: string;
+  origem_label?: string;
+  alunos?: string;
+  alunos_label?: string;
+}
+
+export interface MunicipalRankingTurmaRow {
+  posicao: number | null;
+  class_id?: string;
+  school_id?: string;
+  escola?: string;
+  serie?: string;
+  turma?: string;
+  turno?: string | null;
+  serie_turma?: string;
+  professores?: string[];
+  matriculados_1?: number;
+  matriculados_2?: number;
+  completos_1?: number;
+  completos_2?: number;
+  taxa_1?: number | null;
+  taxa_2?: number | null;
+  var_participacao_pp?: number | null;
+  nota_1?: number | null;
+  nota_2?: number | null;
+  proficiencia_1?: number | null;
+  proficiencia_2?: number | null;
+  var_nota_pct?: number | null;
+}
+
+export interface MunicipalRankingEscolaRow {
+  posicao: number | null;
+  school_id?: string;
+  escola?: string;
+  serie?: string;
+  turmas_letras?: string[];
+  n_turmas?: number;
+  matriculados_1?: number;
+  matriculados_2?: number;
+  completos_1?: number;
+  completos_2?: number;
+  taxa_1?: number | null;
+  taxa_2?: number | null;
+  var_participacao_pp?: number | null;
+  nota_1?: number | null;
+  nota_2?: number | null;
+  proficiencia_1?: number | null;
+  proficiencia_2?: number | null;
+  var_nota_pct?: number | null;
+}
+
+export interface MunicipalRankingConsolidado {
+  n_escolas?: number;
+  n_turmas?: number;
+  matriculados_1?: number;
+  matriculados_2?: number;
+  completos_1?: number;
+  completos_2?: number;
+  saldo_completos?: number;
+  taxa_1?: number | null;
+  taxa_2?: number | null;
+  var_participacao_pp?: number | null;
+  nota_municipio_1?: number | null;
+  nota_municipio_2?: number | null;
+  var_nota_pct?: number | null;
+  turmas_sem_nota_inicial?: Array<{ class_id?: string; escola?: string; turma?: string }>;
+  turmas_sem_nota_final?: Array<{ class_id?: string; escola?: string; turma?: string }>;
+}
+
+export interface MunicipalTurmaEscolaRankingResponse {
+  municipio_id?: string;
+  serie_id?: string;
+  serie_nome?: string;
+  origem?: string;
+  alunos?: string;
+  cabecalho?: MunicipalRankingCabecalho;
+  ranking_turmas?: MunicipalRankingTurmaRow[];
+  ranking_escolas?: MunicipalRankingEscolaRow[];
+  consolidado?: MunicipalRankingConsolidado;
+  excecoes?: Array<{ tipo?: string; class_id?: string; escola?: string; turma?: string }>;
 }
 
 /** Ranking Geral consolidado (lista única de alunos). */

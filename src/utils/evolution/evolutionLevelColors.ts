@@ -41,6 +41,36 @@ export const EVOLUTION_LEVEL_SOFT: Record<
   },
 };
 
+/**
+ * Equivalente inline de EVOLUTION_LEVEL_SOFT (Tailwind red/amber/emerald/green-100/800/300).
+ * Usado no PDF (html2canvas), onde classes utilitárias não entram no bitmap.
+ */
+export const EVOLUTION_LEVEL_SOFT_INLINE: Record<
+  EvolutionLevelLabel,
+  { backgroundColor: string; color: string; borderColor: string }
+> = {
+  'Abaixo do Básico': {
+    backgroundColor: '#fee2e2',
+    color: '#991b1b',
+    borderColor: '#fca5a5',
+  },
+  Básico: {
+    backgroundColor: '#fef3c7',
+    color: '#92400e',
+    borderColor: '#fcd34d',
+  },
+  Adequado: {
+    backgroundColor: '#d1fae5',
+    color: '#065f46',
+    borderColor: '#6ee7b7',
+  },
+  Avançado: {
+    backgroundColor: '#dcfce7',
+    color: '#166534',
+    borderColor: '#86efac',
+  },
+};
+
 export function isEvolutionLevelLabel(value: string | null | undefined): value is EvolutionLevelLabel {
   return !!value && (EVOLUTION_LEVEL_LABELS as readonly string[]).includes(value);
 }
