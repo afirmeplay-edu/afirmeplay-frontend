@@ -17,7 +17,6 @@ import {
 import { AlunosFiltroSelect } from '@/components/filters/AlunosFiltroSelect';
 import { RelatorioConsolidadoItensPicker } from '@/components/reports/relatorio-geral/RelatorioConsolidadoItensPicker';
 import type { RelatorioConsolidadoItemOption } from '@/components/reports/relatorio-geral/RelatorioConsolidadoItensModal';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { FormMultiSelect } from '@/components/ui/form-multi-select';
@@ -54,6 +53,7 @@ import {
   mapWithConcurrency,
   type RelatorioTurmaFetchResult,
 } from '@/utils/reports/buildRelatorioTurmaSecao';
+import { getReportProficiencyTagClass } from '@/utils/report/reportTagStyles';
 import { toUserFacingErrorMessage } from '@/utils/userFacingError';
 import {
   cityIdQueryParamForAdmin,
@@ -77,21 +77,6 @@ function formatNumber(value: number | null | undefined, digits = 1): string {
 
 function getAxiosStatus(error: unknown): number | undefined {
   return (error as { response?: { status?: number } })?.response?.status;
-}
-
-function nivelBadgeClass(nivel: RelatorioTurmaNivelLabel | null | undefined): string {
-  switch (nivel) {
-    case 'Abaixo do Básico':
-      return 'bg-red-500 text-white hover:bg-red-500';
-    case 'Básico':
-      return 'bg-amber-500 text-white hover:bg-amber-500';
-    case 'Adequado':
-      return 'bg-blue-500 text-white hover:bg-blue-500';
-    case 'Avançado':
-      return 'bg-emerald-600 text-white hover:bg-emerald-600';
-    default:
-      return 'bg-muted text-muted-foreground';
-  }
 }
 
 function DestaqueCard({
@@ -120,9 +105,7 @@ function DestaqueCard({
           <p className="mt-0.5 text-2xl font-bold tabular-nums leading-tight">{value}</p>
           <p className="mt-0.5 text-xs text-muted-foreground">{subtitle}</p>
           {badge ? (
-            <Badge className={`mt-2 border-0 text-[10px] font-semibold ${nivelBadgeClass(badge)}`}>
-              {badge}
-            </Badge>
+            <span className={`mt-2 ${getReportProficiencyTagClass(badge)}`}>{badge}</span>
           ) : null}
         </div>
       </CardContent>
@@ -240,11 +223,7 @@ function EscolaBloco({ escola }: { escola: RelatorioTurmaEscola }) {
                       </TableCell>
                       <TableCell>
                         {t.nivel ? (
-                          <Badge
-                            className={`border-0 text-[10px] font-semibold ${nivelBadgeClass(t.nivel)}`}
-                          >
-                            {t.nivel}
-                          </Badge>
+                          <span className={getReportProficiencyTagClass(t.nivel)}>{t.nivel}</span>
                         ) : (
                           '—'
                         )}
