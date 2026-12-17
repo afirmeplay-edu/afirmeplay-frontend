@@ -42,6 +42,7 @@ import {
   mergeTeachers,
   sortGradeByRecorte,
 } from '@/utils/evolution/evolutionGroupsRecorte';
+import { pickDisplayedGroupTransition } from '@/utils/evolution/evolutionGroupTransition';
 
 interface EvolutionGroupsViewProps {
   testIds: string[];
@@ -230,9 +231,7 @@ function GroupTimelineAndTransition({
   points: EvolutionGroupPoint[];
   transitions: EvolutionGroupTransition[];
 }) {
-  const lastTransition = [...(transitions || [])]
-    .reverse()
-    .find((t) => t.level_changed || t.grade_pp_delta != null);
+  const lastTransition = pickDisplayedGroupTransition(transitions);
 
   return (
     <>

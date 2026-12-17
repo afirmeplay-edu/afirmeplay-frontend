@@ -36,6 +36,14 @@ import {
   mergeTeachers,
   sortGradeByRecorte,
 } from '@/utils/evolution/evolutionGroupsRecorte';
+import { getDisplayedLevelChangeLabel } from '@/utils/evolution/evolutionGroupTransition';
+import {
+  EVOLUTION_LEVEL_COLORS,
+  EVOLUTION_LEVEL_LABELS,
+  EVOLUTION_LEVEL_SOFT_INLINE,
+  isEvolutionLevelLabel,
+  type EvolutionLevelLabel,
+} from '@/utils/evolution/evolutionLevelColors';
 
 export interface EvolutionPDFLayoutProps {
   processedData: ProcessedEvolutionData;
@@ -61,6 +69,192 @@ function percentColor(percentage: number | null | undefined): string {
   if (percentage > 0) return '#059669';
   if (percentage < 0) return '#dc2626';
   return '#6b7280';
+}
+
+function groupNounForViewBy(viewBy: string | undefined): { singular: string; plural: string } {
+  if (viewBy === 'escola') return { singular: 'escola', plural: 'escolas' };
+  if (viewBy === 'serie') return { singular: 'série', plural: 'séries' };
+  return { singular: 'turma', plural: 'turmas' };
+}
+
+/** Selo de nível (mesmo visual suave da tela; inline para o html2canvas). */
+function PdfLevelBadge({ level }: { level: string | null | undefined }) {
+  // Igual à tela: qualquer current_level truthy mostra selo; só some se vier vazio/null.
+  if (!level) return null;
+  const soft = isEvolutionLevelLabel(level)
+    ? EVOLUTION_LEVEL_SOFT_INLINE[level]
+    : { backgroundColor: '#f3f4f6', color: '#4b5563', borderColor: '#d1d5db' };
+  return (
+    <span
+      style={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        flexShrink: 0,
+        boxSizing: 'border-box',
+        padding: '3px 8px 4px',
+        borderRadius: 4,
+        border: `1px solid ${soft.borderColor}`,
+        backgroundColor: soft.backgroundColor,
+        color: soft.color,
+        fontSize: 10,
+        fontWeight: 600,
+        lineHeight: 1.2,
+        whiteSpace: 'nowrap',
+      }}
+    >
+      {level}
+    </span>
+  );
+}
+
+function PdfTitleWithLevel({
+  title,
+  level,
+  fontSize = 13,
+  marginBottom = 10,
+}: {
+  title: string;
+  level?: string | null;
+  fontSize?: number;
+  marginBottom?: number;
+}) {
+  return (
+    <div
+      style={{
+        display: 'flex',
+        flexWrap: 'wrap',
+        alignItems: 'center',
+        gap: 8,
+        margin: `0 0 ${marginBottom}px 0`,
+        minWidth: 0,
+      }}
+    >
+      <h4
+        style={{
+          fontSize,
+          fontWeight: 'bold',
+          color: '#1f2937',
+          margin: 0,
+          minWidth: 0,
+          flex: '1 1 auto',
+          overflow: 'hidden',
+          textOverflow: 'ellipsis',
+          whiteSpace: 'nowrap',
+        }}
+      >
+        {title}
+      </h4>
+      <PdfLevelBadge level={level} />
+    </div>
+  );
+}
+
+function PdfLevelChangeLabel({
+  transitions,
+}: {
+  transitions?: EvolutionGroupCard['transitions'] | null;
+}) {
+  const label = getDisplayedLevelChangeLabel(transitions);
+  if (!label) return null;
+  return (
+    <p
+      style={{
+        display: 'inline-block',
+        margin: '0 0 10px 0',
+        padding: '2px 8px 3px',
+        border: '1px solid #e5e7eb',
+        borderRadius: 4,
+        fontSize: 10,
+        color: '#374151',
+        lineHeight: 1.2,
+      }}
+    >
+      {label}
+    </p>
+  );
+}
+
+function PdfSummaryByLevel({
+  summaryByLevel,
+  viewBy,
+}: {
+  summaryByLevel: Record<string, number> | undefined;
+  viewBy: string | undefined;
+}) {
+  if (!summaryByLevel) return null;
+  const noun = groupNounForViewBy(viewBy);
+
+  return (
+    <div
+      data-pdf-section="group-summary-by-level"
+      style={{
+        display: 'flex',
+        gap: 8,
+        marginBottom: 12,
+        marginTop: 4,
+        pageBreakInside: 'avoid',
+      }}
+    >
+      {EVOLUTION_LEVEL_LABELS.map((level: EvolutionLevelLabel) => {
+        const soft = EVOLUTION_LEVEL_SOFT_INLINE[level];
+        const count = summaryByLevel[level] ?? 0;
+        return (
+          <div
+            key={level}
+            style={{
+              flex: 1,
+              minWidth: 0,
+              boxSizing: 'border-box',
+              padding: '8px 10px',
+              borderRadius: 6,
+              border: `1px solid ${soft.borderColor}`,
+              backgroundColor: soft.backgroundColor,
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
+              <span
+                style={{
+                  width: 8,
+                  height: 8,
+                  borderRadius: 999,
+                  backgroundColor: EVOLUTION_LEVEL_COLORS[level],
+                  flexShrink: 0,
+                }}
+              />
+              <span
+                style={{
+                  fontSize: 9,
+                  fontWeight: 600,
+                  color: soft.color,
+                  lineHeight: 1.2,
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {level}
+              </span>
+            </div>
+            <p
+              style={{
+                margin: 0,
+                fontSize: 18,
+                fontWeight: 700,
+                color: soft.color,
+                lineHeight: 1.1,
+              }}
+            >
+              {count}
+            </p>
+            <p style={{ margin: '2px 0 0 0', fontSize: 8, color: '#6b7280', lineHeight: 1.2 }}>
+              {count === 1 ? noun.singular : noun.plural} no nível atual
+            </p>
+          </div>
+        );
+      })}
+    </div>
+  );
 }
 
 function PdfGroupRecorteTable({
@@ -510,6 +704,21 @@ export const EvolutionPDFLayout = ({
                 ? 'Notas por escola e série'
                 : 'Notas por escola e turma'}
           </h2>
+          {(() => {
+            const summaryTotal = EVOLUTION_LEVEL_LABELS.reduce(
+              (sum, level) => sum + (groupsData?.summary_by_level?.[level] ?? 0),
+              0
+            );
+            const showSummary =
+              Boolean(groupsData?.summary_by_level) &&
+              !(groupsData?.requer_filtro_serie && summaryTotal === 0);
+            return showSummary ? (
+              <PdfSummaryByLevel
+                summaryByLevel={groupsData?.summary_by_level}
+                viewBy={typeof groupViewBy === 'string' ? groupViewBy : 'turma'}
+              />
+            ) : null;
+          })()}
           {schoolsWithTurmas.map((school) =>
             school.turmas.map((turma, turmaIndex) => {
               const hasMultiSerieSplit = Boolean(
@@ -525,14 +734,23 @@ export const EvolutionPDFLayout = ({
                   key={turma.id}
                   data-pdf-section={`group-turma-${turma.id.replace(/[^a-zA-Z0-9_-]/g, '-')}`}
                   style={{
+                    // Padding no wrapper capturado: a borda do filho não coincide com a
+                    // borda do canvas (html2canvas corta scrollWidth da raiz).
                     marginBottom: 16,
                     marginTop: turmaIndex === 0 ? 16 : 0,
-                    padding: 14,
-                    border: '1px solid #e5e7eb',
-                    borderRadius: 6,
+                    padding: 3,
                     pageBreakInside: 'avoid',
+                    boxSizing: 'border-box',
                   }}
                 >
+                  <div
+                    style={{
+                      padding: 14,
+                      border: '1px solid #e5e7eb',
+                      borderRadius: 6,
+                      boxSizing: 'border-box',
+                    }}
+                  >
                   {turmaIndex === 0 ? (
                     <div
                       style={{
@@ -552,9 +770,34 @@ export const EvolutionPDFLayout = ({
                       >
                         Escola
                       </p>
-                      <h3 style={{ fontSize: 14, fontWeight: 'bold', color: '#1f2937', margin: 0 }}>
-                        {school.schoolName}
-                      </h3>
+                      <div
+                        style={{
+                          display: 'flex',
+                          flexWrap: 'wrap',
+                          alignItems: 'center',
+                          gap: 8,
+                          minWidth: 0,
+                        }}
+                      >
+                        <h3
+                          style={{
+                            fontSize: 14,
+                            fontWeight: 'bold',
+                            color: '#1f2937',
+                            margin: 0,
+                            minWidth: 0,
+                            flex: '1 1 auto',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          {school.schoolName}
+                        </h3>
+                        {groupViewBy === 'escola' && !hasMultiSerieSplit ? (
+                          <PdfLevelBadge level={turma.current_level} />
+                        ) : null}
+                      </div>
                     </div>
                   ) : (
                     <p style={{ fontSize: 10, color: '#6b7280', margin: '0 0 6px 0' }}>
@@ -582,10 +825,13 @@ export const EvolutionPDFLayout = ({
                           key={`${turma.id}-serie-${serie.serie_id ?? serie.serie_name}`}
                           style={{ marginTop: serieIdx > 0 ? 14 : 0 }}
                         >
-                          <h4 style={{ fontSize: 12, fontWeight: 'bold', color: '#1f2937', margin: '0 0 8px 0' }}>
-                            Série: {serie.serie_name}
-                            {serie.current_level ? ` (${serie.current_level})` : ''}
-                          </h4>
+                          <PdfTitleWithLevel
+                            title={`Série: ${serie.serie_name}`}
+                            level={serie.current_level}
+                            fontSize={12}
+                            marginBottom={6}
+                          />
+                          <PdfLevelChangeLabel transitions={serie.transitions} />
                           <PdfGroupRecorteTable
                             rowKeyPrefix={`${turma.id}-s-${serie.serie_id ?? serieIdx}`}
                             points={serie.points}
@@ -599,12 +845,16 @@ export const EvolutionPDFLayout = ({
                   ) : (
                     <>
                       {groupViewBy !== 'escola' && (
-                        <h4 style={{ fontSize: 13, fontWeight: 'bold', color: '#1f2937', margin: '0 0 10px 0' }}>
-                          {groupViewBy === 'serie'
-                            ? `Série: ${turma.grade_name || turma.name}`
-                            : `Turma: ${turmaLabel || turma.name}`}
-                        </h4>
+                        <PdfTitleWithLevel
+                          title={
+                            groupViewBy === 'serie'
+                              ? `Série: ${turma.grade_name || turma.name}`
+                              : `Turma: ${turmaLabel || turma.name}`
+                          }
+                          level={turma.current_level}
+                        />
                       )}
+                      <PdfLevelChangeLabel transitions={turma.transitions} />
                       {groupViewBy === 'turma' && (() => {
                         const classId = turma.class_id?.trim() || turma.id?.trim();
                         const teachers = mergeTeachers(
@@ -628,6 +878,7 @@ export const EvolutionPDFLayout = ({
                       />
                     </>
                   )}
+                  </div>
                 </div>
               );
             })
