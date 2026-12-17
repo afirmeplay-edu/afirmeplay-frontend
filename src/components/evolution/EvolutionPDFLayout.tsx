@@ -36,6 +36,12 @@ import {
   mergeTeachers,
   sortGradeByRecorte,
 } from '@/utils/evolution/evolutionGroupsRecorte';
+import {
+  EVOLUTION_LEVEL_COLORS,
+  EVOLUTION_LEVEL_LABELS,
+  isEvolutionLevelLabel,
+} from '@/utils/evolution/evolutionLevelColors';
+import type { EvolutionGroupPoint, EvolutionGroupTransition } from '@/services/evaluation/evaluationComparisonApi';
 
 export interface EvolutionPDFLayoutProps {
   processedData: ProcessedEvolutionData;
@@ -63,6 +69,119 @@ function percentColor(percentage: number | null | undefined): string {
   return '#6b7280';
 }
 
+function levelHex(level: string | null | undefined): string {
+  if (!isEvolutionLevelLabel(level)) return '#9CA3AF';
+  return EVOLUTION_LEVEL_COLORS[level];
+}
+
+const titleNoClip: CSSProperties = {
+  overflow: 'visible',
+  whiteSpace: 'normal',
+  wordBreak: 'break-word',
+  overflowWrap: 'anywhere',
+  maxWidth: '100%',
+};
+
+function sortedPoints(points: EvolutionGroupPoint[] | undefined): EvolutionGroupPoint[] {
+  return [...(points ?? [])].sort((a, b) => a.order - b.order);
+}
+
+function lastMeaningfulTransition(
+  transitions: EvolutionGroupTransition[] | undefined
+): EvolutionGroupTransition | undefined {
+  return [...(transitions ?? [])]
+    .reverse()
+    .find((t) => t.level_changed || t.grade_pp_delta != null);
+}
+
+/** Níveis 1ª → 2ª (e demais) + comparação, abaixo da tabela de notas. */
+function PdfGroupLevelEvolution({
+  points,
+  transitions,
+  currentLevel,
+}: {
+  points: EvolutionGroupPoint[];
+  transitions?: EvolutionGroupTransition[];
+  currentLevel?: string | null;
+}) {
+  const ordered = sortedPoints(points);
+  if (ordered.length === 0) return null;
+  const last = lastMeaningfulTransition(transitions);
+  const first = ordered[0];
+  const second = ordered.length > 1 ? ordered[1] : null;
+
+  return (
+    <div
+      style={{
+        marginTop: 12,
+        paddingTop: 10,
+        borderTop: '1px solid #e5e7eb',
+      }}
+    >
+      <p style={{ fontSize: 10, fontWeight: 700, color: '#374151', margin: '0 0 8px 0' }}>
+        Evolução de nível
+        {currentLevel ? ` · atual: ${currentLevel}` : ''}
+      </p>
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+        {ordered.map((point, idx) => (
+          <div key={`${point.evaluation_id}-${point.order}`} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <div style={{ textAlign: 'center', minWidth: 72 }}>
+              <div
+                style={{
+                  width: 28,
+                  height: 28,
+                  borderRadius: '50%',
+                  backgroundColor: levelHex(point.level),
+                  color: '#fff',
+                  fontSize: 10,
+                  fontWeight: 700,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  margin: '0 auto',
+                }}
+              >
+                {point.order}
+              </div>
+              <div style={{ fontSize: 9, color: '#4b5563', marginTop: 4, ...titleNoClip }}>
+                {point.level || '—'}
+              </div>
+              <div style={{ fontSize: 8, color: '#9ca3af', marginTop: 2, ...titleNoClip }}>
+                {point.evaluation_title || `Avaliação ${point.order}`}
+              </div>
+            </div>
+            {idx < ordered.length - 1 ? (
+              <span style={{ color: '#9ca3af', fontSize: 12, fontWeight: 700 }}>→</span>
+            ) : null}
+          </div>
+        ))}
+      </div>
+      <div style={{ marginTop: 8, fontSize: 9, color: '#4b5563', lineHeight: 1.45 }}>
+        {first && second ? (
+          <span>
+            1ª nota {formatEvolutionMetric(first.average_grade, 'nota')}
+            {first.total_students != null ? ` (${first.total_students} alunos)` : ''}
+            {' · '}
+            2ª nota {formatEvolutionMetric(second.average_grade, 'nota')}
+            {second.total_students != null ? ` (${second.total_students} alunos)` : ''}
+          </span>
+        ) : null}
+        {last?.level_changed ? (
+          <span style={{ display: 'block', marginTop: 2 }}>
+            Nível: {last.from_level} → {last.to_level}
+          </span>
+        ) : null}
+        {last?.grade_pp_delta != null ? (
+          <span style={{ display: 'block', marginTop: 2, color: percentColor(last.grade_pp_delta), fontWeight: 700 }}>
+            {last.grade_pp_delta > 0 ? '+' : ''}
+            {last.grade_pp_delta.toFixed(1).replace('.', ',')} p.p. na nota
+          </span>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
 function PdfGroupRecorteTable({
   rowKeyPrefix,
   points,
@@ -83,28 +202,42 @@ function PdfGroupRecorteTable({
 
   const th: CSSProperties = {
     border: '1px solid #e5e7eb',
-    padding: '10px 8px',
+    padding: '8px 6px',
     textAlign: 'center',
     backgroundColor: '#f3f4f6',
     fontWeight: 'bold',
-    fontSize: 11,
+    fontSize: 10,
+    whiteSpace: 'normal',
+    wordBreak: 'break-word',
+    overflow: 'visible',
   };
   const td: CSSProperties = {
     border: '1px solid #e5e7eb',
-    padding: '10px 8px',
+    padding: '8px 6px',
     textAlign: 'center',
-    fontSize: 12,
+    fontSize: 11,
+    whiteSpace: 'normal',
+    wordBreak: 'break-word',
+    overflow: 'visible',
   };
 
   return (
-    <div>
+    <div style={{ overflow: 'visible', width: '100%' }}>
       <p style={{ fontSize: 10, color: '#6b7280', margin: '0 0 8px 0' }}>
         Nota na escala de 0 a 10 · variação relativa (%)
       </p>
-      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12, color: '#1f2937' }}>
+      <table
+        style={{
+          width: '100%',
+          borderCollapse: 'collapse',
+          fontSize: 11,
+          color: '#1f2937',
+          tableLayout: 'fixed',
+        }}
+      >
         <thead>
           <tr>
-            <th style={{ ...th, textAlign: 'left' }}>Recorte</th>
+            <th style={{ ...th, textAlign: 'left', width: '22%' }}>Recorte</th>
             {columns.map((column) => (
               <th key={`h-${rowKeyPrefix}-${column.order}`} style={th}>
                 {column.title}
@@ -166,6 +299,198 @@ function PdfGroupRecorteTable({
               </tr>
             );
           })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+type RankingRow = {
+  key: string;
+  label: string;
+  schoolName: string;
+  grade1: number | null;
+  grade2: number | null;
+  students1: number | null;
+  students2: number | null;
+  level1: string | null;
+  level2: string | null;
+  gradeDelta: number | null;
+};
+
+function buildRankingRows(
+  schools: ReturnType<typeof groupTurmasBySchool>
+): RankingRow[] {
+  const rows: RankingRow[] = [];
+  for (const school of schools) {
+    for (const turma of school.turmas) {
+      if (turma.requer_filtro_serie && turma.by_serie?.length) {
+        for (const serie of turma.by_serie) {
+          const ordered = sortedPoints(serie.points);
+          const first = ordered[0];
+          const second = ordered.length > 1 ? ordered[1] : null;
+          const last = lastMeaningfulTransition(serie.transitions);
+          rows.push({
+            key: `${turma.id}-${serie.serie_id ?? serie.serie_name}`,
+            label: `${serie.serie_name} · ${school.schoolName}`,
+            schoolName: school.schoolName,
+            grade1: first?.average_grade ?? null,
+            grade2: second?.average_grade ?? null,
+            students1: first?.total_students ?? null,
+            students2: second?.total_students ?? null,
+            level1: first?.level ?? null,
+            level2: second?.level ?? first?.level ?? null,
+            gradeDelta: last?.grade_pp_delta ?? null,
+          });
+        }
+        continue;
+      }
+      const ordered = sortedPoints(turma.points);
+      const first = ordered[0];
+      const second = ordered.length > 1 ? ordered[1] : null;
+      const last = lastMeaningfulTransition(turma.transitions);
+      const turmaLabel = [turma.grade_name, turma.name || turma.class_name]
+        .filter(Boolean)
+        .join(' · ');
+      rows.push({
+        key: turma.id,
+        label: turmaLabel || turma.name || 'Turma',
+        schoolName: school.schoolName,
+        grade1: first?.average_grade ?? null,
+        grade2: second?.average_grade ?? null,
+        students1: first?.total_students ?? null,
+        students2: second?.total_students ?? null,
+        level1: first?.level ?? null,
+        level2: second?.level ?? first?.level ?? null,
+        gradeDelta: last?.grade_pp_delta ?? null,
+      });
+    }
+  }
+  return rows.sort((a, b) => {
+    const av = b.grade2 ?? b.grade1 ?? -1;
+    const bv = a.grade2 ?? a.grade1 ?? -1;
+    return av - bv;
+  });
+}
+
+function PdfGroupsRankingSummary({
+  schools,
+  summaryByLevel,
+}: {
+  schools: ReturnType<typeof groupTurmasBySchool>;
+  summaryByLevel?: Record<string, number> | null;
+}) {
+  const ranking = buildRankingRows(schools);
+  if (ranking.length === 0) return null;
+
+  const th: CSSProperties = {
+    border: '1px solid #e5e7eb',
+    padding: '7px 5px',
+    textAlign: 'center',
+    backgroundColor: '#f3f4f6',
+    fontWeight: 'bold',
+    fontSize: 9,
+    whiteSpace: 'normal',
+    wordBreak: 'break-word',
+    overflow: 'visible',
+  };
+  const td: CSSProperties = {
+    border: '1px solid #e5e7eb',
+    padding: '7px 5px',
+    textAlign: 'center',
+    fontSize: 9,
+    whiteSpace: 'normal',
+    wordBreak: 'break-word',
+    overflow: 'visible',
+  };
+
+  return (
+    <div data-pdf-section="groups-ranking" style={{ marginBottom: 18, pageBreakInside: 'avoid' }}>
+      <h2 style={{ fontSize: 13, fontWeight: 'bold', marginBottom: 10, color: '#1f2937', marginTop: 0 }}>
+        Ranking resumido
+      </h2>
+      {summaryByLevel ? (
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(4, 1fr)',
+            gap: 8,
+            marginBottom: 12,
+          }}
+        >
+          {EVOLUTION_LEVEL_LABELS.map((level) => {
+            const count = summaryByLevel[level] ?? 0;
+            return (
+              <div
+                key={level}
+                style={{
+                  border: `1px solid ${levelHex(level)}33`,
+                  borderRadius: 6,
+                  padding: '8px 10px',
+                  backgroundColor: '#fafafa',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
+                  <span
+                    style={{
+                      width: 8,
+                      height: 8,
+                      borderRadius: '50%',
+                      backgroundColor: levelHex(level),
+                      display: 'inline-block',
+                    }}
+                  />
+                  <span style={{ fontSize: 8, fontWeight: 700, color: '#374151' }}>{level}</span>
+                </div>
+                <div style={{ fontSize: 16, fontWeight: 700, color: '#111827' }}>{count}</div>
+                <div style={{ fontSize: 8, color: '#6b7280' }}>
+                  {count === 1 ? 'grupo' : 'grupos'} no nível atual
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      ) : null}
+      <p style={{ fontSize: 9, color: '#6b7280', margin: '0 0 8px 0' }}>
+        1ª e 2ª notas, alunos e evolução de nível (ordenado pela 2ª nota).
+      </p>
+      <table style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed', color: '#1f2937' }}>
+        <thead>
+          <tr>
+            <th style={{ ...th, width: '6%' }}>#</th>
+            <th style={{ ...th, textAlign: 'left', width: '28%' }}>Turma / Série</th>
+            <th style={th}>1ª nota</th>
+            <th style={th}>2ª nota</th>
+            <th style={th}>Alunos 1ª</th>
+            <th style={th}>Alunos 2ª</th>
+            <th style={th}>Nível</th>
+            <th style={th}>Δ p.p.</th>
+          </tr>
+        </thead>
+        <tbody>
+          {ranking.map((row, idx) => (
+            <tr key={row.key}>
+              <td style={td}>{idx + 1}</td>
+              <td style={{ ...td, textAlign: 'left', fontWeight: 600 }}>
+                <div style={titleNoClip}>{row.label}</div>
+                <div style={{ fontSize: 8, color: '#6b7280', marginTop: 2, ...titleNoClip }}>
+                  {row.schoolName}
+                </div>
+              </td>
+              <td style={td}>{formatEvolutionMetric(row.grade1, 'nota')}</td>
+              <td style={td}>{formatEvolutionMetric(row.grade2, 'nota')}</td>
+              <td style={td}>{row.students1 ?? '—'}</td>
+              <td style={td}>{row.students2 ?? '—'}</td>
+              <td style={{ ...td, fontSize: 8 }}>
+                {(row.level1 || '—') + (row.level2 && row.level2 !== row.level1 ? ` → ${row.level2}` : '')}
+              </td>
+              <td style={{ ...td, color: percentColor(row.gradeDelta), fontWeight: 700 }}>
+                {row.gradeDelta == null
+                  ? '—'
+                  : `${row.gradeDelta > 0 ? '+' : ''}${row.gradeDelta.toFixed(1).replace('.', ',')}`}
+              </td>
+            </tr>
+          ))}
         </tbody>
       </table>
     </div>
@@ -503,6 +828,10 @@ export const EvolutionPDFLayout = ({
 
       {schoolsWithTurmas.length > 0 && (
         <div style={{ marginTop: 20 }}>
+          <PdfGroupsRankingSummary
+            schools={schoolsWithTurmas}
+            summaryByLevel={groupsData?.summary_by_level}
+          />
           <h2 style={{ fontSize: 13, fontWeight: 'bold', marginBottom: 12, color: '#1f2937', marginTop: 0 }}>
             {groupViewBy === 'escola'
               ? 'Notas por escola'
@@ -528,9 +857,12 @@ export const EvolutionPDFLayout = ({
                     marginBottom: 16,
                     marginTop: turmaIndex === 0 ? 16 : 0,
                     padding: 14,
+                    paddingRight: 18,
                     border: '1px solid #e5e7eb',
                     borderRadius: 6,
                     pageBreakInside: 'avoid',
+                    overflow: 'visible',
+                    boxSizing: 'border-box',
                   }}
                 >
                   {turmaIndex === 0 ? (
@@ -540,6 +872,7 @@ export const EvolutionPDFLayout = ({
                         padding: '10px 12px',
                         backgroundColor: '#f5f3ff',
                         borderLeft: '4px solid #7c3aed',
+                        overflow: 'visible',
                       }}
                     >
                       <p
@@ -552,12 +885,20 @@ export const EvolutionPDFLayout = ({
                       >
                         Escola
                       </p>
-                      <h3 style={{ fontSize: 14, fontWeight: 'bold', color: '#1f2937', margin: 0 }}>
+                      <h3
+                        style={{
+                          fontSize: 14,
+                          fontWeight: 'bold',
+                          color: '#1f2937',
+                          margin: 0,
+                          ...titleNoClip,
+                        }}
+                      >
                         {school.schoolName}
                       </h3>
                     </div>
                   ) : (
-                    <p style={{ fontSize: 10, color: '#6b7280', margin: '0 0 6px 0' }}>
+                    <p style={{ fontSize: 10, color: '#6b7280', margin: '0 0 6px 0', ...titleNoClip }}>
                       Escola: {school.schoolName}
                     </p>
                   )}
@@ -582,7 +923,15 @@ export const EvolutionPDFLayout = ({
                           key={`${turma.id}-serie-${serie.serie_id ?? serie.serie_name}`}
                           style={{ marginTop: serieIdx > 0 ? 14 : 0 }}
                         >
-                          <h4 style={{ fontSize: 12, fontWeight: 'bold', color: '#1f2937', margin: '0 0 8px 0' }}>
+                          <h4
+                            style={{
+                              fontSize: 12,
+                              fontWeight: 'bold',
+                              color: '#1f2937',
+                              margin: '0 0 8px 0',
+                              ...titleNoClip,
+                            }}
+                          >
                             Série: {serie.serie_name}
                             {serie.current_level ? ` (${serie.current_level})` : ''}
                           </h4>
@@ -593,13 +942,26 @@ export const EvolutionPDFLayout = ({
                             evaluations={groupEvaluations}
                             columnPrefix={groupColumnPrefix}
                           />
+                          <PdfGroupLevelEvolution
+                            points={serie.points}
+                            transitions={serie.transitions}
+                            currentLevel={serie.current_level}
+                          />
                         </div>
                       ))}
                     </div>
                   ) : (
                     <>
                       {groupViewBy !== 'escola' && (
-                        <h4 style={{ fontSize: 13, fontWeight: 'bold', color: '#1f2937', margin: '0 0 10px 0' }}>
+                        <h4
+                          style={{
+                            fontSize: 13,
+                            fontWeight: 'bold',
+                            color: '#1f2937',
+                            margin: '0 0 10px 0',
+                            ...titleNoClip,
+                          }}
+                        >
                           {groupViewBy === 'serie'
                             ? `Série: ${turma.grade_name || turma.name}`
                             : `Turma: ${turmaLabel || turma.name}`}
@@ -614,7 +976,7 @@ export const EvolutionPDFLayout = ({
                         const teacherLabel = formatTeacherNames(teachers);
                         if (!teacherLabel) return null;
                         return (
-                          <p style={{ fontSize: 10, color: '#6b7280', margin: '0 0 10px 0' }}>
+                          <p style={{ fontSize: 10, color: '#6b7280', margin: '0 0 10px 0', ...titleNoClip }}>
                             {teachers.length === 1 ? 'Professor' : 'Professores'}: {teacherLabel}
                           </p>
                         );
@@ -625,6 +987,11 @@ export const EvolutionPDFLayout = ({
                         gradeByRecorte={turma.grade_by_recorte}
                         evaluations={groupEvaluations}
                         columnPrefix={groupColumnPrefix}
+                      />
+                      <PdfGroupLevelEvolution
+                        points={turma.points}
+                        transitions={turma.transitions}
+                        currentLevel={turma.current_level}
                       />
                     </>
                   )}
