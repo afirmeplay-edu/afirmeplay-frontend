@@ -44,9 +44,15 @@ import { UI_MSG } from '@/constants/uiMessages';
 import { useAuth } from '@/context/authContext';
 import { useToast } from '@/hooks/use-toast';
 import { EvaluationResultsApiService } from '@/services/evaluation/evaluationResultsApi';
-import { ParticipationReportApiService } from '@/services/reports/participationReportApi';
+import {
+  ParticipationReportApiService,
+  reportEntityTypeForFlow,
+} from '@/services/reports/participationReportApi';
 import { generateRelatorioTurmaPdf } from '@/services/reports/relatorioTurmaPdf';
-import type { ParticipationFilterEntity } from '@/types/participation-report';
+import type {
+  ParticipationFilterEntity,
+  ParticipationReportFlow,
+} from '@/types/participation-report';
 import type { RelatorioTurmaEscola, RelatorioTurmaNivelLabel } from '@/types/relatorio-turma';
 import {
   buildRelatorioTurmaEscolas,
@@ -66,6 +72,11 @@ import {
 type FilterOption = ParticipationFilterEntity;
 
 const CONCURRENCY = 3;
+
+type RelatorioTurmaProps = {
+  flow?: ParticipationReportFlow;
+  hidePageHeading?: boolean;
+};
 
 function formatNumber(value: number | null | undefined, digits = 1): string {
   if (value == null || Number.isNaN(value)) return '—';
@@ -240,10 +251,23 @@ function EscolaBloco({ escola }: { escola: RelatorioTurmaEscola }) {
   );
 }
 
-export default function RelatorioTurma() {
+export default function RelatorioTurma({
+  flow = 'digital',
+  hidePageHeading = false,
+}: RelatorioTurmaProps) {
   const navigate = useNavigate();
   const { toast } = useToast();
   const { user } = useAuth();
+
+  const isCartao = flow === 'cartao';
+  const instrumentLabel = isCartao ? 'Cartões-resposta' : 'Avaliações';
+  const instrumentSingular = isCartao ? 'cartão-resposta' : 'avaliação';
+  const instrumentPluralLower = isCartao ? 'cartões-resposta' : 'avaliações';
+  const reportEntityType = reportEntityTypeForFlow(flow);
+  const filtrosEntity = useMemo(
+    () => (reportEntityType ? { report_entity_type: reportEntityType } : {}),
+    [reportEntityType]
+  );
 
   const normalizedRole = (user?.role ?? '').toLowerCase();
   const roleRequiresSpecificSchool = ['diretor', 'coordenador', 'professor'].includes(normalizedRole);
@@ -309,8 +333,10 @@ export default function RelatorioTurma() {
       estado: estadoNome,
       municipio: municipioNome,
       avaliacoes: avaliacoesLabel || '—',
+      avaliacoesLabel: instrumentLabel,
       escolas: escolasLabel,
       alunos: labelResultadosAlunosFiltro(selectedAlunos),
+      origem: isCartao ? 'Cartão-resposta' : 'Avaliação online',
     };
   }, [
     estados,
@@ -322,6 +348,8 @@ export default function RelatorioTurma() {
     selectedAvaliacoes,
     selectedEscolas,
     selectedAlunos,
+    instrumentLabel,
+    isCartao,
   ]);
 
   useEffect(() => {
@@ -349,7 +377,9 @@ export default function RelatorioTurma() {
         if (context.municipality) {
           setSelectedMunicipio(context.municipality.id);
           try {
-            const opcoes = await ParticipationReportApiService.getOpcoesFiltros({});
+            const opcoes = await ParticipationReportApiService.getOpcoesFiltros({
+              ...filtrosEntity,
+            });
             const matched = opcoes.estados.find(
               (s) =>
                 s.id === context.municipality!.state ||
@@ -375,12 +405,12 @@ export default function RelatorioTurma() {
       }
     };
     void loadHierarchy();
-  }, [user?.id, user?.role, toast]);
+  }, [user?.id, user?.role, toast, filtrosEntity]);
 
   useEffect(() => {
     let cancelled = false;
     setLoadingEstados(true);
-    ParticipationReportApiService.getOpcoesFiltros({})
+    ParticipationReportApiService.getOpcoesFiltros({ ...filtrosEntity })
       .then((data) => {
         if (!cancelled) setEstados(data.estados ?? []);
       })
@@ -393,7 +423,7 @@ export default function RelatorioTurma() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [filtrosEntity]);
 
   useEffect(() => {
     if (selectedEstado === 'all') {
@@ -402,7 +432,10 @@ export default function RelatorioTurma() {
     }
     let cancelled = false;
     setLoadingMunicipios(true);
-    ParticipationReportApiService.getOpcoesFiltros({ estado: selectedEstado })
+    ParticipationReportApiService.getOpcoesFiltros({
+      ...filtrosEntity,
+      estado: selectedEstado,
+    })
       .then((data) => {
         if (!cancelled) setMunicipios(data.municipios ?? []);
       })
@@ -415,7 +448,7 @@ export default function RelatorioTurma() {
     return () => {
       cancelled = true;
     };
-  }, [selectedEstado]);
+  }, [selectedEstado, filtrosEntity]);
 
   useEffect(() => {
     if (selectedEstado === 'all' || selectedMunicipio === 'all') {
@@ -425,6 +458,7 @@ export default function RelatorioTurma() {
     let cancelled = false;
     setLoadingAvaliacoes(true);
     ParticipationReportApiService.getOpcoesFiltros({
+      ...filtrosEntity,
       estado: selectedEstado,
       municipio: selectedMunicipio,
     })
@@ -447,7 +481,7 @@ export default function RelatorioTurma() {
     return () => {
       cancelled = true;
     };
-  }, [selectedEstado, selectedMunicipio]);
+  }, [selectedEstado, selectedMunicipio, filtrosEntity]);
 
   useEffect(() => {
     if (
@@ -461,6 +495,7 @@ export default function RelatorioTurma() {
     let cancelled = false;
     setLoadingEscolas(true);
     ParticipationReportApiService.getOpcoesFiltros({
+      ...filtrosEntity,
       estado: selectedEstado,
       municipio: selectedMunicipio,
       avaliacoes: selectedAvaliacoes,
@@ -491,6 +526,7 @@ export default function RelatorioTurma() {
     selectedAvaliacoes,
     roleRequiresSpecificSchool,
     userHierarchyContext?.school?.id,
+    filtrosEntity,
   ]);
 
   const handleEstadoChange = useCallback(
@@ -617,8 +653,11 @@ export default function RelatorioTurma() {
             cityId: selectedMunicipio !== 'all' ? selectedMunicipio : undefined,
             adminCityIdQuery: adminCityIdQuery || undefined,
             alunos: selectedAlunos,
-            maxPollAttempts: 36,
-            pollIntervalMs: 5000,
+            reportEntityType,
+            // Poll mais curto: escola sem turmas fica em not_found para sempre no backend.
+            maxPollAttempts: 30,
+            pollIntervalMs: 2000,
+            maxConsecutiveNotFound: 8, // ~16s se nunca sair de not_found
           });
           const ok: RelatorioTurmaFetchResult = {
             ok: true,
@@ -637,9 +676,11 @@ export default function RelatorioTurma() {
             'Não foi possível carregar os dados desta combinação.'
           );
           const message =
-            status === 404
-              ? 'Avaliação não aplicada nesta escola (ou sem turmas no recorte).'
-              : /timeout|celery|não ficou pronto|não encontrado/i.test(raw)
+            status === 404 || /not_found persistente|não encontrado no cache/i.test(raw)
+              ? isCartao
+                ? 'Cartão-resposta não aplicado nesta escola (ou sem turmas no recorte).'
+                : 'Avaliação não aplicada nesta escola (ou sem turmas no recorte).'
+              : /timeout|celery|não ficou pronto/i.test(raw)
                 ? 'Relatório ainda não disponível no cache. Suba o worker Celery no backend e gere novamente (o endpoint /reports/dados-json depende dele).'
                 : raw;
           const err: RelatorioTurmaFetchResult = {
@@ -743,21 +784,24 @@ export default function RelatorioTurma() {
 
   return (
     <div className="space-y-6">
-      <header className="space-y-1.5">
-        <h1 className="flex flex-wrap items-center gap-2 text-2xl font-bold tracking-tight sm:gap-3 sm:text-3xl">
-          <Users2 className="h-7 w-7 shrink-0 text-primary sm:h-8 sm:w-8" />
-          Relatório por turma
-        </h1>
-        <p className="text-sm text-muted-foreground sm:text-base">
-          Médias e proficiência por turma, agrupadas por escola. Avaliações separadas de 1º e 2º ano
-          (LP/MAT) são reunidas na mesma linha.
-        </p>
-        {user?.role && (
-          <p className="text-sm text-blue-600 dark:text-blue-400">
-            {getRestrictionMessage(user.role)}
+      {!hidePageHeading && (
+        <header className="space-y-1.5">
+          <h1 className="flex flex-wrap items-center gap-2 text-2xl font-bold tracking-tight sm:gap-3 sm:text-3xl">
+            <Users2 className="h-7 w-7 shrink-0 text-primary sm:h-8 sm:w-8" />
+            Relatório por turma
+          </h1>
+          <p className="text-sm text-muted-foreground sm:text-base">
+            Médias e proficiência por turma, agrupadas por escola
+            {isCartao ? ' (cartão-resposta)' : ''}. Itens separados de 1º e 2º ano (LP/MAT) são
+            reunidos na mesma linha.
           </p>
-        )}
-      </header>
+          {user?.role && (
+            <p className="text-sm text-blue-600 dark:text-blue-400">
+              {getRestrictionMessage(user.role)}
+            </p>
+          )}
+        </header>
+      )}
 
       <Card>
         <CardHeader className="pb-3">
@@ -766,8 +810,8 @@ export default function RelatorioTurma() {
             Filtros
           </CardTitle>
           <CardDescription>
-            Estado, município e ao menos uma avaliação são obrigatórios. Sem escolas selecionadas,
-            o relatório usa todas as escolas do recorte.
+            Estado, município e ao menos um {instrumentSingular} são obrigatórios. Sem escolas
+            selecionadas, o relatório usa todas as escolas do recorte.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -826,7 +870,7 @@ export default function RelatorioTurma() {
           </div>
 
           <RelatorioConsolidadoItensPicker
-            label="Avaliações"
+            label={instrumentLabel}
             items={avaliacoesOpcoes}
             selected={selectedAvaliacoes}
             onChange={handleAvaliacoesChange}
@@ -835,11 +879,11 @@ export default function RelatorioTurma() {
             placeholder={
               selectedMunicipio === 'all'
                 ? 'Selecione o município primeiro'
-                : 'Selecione uma ou mais avaliações'
+                : `Selecione um ou mais ${instrumentPluralLower}`
             }
-            modalTitle="Selecionar avaliações"
-            entityLabel="avaliações"
-            emptyMessage="Nenhuma avaliação encontrada para os filtros."
+            modalTitle={`Selecionar ${instrumentPluralLower}`}
+            entityLabel={instrumentPluralLower}
+            emptyMessage={`Nenhum ${instrumentSingular} encontrado para os filtros.`}
           />
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -851,7 +895,7 @@ export default function RelatorioTurma() {
                 onChange={handleEscolasChange}
                 placeholder={
                   selectedAvaliacoes.length === 0
-                    ? 'Selecione ao menos uma avaliação'
+                    ? `Selecione ao menos um ${instrumentSingular}`
                     : loadingEscolas
                       ? 'Carregando…'
                       : selectedEscolas.length === 0

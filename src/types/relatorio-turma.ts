@@ -44,5 +44,9 @@ export type RelatorioTurmaPdfLabels = {
   municipio: string;
   escolas: string;
   avaliacoes: string;
+  /** Rótulo da linha de instrumentos no PDF (Avaliações / Cartões-resposta). */
+  avaliacoesLabel?: string;
   alunos: string;
+  /** Origem: Avaliação online ou Cartão-resposta. */
+  origem?: string;
 };
