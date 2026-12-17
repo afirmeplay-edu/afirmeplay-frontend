@@ -30,6 +30,7 @@ interface SkillsSelectorProps {
   subjectId?: string; // Opcional: ID da disciplina (para buscar habilidades por disciplina + série)
   subjectName?: string; // Opcional: nome da disciplina (ex: "Língua Portuguesa", "Matemática")
   allGrades?: Array<{ id: string; name: string }>; // Opcional: lista de todas as séries disponíveis
+  dialogTitle?: string;
 }
 
 /**
@@ -437,7 +438,8 @@ const SkillsSelector: React.FC<SkillsSelectorProps> = ({
   gradeName,
   subjectId,
   subjectName,
-  allGrades
+  allGrades,
+  dialogTitle,
 }) => {
   const [open, setOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
@@ -1060,8 +1062,8 @@ const SkillsSelector: React.FC<SkillsSelectorProps> = ({
           <DialogHeader className="p-4 sm:p-6 pb-3 sm:pb-4 bg-background border-b border-border relative z-10 shrink-0">
             <DialogTitle className="flex items-center gap-2 text-lg">
               <BookOpen className="h-5 w-5 text-blue-600 dark:text-blue-400" />
-              <span className="hidden sm:inline">Selecionar Habilidades da BNCC</span>
-              <span className="sm:hidden">Habilidades BNCC</span>
+              <span className="hidden sm:inline">{dialogTitle || "Selecionar Habilidades da BNCC"}</span>
+              <span className="sm:hidden">{dialogTitle || "Habilidades BNCC"}</span>
             </DialogTitle>
           </DialogHeader>
 

@@ -53,6 +53,7 @@ import {
 import { mapApiQuestionTypeToForm, type FormQuestionType } from "@/utils/questionTypeMapping";
 import SubjectiveTypePicker from "./SubjectiveTypePicker";
 import SubjectiveInteractionEditor from "./SubjectiveInteractionEditor";
+import { buildSkillsListParams, SKILL_MATRIZ_ALL, SKILL_MATRIZES } from "@/lib/skillMatriz";
 
 const FORM_QUESTION_TYPES = ["multipleChoice", ...SUBJECTIVE_INTERACTION_TYPES] as [string, ...string[]];
 
@@ -119,7 +120,7 @@ const questionSchema = baseSchema.superRefine((data, ctx) => {
     }
   }
 
-  // Habilidade (BNCC) é obrigatória para qualquer tipo de questão, inclusive as subjetivas.
+  // Habilidade é obrigatória para qualquer tipo de questão, inclusive as subjetivas.
   if (!data.skills || data.skills.length === 0) {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
@@ -159,6 +160,10 @@ const QuestionForm = ({
   const [educationStages, setEducationStages] = useState<Option[]>([]);
   const [grades, setGrades] = useState<Option[]>([]);
   const [skills, setSkills] = useState<SkillOption[]>([]);
+  const [matrizFilter, setMatrizFilter] = useState(SKILL_MATRIZ_ALL);
+  const [isLoadingSkills, setIsLoadingSkills] = useState(false);
+  const skillsRequestRef = useRef(0);
+  const appliedSkillsFilterRef = useRef<string | null>(null);
   const [showPreview, setShowPreview] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isLoadingQuestion, setIsLoadingQuestion] = useState(false);
@@ -222,6 +227,12 @@ const QuestionForm = ({
     disabled: isLoadingQuestion, // Bloquear durante carregamento inicial
     defaultValue: "" // Prevenir valores undefined/vazios
   });
+  const selectedGradeId = useWatch({
+    control: form.control,
+    name: "grade",
+    disabled: isLoadingQuestion,
+    defaultValue: "",
+  });
 
   // Fallback: usar valores do form diretamente durante carregamento
   let currentEducationStageId = isLoadingQuestion 
@@ -230,6 +241,9 @@ const QuestionForm = ({
   let currentSubjectId = isLoadingQuestion
     ? form.getValues("subjectId")
     : selectedSubjectId;
+  let currentGradeId = isLoadingQuestion
+    ? form.getValues("grade")
+    : selectedGradeId;
 
   // PROTEÇÃO EXTRA: Se valores estão vazios mas temos valores preservados, usar os preservados
   // Só aplicar se estiver EDITANDO uma questão (tem questionId)
@@ -239,6 +253,9 @@ const QuestionForm = ({
     }
     if (!currentSubjectId && preservedValues.current.subjectId) {
       currentSubjectId = preservedValues.current.subjectId;
+    }
+    if (!currentGradeId && preservedValues.current.grade) {
+      currentGradeId = preservedValues.current.grade;
     }
   }
 
@@ -442,51 +459,91 @@ const QuestionForm = ({
   }, [currentEducationStageId, questionId, isLoadingQuestion]); // Usar currentEducationStageId
 
   useEffect(() => {
+    setMatrizFilter(SKILL_MATRIZ_ALL);
+    appliedSkillsFilterRef.current = null;
+  }, [questionId]);
+
+  useEffect(() => {
     const fetchSkills = async () => {
-      // NÃO executar apenas se estiver carregando a questão inicial
       if (isLoadingQuestion) {
         return;
       }
-      
-      if (currentSubjectId) {
-        // Só reseta skills se:
-        // 1. Não estiver editando (sem questionId), OU
-        // 2. Estiver editando mas ainda não carregou os dados iniciais
-        const shouldResetSkills = !questionId || !hasLoadedInitialData.current;
-        if (shouldResetSkills) {
-          form.setValue("skills", []); // Reseta apenas ao criar ou antes do primeiro load
-        }
-        
-        try {
-          const response = await api.get(`/skills/subject/${currentSubjectId}`);
-          if (Array.isArray(response.data)) {
-            const formattedSkills: SkillOption[] = response.data.map(skill => ({
-              id: skill.id,
-              name: `${skill.code} - ${skill.description}`,
-              code: skill.code,
-              description: skill.description,
-              subjectId: selectedSubjectId,
-              educationStageId: selectedEducationStageId,
-            }));
-            setSkills(formattedSkills);
-          } else {
-            setSkills([]);
-          }
-        } catch (error) {
-          console.error("Erro ao buscar habilidades:", error);
-          setSkills([]); // Garante que a lista esteja vazia em caso de erro
-          toast({
-            title: "Aviso",
-            description: "Nenhuma habilidade encontrada para esta disciplina.",
-            variant: "default",
-          });
-        }
-      } else {
+
+      if (!currentSubjectId || !currentGradeId) {
         setSkills([]);
+        setIsLoadingSkills(false);
+        if (!questionId) {
+          const currentSelected = form.getValues("skills") || [];
+          if (currentSelected.length > 0) {
+            form.setValue("skills", []);
+            preservedValues.current.skills = [];
+          }
+        }
+        return;
+      }
+
+      const filterKey = `${currentSubjectId}|${currentGradeId}|${matrizFilter}`;
+      if (appliedSkillsFilterRef.current === null) {
+        appliedSkillsFilterRef.current = filterKey;
+      }
+      const baselineFilterKey = appliedSkillsFilterRef.current;
+
+      const requestId = ++skillsRequestRef.current;
+      setIsLoadingSkills(true);
+
+      try {
+        const response = await api.get("/skills", {
+          params: buildSkillsListParams({
+            subjectId: currentSubjectId,
+            gradeId: currentGradeId,
+            matriz: matrizFilter,
+          }),
+        });
+
+        if (requestId !== skillsRequestRef.current) return;
+
+        if (!Array.isArray(response.data)) {
+          setSkills([]);
+          return;
+        }
+
+        const formattedSkills: SkillOption[] = response.data.map((skill: { id: string; code: string; description: string }) => ({
+          id: skill.id,
+          name: `${skill.code} - ${skill.description}`,
+          code: skill.code,
+          description: skill.description,
+          subjectId: currentSubjectId,
+          educationStageId: currentEducationStageId,
+        }));
+        setSkills(formattedSkills);
+
+        if (baselineFilterKey !== filterKey) {
+          appliedSkillsFilterRef.current = filterKey;
+          const allowed = new Set(formattedSkills.map((skill) => skill.id));
+          const currentSelected = form.getValues("skills") || [];
+          const nextSelected = currentSelected.filter((id) => allowed.has(id));
+          if (nextSelected.length !== currentSelected.length) {
+            form.setValue("skills", nextSelected);
+            preservedValues.current.skills = nextSelected;
+          }
+        }
+      } catch (error) {
+        if (requestId !== skillsRequestRef.current) return;
+        console.error("Erro ao buscar habilidades:", error);
+        setSkills([]);
+        toast({
+          title: "Erro",
+          description: "Não foi possível carregar as habilidades.",
+          variant: "destructive",
+        });
+      } finally {
+        if (requestId === skillsRequestRef.current) {
+          setIsLoadingSkills(false);
+        }
       }
     };
     fetchSkills();
-  }, [currentSubjectId, currentEducationStageId, isLoadingQuestion]); // Usar currentSubjectId e currentEducationStageId
+  }, [currentSubjectId, currentGradeId, currentEducationStageId, matrizFilter, isLoadingQuestion]);
 
   // REMOVIDO: useEffect problemático que estava resetando o form
   // O questionType já é definido no form.reset() durante o carregamento inicial
@@ -1006,13 +1063,30 @@ const QuestionForm = ({
                   )}
                 />
 
+                <div className="space-y-2">
+                  <label className="text-sm font-semibold text-foreground">Matriz</label>
+                  <Select value={matrizFilter} onValueChange={setMatrizFilter}>
+                    <SelectTrigger className="h-11">
+                      <SelectValue placeholder="Todas" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={SKILL_MATRIZ_ALL}>Todas</SelectItem>
+                      {SKILL_MATRIZES.map((matriz) => (
+                        <SelectItem key={matriz} value={matriz}>
+                          {matriz}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
                 <FormField
                   control={form.control}
                   name="skills"
                   render={({ field }) => (
                     <FormItem className="sm:col-span-2 min-w-0">
                       <FormLabel className="text-sm font-semibold text-foreground">
-                        Habilidades (BNCC) *
+                        Habilidades *
                         <span className="text-muted-foreground font-normal ml-1">
                           {skills.length > 0 ? `(${skills.length} disponíveis)` : ''}
                         </span>
@@ -1022,13 +1096,17 @@ const QuestionForm = ({
                           skills={skills}
                           selected={field.value || []}
                           onChange={field.onChange}
-                          placeholder={currentSubjectId ? "Clique para abrir o seletor de habilidades" : "Selecione uma disciplina primeiro"}
-                          disabled={!currentSubjectId || skills.length === 0}
-                          gradeId={form.watch('grade')}
-                          gradeName={grades.find(g => g.id === form.watch('grade'))?.name}
-                          subjectId={currentSubjectId}
-                          subjectName={subjects.find(s => s.id === currentSubjectId)?.name}
-                          allGrades={grades}
+                          placeholder={
+                            !currentSubjectId || !currentGradeId
+                              ? "Selecione disciplina e série"
+                              : isLoadingSkills
+                                ? "Carregando habilidades..."
+                                : skills.length === 0
+                                  ? "Nenhuma habilidade para esses filtros"
+                                  : "Clique para abrir o seletor de habilidades"
+                          }
+                          disabled={!currentSubjectId || !currentGradeId || isLoadingSkills || skills.length === 0}
+                          dialogTitle="Selecionar habilidades"
                         />
                       </FormControl>
                       <FormMessage />

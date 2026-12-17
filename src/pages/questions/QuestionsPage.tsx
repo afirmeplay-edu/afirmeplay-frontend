@@ -18,6 +18,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Checkbox } from "@/components/ui/checkbox";
 import { getDifficultyColor } from "@/lib/utils";
 import { useSkillsStore } from "@/stores/useSkillsStore";
+import { buildSkillsListParams, isSkillMatrizAll, SKILL_MATRIZ_ALL, SKILL_MATRIZES } from "@/lib/skillMatriz";
 
 
 // Estilos customizados para skeleton mais fluído
@@ -72,6 +73,7 @@ interface Filters {
   subject: string;
   difficulty: string;
   grade: string;
+  matriz: string;
   skill: string;
 }
 
@@ -249,6 +251,7 @@ const QuestionsPage = () => {
     subject: 'all',
     difficulty: 'all',
     grade: 'all',
+    matriz: SKILL_MATRIZ_ALL,
     skill: 'all'
   });
 
@@ -266,6 +269,8 @@ const QuestionsPage = () => {
 
   // Mapeamento skillId -> code para exibir código da habilidade (não o id)
   const [skillIdToCode, setSkillIdToCode] = useState<Record<string, string>>({});
+  const [filteredSkillCodes, setFilteredSkillCodes] = useState<string[] | null>(null);
+  const [isLoadingSkillOptions, setIsLoadingSkillOptions] = useState(false);
   const { fetchSkills } = useSkillsStore();
 
   // Função de ordenação
@@ -482,8 +487,58 @@ const QuestionsPage = () => {
   }, [restrictFilterOptions, grades, availableGradeIds]);
 
   const skillOptions = useMemo(() => {
+    if (filteredSkillCodes) return filteredSkillCodes;
     return Array.from(availableSkillCodes).sort((a, b) => a.localeCompare(b, "pt-BR"));
-  }, [availableSkillCodes]);
+  }, [availableSkillCodes, filteredSkillCodes]);
+
+  useEffect(() => {
+    const shouldLoadFromApi =
+      (filters.subject !== "all" && filters.grade !== "all") ||
+      !isSkillMatrizAll(filters.matriz);
+
+    if (!shouldLoadFromApi) {
+      setFilteredSkillCodes(null);
+      setIsLoadingSkillOptions(false);
+      return;
+    }
+
+    let cancelled = false;
+    const loadSkillOptions = async () => {
+      setIsLoadingSkillOptions(true);
+      setFilteredSkillCodes([]);
+      try {
+        const response = await api.get("/skills", {
+          params: buildSkillsListParams({
+            subjectId: filters.subject,
+            gradeId: filters.grade,
+            matriz: filters.matriz,
+          }),
+        });
+        if (cancelled) return;
+        const codes = Array.isArray(response.data)
+          ? Array.from(
+              new Set(
+                response.data
+                  .map((skill: { code?: string }) => skill.code?.trim())
+                  .filter((code): code is string => Boolean(code))
+              )
+            ).sort((a, b) => a.localeCompare(b, "pt-BR"))
+          : [];
+        setFilteredSkillCodes(codes);
+      } catch (error) {
+        if (cancelled) return;
+        console.error("Erro ao buscar habilidades do filtro:", error);
+        setFilteredSkillCodes([]);
+      } finally {
+        if (!cancelled) setIsLoadingSkillOptions(false);
+      }
+    };
+
+    loadSkillOptions();
+    return () => {
+      cancelled = true;
+    };
+  }, [filters.subject, filters.grade, filters.matriz]);
 
   const difficultyOptions = useMemo(() => {
     if (!restrictFilterOptions) return DIFFICULTIES;
@@ -497,8 +552,17 @@ const QuestionsPage = () => {
       const next = { ...prev };
       if (next.subject !== "all" && !availableSubjectIds.has(next.subject)) next.subject = "all";
       if (next.grade !== "all" && !availableGradeIds.has(next.grade)) next.grade = "all";
-      if (next.skill !== "all" && !availableSkillCodes.has(next.skill)) next.skill = "all";
+      if (next.skill !== "all" && !skillOptions.includes(next.skill)) next.skill = "all";
       if (next.difficulty !== "all" && !availableDifficulties.has(next.difficulty)) next.difficulty = "all";
+      if (
+        next.subject === prev.subject &&
+        next.grade === prev.grade &&
+        next.skill === prev.skill &&
+        next.difficulty === prev.difficulty &&
+        next.matriz === prev.matriz
+      ) {
+        return prev;
+      }
       return next;
     });
   }, [
@@ -507,6 +571,7 @@ const QuestionsPage = () => {
     availableGradeIds,
     availableSkillCodes,
     availableDifficulties,
+    skillOptions,
   ]);
 
   // Definir filtro inicial para professores (removido - permite que professores escolham entre Minhas e Todas)
@@ -962,16 +1027,28 @@ const QuestionsPage = () => {
 
   // Event handlers
   const handleFilterChange = (key: keyof Filters, value: string) => {
-    setFilters(prev => ({ ...prev, [key]: value }));
+    setFilters(prev => {
+      const next = { ...prev, [key]: value };
+      if (key === "subject" || key === "grade" || key === "matriz") {
+        next.skill = "all";
+      }
+      return next;
+    });
   };
 
-  const hasActiveQuestionFilters = Object.values(filters).some((v) => v !== "all");
+  const hasActiveQuestionFilters =
+    filters.subject !== "all" ||
+    filters.difficulty !== "all" ||
+    filters.grade !== "all" ||
+    filters.skill !== "all" ||
+    !isSkillMatrizAll(filters.matriz);
 
   const clearQuestionFilters = () => {
     setFilters({
       subject: "all",
       difficulty: "all",
       grade: "all",
+      matriz: SKILL_MATRIZ_ALL,
       skill: "all",
     });
   };
@@ -1274,7 +1351,7 @@ const QuestionsPage = () => {
   };
 
   const FiltersContent = () => (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
       <div>
         <label className="text-sm font-medium mb-1 block text-muted-foreground">
           Disciplina
@@ -1345,14 +1422,37 @@ const QuestionsPage = () => {
 
       <div>
         <label className="text-sm font-medium mb-1 block text-muted-foreground">
+          Matriz
+        </label>
+        <Select
+          onValueChange={(value) => handleFilterChange("matriz", value)}
+          value={filters.matriz}
+        >
+          <SelectTrigger className="h-9">
+            <SelectValue placeholder="Todas" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={SKILL_MATRIZ_ALL}>Todas</SelectItem>
+            {SKILL_MATRIZES.map((matriz) => (
+              <SelectItem key={matriz} value={matriz}>
+                {matriz}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+
+      <div>
+        <label className="text-sm font-medium mb-1 block text-muted-foreground">
           Habilidade
         </label>
         <Select
           onValueChange={(value) => handleFilterChange("skill", value)}
           value={filters.skill}
+          disabled={isLoadingSkillOptions}
         >
           <SelectTrigger className="h-9">
-            <SelectValue placeholder="Todas as Habilidades" />
+            <SelectValue placeholder={isLoadingSkillOptions ? "Carregando habilidades..." : "Todas as Habilidades"} />
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">Todas as Habilidades</SelectItem>
