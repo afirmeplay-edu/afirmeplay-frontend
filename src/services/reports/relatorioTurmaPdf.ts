@@ -27,19 +27,25 @@ function formatNumber(value: number | null | undefined, digits = 1): string {
   });
 }
 
-function nivelRgb(nivel: RelatorioTurmaNivelLabel | null | undefined): [number, number, number] {
+/** Mesma escala visual do frontend (reportTagStyles): vermelho, amarelo, verde claro, verde escuro. */
+function nivelFillRgb(nivel: RelatorioTurmaNivelLabel | null | undefined): [number, number, number] {
   switch (nivel) {
     case 'Abaixo do Básico':
-      return [220, 38, 38];
+      return [220, 38, 38]; // red-600
     case 'Básico':
-      return [217, 119, 6];
+      return [234, 179, 8]; // yellow-500
     case 'Adequado':
-      return [37, 99, 235];
+      return [22, 163, 74]; // green-600
     case 'Avançado':
-      return [5, 150, 105];
+      return [22, 101, 52]; // green-800
     default:
       return C.textGray;
   }
+}
+
+function nivelTextRgb(nivel: RelatorioTurmaNivelLabel | null | undefined): [number, number, number] {
+  // Amarelo do Básico precisa de texto escuro; demais níveis usam branco.
+  return nivel === 'Básico' ? [113, 63, 18] : [255, 255, 255];
 }
 
 function drawSchoolHeader(doc: jsPDF, escola: RelatorioTurmaEscola, y: number): number {
@@ -133,13 +139,12 @@ function drawKpis(doc: jsPDF, escola: RelatorioTurmaEscola, y: number): number {
     doc.text(item.sub, x + 3, y + 17.5);
 
     if (item.badge) {
-      const rgb = nivelRgb(item.badge);
-      doc.setFillColor(...rgb);
+      doc.setFillColor(...nivelFillRgb(item.badge));
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(5);
       const badgeW = Math.min(cardW - 6, doc.getTextWidth(item.badge) + 4);
       doc.roundedRect(x + 3, y + 19.2, badgeW, 3.8, 0.8, 0.8, 'F');
-      doc.setTextColor(255, 255, 255);
+      doc.setTextColor(...nivelTextRgb(item.badge));
       doc.text(item.badge, x + 5, y + 21.8);
     }
   });
@@ -156,19 +161,17 @@ function drawNivelCell(
   const raw = String(data.cell.raw ?? '').trim();
   if (!raw || raw === '—') return;
   const nivel = raw as RelatorioTurmaNivelLabel;
-  const rgb = nivelRgb(nivel);
   const padX = 1.2;
-  const padY = 1.1;
   const textW = doc.getTextWidth(raw);
   const boxW = Math.min(data.cell.width - padX * 2, textW + 3);
   const boxH = 4;
   const x = data.cell.x + padX;
   const y = data.cell.y + (data.cell.height - boxH) / 2;
-  doc.setFillColor(...rgb);
+  doc.setFillColor(...nivelFillRgb(nivel));
   doc.roundedRect(x, y, boxW, boxH, 0.8, 0.8, 'F');
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(6);
-  doc.setTextColor(255, 255, 255);
+  doc.setTextColor(...nivelTextRgb(nivel));
   doc.text(raw, x + 1.5, y + 2.9);
 }
 

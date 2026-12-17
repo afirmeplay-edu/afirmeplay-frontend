@@ -138,7 +138,8 @@ function addSectionToPDF(
       pdf.addPage();
       currentY = marginTop;
     }
-    pdf.addImage(imgData, imageFormat, marginLeft, currentY, usableWidth, imgHeight);
+    // FAST = Flate no PNG embutido (sem perda visual); evita PDF enorme com scale 2.
+    pdf.addImage(imgData, imageFormat, marginLeft, currentY, usableWidth, imgHeight, undefined, 'FAST');
     return currentY + imgHeight + 5;
   }
 
@@ -188,7 +189,7 @@ function addSectionToPDF(
     }
 
     const drawnHeightMm = (sliceHeightPx * usableWidth) / canvas.width;
-    pdf.addImage(sliceData, sliceFormat, marginLeft, currentY, usableWidth, drawnHeightMm);
+    pdf.addImage(sliceData, sliceFormat, marginLeft, currentY, usableWidth, drawnHeightMm, undefined, 'FAST');
     currentY += drawnHeightMm + 2;
     srcY += sliceHeightPx;
     firstSlice = false;
