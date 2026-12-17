@@ -54,20 +54,39 @@ async function captureSection(
   html2canvas: any,
   scale: number = 2.0
 ): Promise<HTMLCanvasElement> {
+  // letterRendering:true cortava glifos no meio (ex.: nomes de turma).
+  // Padding extra + overflow visible evitam crop na borda direita.
+  const capturePadPx = 16;
+  const captureWidth = Math.ceil(element.scrollWidth) + capturePadPx;
+  const captureHeight = Math.ceil(element.scrollHeight) + 4;
+
   return await html2canvas(element, {
     scale, // Aumentado para melhor qualidade (2.0 é um bom equilíbrio)
     useCORS: true,
     allowTaint: true,
     backgroundColor: '#ffffff',
     logging: false,
-    width: element.scrollWidth,
-    height: element.scrollHeight,
-    windowWidth: element.scrollWidth,
-    windowHeight: element.scrollHeight,
+    width: captureWidth,
+    height: captureHeight,
+    windowWidth: captureWidth,
+    windowHeight: captureHeight,
     removeContainer: true, // Remove container temporário após captura
     imageTimeout: 0, // Não esperar por imagens externas
-    letterRendering: true, // Melhora a renderização de texto
-    // foreignObjectRendering pode causar problemas com SVGs, removido temporariamente
+    letterRendering: false,
+    onclone: (_document: Document, cloned: HTMLElement) => {
+      cloned.style.overflow = 'visible';
+      cloned.style.boxSizing = 'border-box';
+      cloned.style.paddingRight = `${capturePadPx}px`;
+      cloned.style.maxWidth = 'none';
+      cloned.querySelectorAll('h3, h4, h5, p, td, th, span').forEach((node) => {
+        const el = node as HTMLElement;
+        el.style.overflow = 'visible';
+        el.style.textOverflow = 'clip';
+        el.style.whiteSpace = el.tagName === 'TD' || el.tagName === 'TH' ? el.style.whiteSpace || 'normal' : 'normal';
+        el.style.wordBreak = 'break-word';
+        el.style.overflowWrap = 'anywhere';
+      });
+    },
     ignoreElements: (el) => {
       // Ignorar elementos que não são visíveis
       const style = window.getComputedStyle(el);
@@ -1064,13 +1083,14 @@ export async function generateEvolutionPDFFromHTML(
       top: -10000px;
       left: -10000px;
       width: 210mm;
+      max-width: 210mm;
+      overflow: visible;
       background: white;
       font-family: Arial, Helvetica, sans-serif;
       -webkit-font-smoothing: antialiased;
       -moz-osx-font-smoothing: grayscale;
-      text-rendering: optimizeLegibility;
-      image-rendering: -webkit-optimize-contrast;
-      image-rendering: crisp-edges;
+      text-rendering: geometricPrecision;
+      image-rendering: auto;
     `;
     document.body.appendChild(container);
 

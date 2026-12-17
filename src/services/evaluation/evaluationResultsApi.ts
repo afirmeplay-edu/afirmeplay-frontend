@@ -3183,15 +3183,27 @@ export class EvaluationResultsApiService {
     }
   }
 
-  // ✅ ATUALIZADO: Fazer polling até o relatório ficar pronto (com timeout adequado e tratamento de erros)
+  /**
+   * Polling até o relatório ficar pronto.
+   * `not_found` persistente (sem chegar em processing/ready) costuma significar:
+   * worker não gravou cache (0 turmas no escopo) ou Celery parado — não vale esperar 10 min.
+   */
   static async pollUntilReady(
     evaluationId: string,
-    options?: RelatorioCompletoRequestOptions,
+    options?: RelatorioCompletoRequestOptions & {
+      maxPollAttempts?: number;
+      pollIntervalMs?: number;
+      /** Abortar após N leituras consecutivas de `not_found` (sem ver `processing`). */
+      maxConsecutiveNotFound?: number;
+    },
     maxAttempts: number = 120, // 10 minutos (120 * 5s = 600s)
     pollInterval: number = 5000 // 5 segundos
   ): Promise<RelatorioCompleto> {
     const startTime = Date.now();
     let attempts = 0;
+    let consecutiveNotFound = 0;
+    let sawProcessing = false;
+    const maxConsecutiveNotFound = options?.maxConsecutiveNotFound;
 
     const timeoutMessage = () => {
       const elapsedMinutes = Math.max(1, Math.floor((Date.now() - startTime) / 60000));
@@ -3200,30 +3212,53 @@ export class EvaluationResultsApiService {
         'Confirme se o worker Celery do backend está em execução (o cache de /reports/dados-json é gerado em background).'
       );
     };
+
+    const notFoundExhaustedMessage = () =>
+      'Relatório não encontrado no cache (status not_found persistente). ' +
+      'Em geral a avaliação/gabarito não tem turmas neste escopo, ou o worker Celery não gravou o agregado.';
     
     while (attempts < maxAttempts) {
       try {
-        // Verificar status do relatório
         const status = await this.checkReportStatus(evaluationId, options);
 
-        // not_found é o estado normal até o Celery criar o agregado após o 202.
-        if (status.status === 'processing' || status.status === 'not_found') {
+        if (status.status === 'not_found') {
+          consecutiveNotFound += 1;
           const elapsed = Math.floor((Date.now() - startTime) / 1000);
           console.log(
-            `Relatório ${status.status}... (tentativa ${attempts + 1}/${maxAttempts}, ${elapsed}s decorridos)`
+            `Relatório not_found... (tentativa ${attempts + 1}/${maxAttempts}, ` +
+              `not_found ${consecutiveNotFound}${maxConsecutiveNotFound ? `/${maxConsecutiveNotFound}` : ''}, ${elapsed}s)`
           );
-          
-          // Aguardar antes da próxima verificação
-          await new Promise(resolve => setTimeout(resolve, pollInterval));
+
+          if (
+            typeof maxConsecutiveNotFound === 'number' &&
+            maxConsecutiveNotFound > 0 &&
+            consecutiveNotFound >= maxConsecutiveNotFound &&
+            !sawProcessing
+          ) {
+            throw new Error(notFoundExhaustedMessage());
+          }
+
+          await new Promise((resolve) => setTimeout(resolve, pollInterval));
+          attempts++;
+          continue;
+        }
+
+        if (status.status === 'processing') {
+          consecutiveNotFound = 0;
+          sawProcessing = true;
+          // Payload já existe mas ready exige IA no backend — ainda precisamos esperar.
+          const elapsed = Math.floor((Date.now() - startTime) / 1000);
+          console.log(
+            `Relatório processing${status.has_payload ? ' (payload ok, aguardando ready/IA)' : ''}... ` +
+              `(tentativa ${attempts + 1}/${maxAttempts}, ${elapsed}s)`
+          );
+
+          await new Promise((resolve) => setTimeout(resolve, pollInterval));
           attempts++;
           continue;
         }
         
-        // ✅ PARAR apenas quando status for "ready"
         if (status.status === 'ready') {
-          console.log('Relatório pronto! Buscando dados completos...');
-          
-          // Relatório pronto - buscar dados completos
           const params = new URLSearchParams();
           appendRelatorioCompletoQueryParams(params, options);
           
@@ -3234,44 +3269,43 @@ export class EvaluationResultsApiService {
           return response.data;
         }
         
-        // Status desconhecido - continuar tentando
         console.warn(`Status desconhecido: ${status.status}, continuando polling...`);
-        await new Promise(resolve => setTimeout(resolve, pollInterval));
+        await new Promise((resolve) => setTimeout(resolve, pollInterval));
         attempts++;
         continue;
         
       } catch (error: unknown) {
         const axiosError = error as { response?: { status?: number }; message?: string };
+        const msg = error instanceof Error ? error.message : String(error ?? '');
+
+        // Erros definitivos do próprio poll (not_found esgotado, etc.)
+        if (!axiosError.response && /not_found persistente|não encontrado no cache/i.test(msg)) {
+          throw error;
+        }
         
-        // ✅ NÃO PARAR em erros HTTP (exceto 404 de avaliação/recorte inexistente)
         if (axiosError.response) {
           const httpStatus = axiosError.response.status;
           
-          // 404 = avaliação inexistente ou sem aplicação no escopo — definitivo
           if (httpStatus === 404) {
             throw new Error('Relatório não encontrado para esta avaliação/escola.');
           }
           
-          // Outros erros HTTP (500, 503, etc.) - continuar tentando
           console.warn(`HTTP ${httpStatus} ao verificar status, continuando polling... (tentativa ${attempts + 1}/${maxAttempts})`);
-          await new Promise(resolve => setTimeout(resolve, pollInterval));
+          await new Promise((resolve) => setTimeout(resolve, pollInterval));
           attempts++;
           continue;
         }
         
-        // Erro de rede ou outro erro - continuar tentando até timeout
         console.warn('Erro ao verificar status, tentando novamente:', error);
-        await new Promise(resolve => setTimeout(resolve, pollInterval));
+        await new Promise((resolve) => setTimeout(resolve, pollInterval));
         attempts++;
         
-        // Se for o último attempt, lançar erro de timeout
         if (attempts >= maxAttempts) {
           throw new Error(timeoutMessage());
         }
       }
     }
     
-    // Timeout após todas as tentativas
     throw new Error(timeoutMessage());
   }
 
@@ -3281,6 +3315,7 @@ export class EvaluationResultsApiService {
     options?: RelatorioCompletoRequestOptions & {
       maxPollAttempts?: number;
       pollIntervalMs?: number;
+      maxConsecutiveNotFound?: number;
     }
   ): Promise<RelatorioCompleto> {
     const maxPollAttempts = options?.maxPollAttempts;
@@ -3331,22 +3366,35 @@ export class EvaluationResultsApiService {
       // Fallback: retornar dados mesmo se status for diferente
       return response.data as RelatorioCompleto;
     } catch (error: unknown) {
-      console.error('❌ LOG - Erro ao buscar relatório completo:');
-      console.error('  - Tipo do erro:', typeof error);
-      console.error('  - Mensagem do erro:', error);
-      
-      const axiosError = error as { response?: { status?: number; data?: unknown; headers?: unknown }; request?: unknown; message?: string };
-      
-      if (axiosError.response) {
-        console.error('  - Status do erro:', axiosError.response.status);
-        console.error('  - Dados do erro:', axiosError.response.data);
-        console.error('  - Headers do erro:', axiosError.response.headers);
-      } else if (axiosError.request) {
-        console.error('  - Erro de requisição (sem resposta):', axiosError.request);
+      const msg = error instanceof Error ? error.message : String(error ?? '');
+      // Falhas esperadas (escopo vazio / not_found cedo) não precisam do dump completo.
+      const expectedMiss =
+        /not_found persistente|não encontrado no cache|não encontrado para esta/i.test(msg);
+
+      if (expectedMiss) {
+        console.warn('Relatório indisponível para o escopo:', msg);
       } else {
-        console.error('  - Erro de configuração:', axiosError.message);
+        console.error('❌ LOG - Erro ao buscar relatório completo:');
+        console.error('  - Tipo do erro:', typeof error);
+        console.error('  - Mensagem do erro:', error);
+
+        const axiosError = error as {
+          response?: { status?: number; data?: unknown; headers?: unknown };
+          request?: unknown;
+          message?: string;
+        };
+
+        if (axiosError.response) {
+          console.error('  - Status do erro:', axiosError.response.status);
+          console.error('  - Dados do erro:', axiosError.response.data);
+          console.error('  - Headers do erro:', axiosError.response.headers);
+        } else if (axiosError.request) {
+          console.error('  - Erro de requisição (sem resposta):', axiosError.request);
+        } else {
+          console.error('  - Erro de configuração:', axiosError.message);
+        }
       }
-      
+
       throw error;
     }
   }

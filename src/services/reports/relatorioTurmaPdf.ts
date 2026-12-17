@@ -185,6 +185,8 @@ export async function generateRelatorioTurmaPdf(params: {
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   const contentW = doc.internal.pageSize.getWidth() - MARGIN * 2;
 
+  const instrumentosLabel = labels.avaliacoesLabel || 'Avaliações';
+  const origem = labels.origem || 'Avaliação online';
   drawStandardReportCover(doc, {
     title: 'Relatório por turma',
     subtitle: labels.municipio,
@@ -192,10 +194,11 @@ export async function generateRelatorioTurmaPdf(params: {
       ['Estado', labels.estado],
       ['Município', labels.municipio],
       ['Escolas', labels.escolas],
-      ['Avaliações', labels.avaliacoes],
+      ['Origem', origem],
+      [instrumentosLabel, labels.avaliacoes],
       ['Alunos', labels.alunos],
     ],
-    note: 'Um bloco por escola: médias LP/MAT/geral, proficiência e detalhe por turma. Avaliações separadas de 1º e 2º ano são reunidas.',
+    note: `Um bloco por escola: médias LP/MAT/geral, proficiência e detalhe por turma (${origem}). Itens separados de 1º e 2º ano são reunidos.`,
     branding,
   });
 

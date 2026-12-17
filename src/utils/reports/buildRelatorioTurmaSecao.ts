@@ -9,6 +9,7 @@ import type {
   RelatorioTurmaLinha,
   RelatorioTurmaNivelLabel,
 } from '@/types/relatorio-turma';
+import { normalizeRelatorioCompletoForAnaliseUI } from '@/utils/report/relatorioCompletoNormalize';
 
 function asNumber(value: unknown): number | null {
   if (typeof value === 'number' && Number.isFinite(value)) return value;
@@ -694,8 +695,11 @@ export function buildRelatorioTurmaEscolas(
     }
 
     entry.okCount += 1;
-    if (result.payload.metadados) {
-      const meta = result.payload.metadados as Record<string, unknown>;
+    // Normaliza níveis aninhados / por_turma do cartão-resposta (e digital legado).
+    const payload = normalizeRelatorioCompletoForAnaliseUI(result.payload);
+
+    if (payload.metadados) {
+      const meta = payload.metadados as Record<string, unknown>;
       if (typeof meta.escola === 'string' && meta.escola.trim()) {
         entry.escolaNome = meta.escola.trim();
       }
@@ -705,7 +709,7 @@ export function buildRelatorioTurmaEscolas(
     }
 
     const linhas = extractLinhasFromPayload({
-      payload: result.payload,
+      payload,
       escolaId: result.escolaId,
       escolaNome: result.escolaNome,
       municipioNome: result.municipioNome,
@@ -714,9 +718,9 @@ export function buildRelatorioTurmaEscolas(
     });
     entry.rawLinhas.push(...linhas);
 
-    const series = resolveSeries(result.payload);
-    const disciplinas = Array.isArray(result.payload.avaliacao?.disciplinas)
-      ? result.payload.avaliacao.disciplinas
+    const series = resolveSeries(payload);
+    const disciplinas = Array.isArray(payload.avaliacao?.disciplinas)
+      ? payload.avaliacao.disciplinas
       : [];
     const discKind = resolveDiscKind(disciplinas);
     const isMergeable =
@@ -724,7 +728,7 @@ export function buildRelatorioTurmaEscolas(
       isSeriePrimeiroOuSegundoAno(series[0]) &&
       (discKind === 'LP' || discKind === 'MAT');
     if (!isMergeable) {
-      entry.payloadsCombinados.push(result.payload);
+      entry.payloadsCombinados.push(payload);
     }
   }
 
