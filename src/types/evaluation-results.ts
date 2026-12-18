@@ -1,3 +1,10 @@
+import {
+  getProficiencyLevel,
+  getProficiencyLevelLabel,
+} from '@/components/evaluations/results/utils/proficiency';
+
+export { getProficiencyTableInfo } from '@/components/evaluations/results/utils/proficiency';
+
 // Classificações de proficiência
 export type ProficiencyLevel = 'abaixo_do_basico' | 'basico' | 'adequado' | 'avancado';
 
@@ -154,61 +161,8 @@ export const proficiencyLabels = {
   avancado: 'Avançado'
 };
 
-// ✅ TABELAS DE PROFICIÊNCIA OFICIAIS BASEADAS NAS IMAGENS
-
-// Tabela para EDUCAÇÃO INFANTIL, ANOS INICIAIS, EDUCAÇÃO ESPECIAL E EJA - TODAS AS MATÉRIAS (EXCETO MATEMÁTICA)
-// Proficiência Máxima (P.M) = 350
-const PROFICIENCY_TABLE_ANOS_INICIAIS_GERAL = {
-  abaixo_do_basico: { min: 0, max: 149 },
-  basico: { min: 150, max: 199 },
-  adequado: { min: 200, max: 249 },
-  avancado: { min: 250, max: 350 }
-};
-
-// Tabela para EDUCAÇÃO INFANTIL, ANOS INICIAIS, EDUCAÇÃO ESPECIAL E EJA - MATEMÁTICA
-// Proficiência Máxima (P.M) = 375
-const PROFICIENCY_TABLE_ANOS_INICIAIS_MATEMATICA = {
-  abaixo_do_basico: { min: 0, max: 174.99 },
-  basico: { min: 175, max: 224.99 },
-  adequado: { min: 225, max: 274.99 },
-  avancado: { min: 275, max: 375 }
-};
-
-// Tabela para EDUCAÇÃO INFANTIL, ANOS INICIAIS, EDUCAÇÃO ESPECIAL E EJA - MÉDIA-NÍVEL
-// Proficiência Máxima (P.M) = 375 (usando mesmo valor da matemática para média-nível)
-const PROFICIENCY_TABLE_ANOS_INICIAIS_MEDIA = {
-  abaixo_do_basico: { min: 0, max: 162 },
-  basico: { min: 163, max: 212 },
-  adequado: { min: 213, max: 262 },
-  avancado: { min: 263, max: 375 }
-};
-
-// Tabela para ANOS FINAIS E ENSINO MÉDIO - TODAS AS MATÉRIAS (EXCETO MATEMÁTICA)
-// Proficiência Máxima (P.M) = 400
-const PROFICIENCY_TABLE_ANOS_FINAIS_GERAL = {
-  abaixo_do_basico: { min: 0, max: 199 },
-  basico: { min: 200, max: 274.99 },
-  adequado: { min: 275, max: 324.99 },
-  avancado: { min: 325, max: 400 }
-};
-
-// Tabela para ANOS FINAIS E ENSINO MÉDIO - MATEMÁTICA
-// Proficiência Máxima (P.M) = 425
-const PROFICIENCY_TABLE_ANOS_FINAIS_MATEMATICA = {
-  abaixo_do_basico: { min: 0, max: 224.99 },
-  basico: { min: 225, max: 299.99 },
-  adequado: { min: 300, max: 349.99 },
-  avancado: { min: 350, max: 425 }
-};
-
-// Tabela para ANOS FINAIS E ENSINO MÉDIO - MÉDIA-NÍVEL
-// Proficiência Máxima (P.M) = 425 (usando mesmo valor da matemática para média-nível)
-const PROFICIENCY_TABLE_ANOS_FINAIS_MEDIA = {
-  abaixo_do_basico: { min: 0, max: 224.99 },
-  basico: { min: 225, max: 299.99 },
-  adequado: { min: 300, max: 349.99 },
-  avancado: { min: 350, max: 425 }
-};
+// Faixas oficiais: `components/evaluations/results/utils/proficiency.ts`
+// (espelho de EvaluationCalculator.CLASSIFICATION_CONFIG).
 
 // ✅ CONSTANTES DE PROFICIÊNCIA MÁXIMA OFICIAIS
 // ATUALIZAÇÃO: Para cálculo geral, sempre usar os valores mais altos
@@ -269,119 +223,26 @@ export function calculateProficiency(
     educationalLevel = GRADE_TO_COURSE_MAPPING[grade] || 'Anos Iniciais';
   }
   
-  // Determinar se é matemática
-  const isMathematics = subject?.toLowerCase().includes('matemática') || 
-                       subject?.toLowerCase().includes('matematica') ||
-                       subject?.toLowerCase() === 'math';
-  
-  // Selecionar a tabela correta e a proficiência máxima oficial
-  let proficiencyTable;
-  let maxProficiency: number;
-  
-  if (educationalLevel === 'Anos Iniciais') {
-    if (isMathematics) {
-      proficiencyTable = PROFICIENCY_TABLE_ANOS_INICIAIS_MATEMATICA;
-      maxProficiency = PROFICIENCY_MAX_VALUES.ANOS_INICIAIS_MATEMATICA; // P.M = 375
-    } else {
-      proficiencyTable = PROFICIENCY_TABLE_ANOS_INICIAIS_GERAL;
-      maxProficiency = PROFICIENCY_MAX_VALUES.ANOS_INICIAIS_MATEMATICA; // P.M = 375 (usando o valor mais alto)
-    }
-  } else {
-    // Anos Finais ou Ensino Médio
-    if (isMathematics) {
-      proficiencyTable = PROFICIENCY_TABLE_ANOS_FINAIS_MATEMATICA;
-      maxProficiency = PROFICIENCY_MAX_VALUES.ANOS_FINAIS_MATEMATICA; // P.M = 425
-    } else {
-      proficiencyTable = PROFICIENCY_TABLE_ANOS_FINAIS_GERAL;
-      maxProficiency = PROFICIENCY_MAX_VALUES.ANOS_FINAIS_MATEMATICA; // P.M = 425 (usando o valor mais alto)
-    }
-  }
-  
-  // ✅ CÁLCULO OFICIAL: Usar a Proficiência Máxima (P.M) específica para cada categoria
-  // Fórmula: (nota / 10) × P.M
+  // P.M legado deste cálculo local (o nível não usa este teto).
+  const maxProficiency =
+    educationalLevel === 'Anos Iniciais'
+      ? PROFICIENCY_MAX_VALUES.ANOS_INICIAIS_MATEMATICA
+      : PROFICIENCY_MAX_VALUES.ANOS_FINAIS_MATEMATICA;
+
+  // Fórmula local legada: (nota / 10) × P.M. O nível sai da tabela única.
   const proficiencyScore = Math.round((rawScore / 10) * maxProficiency);
-  
-  // Determinar o nível baseado na tabela selecionada
-  let proficiencyLevel: ProficiencyLevel;
-  let classification: string;
-  
-  if (proficiencyScore <= proficiencyTable.abaixo_do_basico.max) {
-    proficiencyLevel = 'abaixo_do_basico';
-    classification = 'Abaixo do Básico';
-  } else if (proficiencyScore <= proficiencyTable.basico.max) {
-    proficiencyLevel = 'basico';
-    classification = 'Básico';
-  } else if (proficiencyScore <= proficiencyTable.adequado.max) {
-    proficiencyLevel = 'adequado';
-    classification = 'Adequado';
-  } else {
-    proficiencyLevel = 'avancado';
-    classification = 'Avançado';
-  }
-  
+  const proficiencyLevel = getProficiencyLevel(
+    proficiencyScore,
+    grade,
+    subject,
+    course || educationalLevel
+  );
+
   return {
     proficiencyScore,
     proficiencyLevel,
-    classification
+    classification: getProficiencyLevelLabel(proficiencyLevel),
   };
-}
-
-// ✅ NOVA FUNÇÃO: Obter informações da tabela de proficiência para uma série/disciplina
-export function getProficiencyTableInfo(grade?: string, subject?: string, course?: string) {
-  // Determinar o curso se não foi fornecido
-  let educationalLevel = course;
-  if (!educationalLevel && grade) {
-    educationalLevel = GRADE_TO_COURSE_MAPPING[grade] || 'Anos Iniciais';
-  }
-  
-  // Determinar se é matemática
-  const isMathematics = subject?.toLowerCase().includes('matemática') || 
-                       subject?.toLowerCase().includes('matematica') ||
-                       subject?.toLowerCase() === 'math';
-  
-  // Selecionar a tabela correta
-  if (educationalLevel === 'Anos Iniciais') {
-    if (isMathematics) {
-      return {
-        table: PROFICIENCY_TABLE_ANOS_INICIAIS_MATEMATICA,
-        tableName: 'Anos Iniciais - Matemática',
-        educationalLevel: 'Anos Iniciais',
-        subject: 'Matemática',
-        maxProficiency: PROFICIENCY_MAX_VALUES.ANOS_INICIAIS_MATEMATICA, // P.M = 375
-        pmDescription: 'P.M = 375 (Matemática - Anos Iniciais)'
-      };
-    } else {
-      return {
-        table: PROFICIENCY_TABLE_ANOS_INICIAIS_GERAL,
-        tableName: 'Anos Iniciais - Todas as Matérias (exceto Matemática)',
-        educationalLevel: 'Anos Iniciais',
-        subject: 'Geral',
-        maxProficiency: PROFICIENCY_MAX_VALUES.ANOS_INICIAIS_MATEMATICA, // P.M = 375 (usando o valor mais alto)
-        pmDescription: 'P.M = 375 (Geral - Anos Iniciais) - Usando valor mais alto'
-      };
-    }
-  } else {
-    // Anos Finais ou Ensino Médio
-    if (isMathematics) {
-      return {
-        table: PROFICIENCY_TABLE_ANOS_FINAIS_MATEMATICA,
-        tableName: 'Anos Finais/Ensino Médio - Matemática',
-        educationalLevel: educationalLevel || 'Anos Finais',
-        subject: 'Matemática',
-        maxProficiency: PROFICIENCY_MAX_VALUES.ANOS_FINAIS_MATEMATICA, // P.M = 425
-        pmDescription: 'P.M = 425 (Matemática - Anos Finais/EM)'
-      };
-    } else {
-      return {
-        table: PROFICIENCY_TABLE_ANOS_FINAIS_GERAL,
-        tableName: 'Anos Finais/Ensino Médio - Todas as Matérias (exceto Matemática)',
-        educationalLevel: educationalLevel || 'Anos Finais',
-        subject: 'Geral',
-        maxProficiency: PROFICIENCY_MAX_VALUES.ANOS_FINAIS_MATEMATICA, // P.M = 425 (usando o valor mais alto)
-        pmDescription: 'P.M = 425 (Geral - Anos Finais/EM) - Usando valor mais alto'
-      };
-    }
-  }
 } 
 
 // ===== NOVAS INTERFACES PARA RELATÓRIO COMPLETO =====

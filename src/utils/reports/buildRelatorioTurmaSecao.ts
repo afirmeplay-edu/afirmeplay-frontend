@@ -131,34 +131,27 @@ function findDiscKey(
   return null;
 }
 
-function nivelFromCounts(counts: {
-  abaixo_do_basico: number;
-  basico: number;
-  adequado: number;
-  avancado: number;
-}): RelatorioTurmaNivelLabel | null {
-  const entries: Array<{ label: RelatorioTurmaNivelLabel; value: number }> = [
-    { label: 'Abaixo do Básico', value: counts.abaixo_do_basico },
-    { label: 'Básico', value: counts.basico },
-    { label: 'Adequado', value: counts.adequado },
-    { label: 'Avançado', value: counts.avancado },
-  ];
-  const total = entries.reduce((s, e) => s + e.value, 0);
-  if (total <= 0) return null;
-  // Empate → faixa mais baixa (ordem já está da mais baixa à mais alta).
-  let best = entries[0];
-  for (const e of entries) {
-    if (e.value > best.value) best = e;
-  }
-  return best.label;
+/**
+ * Nível da média = faixa da proficiência exibida.
+ * Mesma regra de EvaluationCalculator.determine_classification /
+ * _nivel_classificacao_por_media_proficiencia: não é a moda dos alunos.
+ *
+ * GERAL com Matemática na prova usa as faixas de Matemática (`has_matematica=True`).
+ */
+function classificationSubject(discKind: DiscKind, hasMatematica: boolean): string {
+  if (discKind === 'MAT') return 'Matemática';
+  if (discKind === 'LP') return 'Língua Portuguesa';
+  return hasMatematica ? 'Matemática' : 'Língua Portuguesa';
 }
 
 function nivelFromProficiencia(
   proficiencia: number | null,
-  serie: string
+  serie: string,
+  subject: string,
+  course?: string
 ): RelatorioTurmaNivelLabel | null {
   if (proficiencia == null || Number.isNaN(proficiencia)) return null;
-  const level: ProficiencyLevel = getProficiencyLevel(proficiencia, serie, 'GERAL');
+  const level: ProficiencyLevel = getProficiencyLevel(proficiencia, serie, subject, course);
   return getProficiencyLevelLabel(level) as RelatorioTurmaNivelLabel;
 }
 
@@ -190,6 +183,8 @@ type RawLinha = RelatorioTurmaLinha & {
   avaliacaoTitulo: string;
   mergeable: boolean;
   discKind: DiscKind;
+  courseName?: string;
+  classificationSubject: string;
   /** Chave estável para casar turmas na junção. */
   mergeTurmaKey: string;
 };
@@ -241,6 +236,12 @@ function extractLinhasFromPayload(params: {
     ? payload.avaliacao.disciplinas
     : [];
   const discKind = resolveDiscKind(disciplinas);
+  const courseName =
+    typeof payload.avaliacao?.course_name === 'string' && payload.avaliacao.course_name.trim()
+      ? payload.avaliacao.course_name.trim()
+      : undefined;
+  const hasMatematica = disciplinas.some(nomeDisciplinaEhMatematica) || discKind === 'MAT';
+  const subject = classificationSubject(discKind, hasMatematica);
   const mergeable =
     series.length === 1 &&
     isSeriePrimeiroOuSegundoAno(series[0]) &&
@@ -261,10 +262,6 @@ function extractLinhasFromPayload(params: {
     notaMAT: number | null;
     notaGeral: number | null;
     proficiencia: number | null;
-    abaixo_do_basico: number;
-    basico: number;
-    adequado: number;
-    avancado: number;
   };
 
   const byTurma = new Map<string, Acc>();
@@ -280,10 +277,6 @@ function extractLinhasFromPayload(params: {
         notaMAT: null,
         notaGeral: null,
         proficiencia: null,
-        abaixo_do_basico: 0,
-        basico: 0,
-        adequado: 0,
-        avancado: 0,
       };
       byTurma.set(key, row);
     }
@@ -340,10 +333,6 @@ function extractLinhasFromPayload(params: {
 
   for (const item of niveisGeral?.por_turma ?? []) {
     const row = ensure(item.turma);
-    row.abaixo_do_basico = asCount(item.abaixo_do_basico);
-    row.basico = asCount(item.basico);
-    row.adequado = asCount(item.adequado);
-    row.avancado = asCount(item.avancado);
     const shift = (item as { shift?: string }).shift;
     if (shift && !row.shift) row.shift = shift;
   }
@@ -356,7 +345,7 @@ function extractLinhasFromPayload(params: {
     let notaLP = row.notaLP;
     let notaMAT = row.notaMAT;
     let notaGeral = row.notaGeral;
-    let proficiencia = row.proficiencia;
+    const proficiencia = row.proficiencia;
 
     if (mergeable) {
       // Na junção, nota/prof da disciplina = valor GERAL da prova mono-disciplina.
@@ -374,13 +363,8 @@ function extractLinhasFromPayload(params: {
     }
 
     const nivel = mergeable
-      ? null // definido após a junção
-      : nivelFromCounts({
-          abaixo_do_basico: row.abaixo_do_basico,
-          basico: row.basico,
-          adequado: row.adequado,
-          avancado: row.avancado,
-        }) ?? nivelFromProficiencia(proficiencia, serie);
+      ? null // definido após a junção, na proficiência combinada
+      : nivelFromProficiencia(proficiencia, serie, subject, courseName);
 
     linhas.push({
       serie,
@@ -392,6 +376,8 @@ function extractLinhasFromPayload(params: {
       notaGeral,
       proficiencia,
       nivel,
+      courseName,
+      classificationSubject: subject,
       escolaId,
       escolaNome,
       municipioNome,
@@ -419,6 +405,7 @@ function mergeSeparableLinhas(linhas: RawLinha[]): RelatorioTurmaLinha[] {
     profMAT: number | null;
     avaliadosLP: number;
     avaliadosMAT: number;
+    courseName?: string;
     fontes: string[];
   };
 
@@ -443,6 +430,7 @@ function mergeSeparableLinhas(linhas: RawLinha[]): RelatorioTurmaLinha[] {
         notaGeral: line.notaGeral,
         proficiencia: line.proficiencia,
         nivel: line.nivel,
+        courseName: line.courseName,
       });
       continue;
     }
@@ -461,6 +449,7 @@ function mergeSeparableLinhas(linhas: RawLinha[]): RelatorioTurmaLinha[] {
         profMAT: null,
         avaliadosLP: 0,
         avaliadosMAT: 0,
+        courseName: line.courseName,
         fontes: [],
       };
       buckets.set(key, bucket);
@@ -477,7 +466,13 @@ function mergeSeparableLinhas(linhas: RawLinha[]): RelatorioTurmaLinha[] {
         notaMAT: null,
         notaGeral: line.notaLP ?? line.notaGeral,
         proficiencia: line.proficiencia,
-        nivel: nivelFromProficiencia(line.proficiencia, line.serie),
+        nivel: nivelFromProficiencia(
+          line.proficiencia,
+          line.serie,
+          line.classificationSubject,
+          line.courseName
+        ),
+        courseName: line.courseName,
       });
       continue;
     }
@@ -491,7 +486,13 @@ function mergeSeparableLinhas(linhas: RawLinha[]): RelatorioTurmaLinha[] {
         notaMAT: line.notaMAT ?? line.notaGeral,
         notaGeral: line.notaMAT ?? line.notaGeral,
         proficiencia: line.proficiencia,
-        nivel: nivelFromProficiencia(line.proficiencia, line.serie),
+        nivel: nivelFromProficiencia(
+          line.proficiencia,
+          line.serie,
+          line.classificationSubject,
+          line.courseName
+        ),
+        courseName: line.courseName,
       });
       continue;
     }
@@ -507,6 +508,7 @@ function mergeSeparableLinhas(linhas: RawLinha[]): RelatorioTurmaLinha[] {
       bucket.avaliadosMAT = line.avaliados;
     }
     bucket.avaliados = Math.max(bucket.avaliadosLP, bucket.avaliadosMAT, line.avaliados);
+    if (!bucket.courseName && line.courseName) bucket.courseName = line.courseName;
     if (!bucket.shift && line.shift) bucket.shift = line.shift;
     // Preferir rótulo de turma mais completo.
     if (line.turma.length > bucket.turma.length) bucket.turma = line.turma;
@@ -516,6 +518,7 @@ function mergeSeparableLinhas(linhas: RawLinha[]): RelatorioTurmaLinha[] {
   for (const bucket of buckets.values()) {
     const notaGeral = avg([bucket.notaLP, bucket.notaMAT]);
     const proficiencia = avg([bucket.profLP, bucket.profMAT]);
+    const subject = bucket.notaMAT != null ? 'Matemática' : 'Língua Portuguesa';
     merged.push({
       serie: bucket.serie,
       turma: bucket.turma,
@@ -525,7 +528,8 @@ function mergeSeparableLinhas(linhas: RawLinha[]): RelatorioTurmaLinha[] {
       notaMAT: bucket.notaMAT,
       notaGeral,
       proficiencia,
-      nivel: nivelFromProficiencia(proficiencia, bucket.serie),
+      nivel: nivelFromProficiencia(proficiencia, bucket.serie, subject, bucket.courseName),
+      courseName: bucket.courseName,
     });
   }
 
@@ -550,7 +554,6 @@ function buildEscolaFromLinhas(params: {
     mediaMAT: number | null;
     mediaGeral: number | null;
     mediaProficiencia: number | null;
-    nivelProficiencia: RelatorioTurmaNivelLabel | null;
   };
 }): RelatorioTurmaEscola {
   const turmas = [...params.turmas].sort(sortTurmas);
@@ -573,33 +576,17 @@ function buildEscolaFromLinhas(params: {
     ? params.mediasOficiais!.mediaProficiencia
     : weightedAvg(turmas.map((t) => ({ value: t.proficiencia, weight: t.avaliados || 1 })));
 
-  let nivelProficiencia: RelatorioTurmaNivelLabel | null =
-    useOficiais && params.mediasOficiais!.nivelProficiencia
-      ? params.mediasOficiais!.nivelProficiencia
-      : null;
-
-  if (!nivelProficiencia && mediaProficiencia != null) {
-    const serieRef = turmas[0]?.serie;
-    nivelProficiencia = nivelFromProficiencia(mediaProficiencia, serieRef ?? '');
-  }
-
-  // Preferir nível predominante nas linhas quando não há oficial.
-  if (!useOficiais && turmas.length > 0) {
-    const counts = {
-      abaixo_do_basico: 0,
-      basico: 0,
-      adequado: 0,
-      avancado: 0,
-    };
-    for (const t of turmas) {
-      if (t.nivel === 'Abaixo do Básico') counts.abaixo_do_basico += t.avaliados || 1;
-      else if (t.nivel === 'Básico') counts.basico += t.avaliados || 1;
-      else if (t.nivel === 'Adequado') counts.adequado += t.avaliados || 1;
-      else if (t.nivel === 'Avançado') counts.avancado += t.avaliados || 1;
-    }
-    const fromRows = nivelFromCounts(counts);
-    if (fromRows) nivelProficiencia = fromRows;
-  }
+  const referencia = turmas.reduce<RelatorioTurmaLinha | undefined>((best, turma) => {
+    if (!best || (turma.avaliados || 0) > (best.avaliados || 0)) return turma;
+    return best;
+  }, undefined);
+  const subjectEscola = turmas.some((t) => t.notaMAT != null) ? 'Matemática' : 'Língua Portuguesa';
+  const nivelProficiencia = nivelFromProficiencia(
+    mediaProficiencia,
+    referencia?.serie ?? '',
+    subjectEscola,
+    referencia?.courseName
+  );
 
   return {
     key: params.escolaId,
@@ -622,27 +609,17 @@ function mediasOficiaisFromPayload(payload: RelatorioCompleto): {
   mediaMAT: number | null;
   mediaGeral: number | null;
   mediaProficiencia: number | null;
-  nivelProficiencia: RelatorioTurmaNivelLabel | null;
 } {
   const notaPorDisc = payload.nota_geral?.por_disciplina ?? {};
   const profPorDisc = payload.proficiencia?.por_disciplina ?? {};
   const lpKey = findDiscKey(notaPorDisc, nomeDisciplinaEhPortugues);
   const matKey = findDiscKey(notaPorDisc, nomeDisciplinaEhMatematica);
-  const niveis = payload.niveis_aprendizagem?.GERAL?.geral ?? payload.niveis_aprendizagem?.GERAL?.total_geral;
 
   return {
     mediaLP: lpKey ? asNumber(notaPorDisc[lpKey]?.media_geral) : null,
     mediaMAT: matKey ? asNumber(notaPorDisc[matKey]?.media_geral) : null,
     mediaGeral: asNumber(notaPorDisc.GERAL?.media_geral),
     mediaProficiencia: asNumber(profPorDisc.GERAL?.media_geral),
-    nivelProficiencia: niveis
-      ? nivelFromCounts({
-          abaixo_do_basico: asCount(niveis.abaixo_do_basico),
-          basico: asCount(niveis.basico),
-          adequado: asCount(niveis.adequado),
-          avancado: asCount(niveis.avancado),
-        })
-      : null,
   };
 }
 

@@ -48,9 +48,9 @@ export const PROFICIENCY_MAX_VALUES = {
 export const PROFICIENCY_TABLES = {
   // Educação Infantil, Anos Iniciais, Educação Especial, EJA - Outras matérias
   ANOS_INICIAIS_OUTRAS: {
-    abaixo_do_basico: { min: 0, max: 149 },
-    basico: { min: 150, max: 199 },
-    adequado: { min: 200, max: 249 },
+    abaixo_do_basico: { min: 0, max: 149.99 },
+    basico: { min: 150, max: 199.99 },
+    adequado: { min: 200, max: 249.99 },
     avancado: { min: 250, max: 350 }
   },
   
@@ -63,95 +63,157 @@ export const PROFICIENCY_TABLES = {
     avancado: { min: 275, max: 375 }
   },
   
-  // Anos Finais e Ensino Médio - Todas as matérias
+  // Anos Finais e Ensino Médio - Outras matérias
+  // Limites .99 alinhados a EvaluationCalculator.CLASSIFICATION_CONFIG.
   ANOS_FINAIS_TODAS: {
-    abaixo_do_basico: { min: 0, max: 199 },
+    abaixo_do_basico: { min: 0, max: 199.99 },
     basico: { min: 200, max: 274.99 },
     adequado: { min: 275, max: 324.99 },
     avancado: { min: 325, max: 400 }
+  },
+
+  // Anos Finais e Ensino Médio - Matemática
+  ANOS_FINAIS_MATEMATICA: {
+    abaixo_do_basico: { min: 0, max: 224.99 },
+    basico: { min: 225, max: 299.99 },
+    adequado: { min: 300, max: 349.99 },
+    avancado: { min: 350, max: 425 }
   }
 } as const;
 
 // ===== UTILITÁRIOS DE EXIBIÇÃO =====
 
+function foldLabel(value: string | undefined): string {
+  return (value ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+}
+
+type CourseBand = 'iniciais' | 'finais';
+
 /**
- * Obtém informações da tabela de proficiência baseada no contexto
- * ⚠️ RETORNA APENAS REFERÊNCIA - Os valores reais vêm da API
- * @param grade - Série/nível educacional
- * @param subject - Disciplina
- * @param course - Curso (opcional)
+ * Espelha EvaluationCalculator._determine_course_level.
+ * A série explícita (5º Ano, 1º Ano EM) vence o nome do curso.
+ * Sem pista, o padrão é Anos Iniciais — o mesmo fallback do backend.
+ */
+function bandFromLabel(text: string): CourseBand | null {
+  if (!text) return null;
+
+  if (
+    text.includes('anos finais') ||
+    text.includes('fundamental ii') ||
+    text.includes('fundamental 2') ||
+    /fundamental\s*ii\b/.test(text) ||
+    text.includes('ensino medio') ||
+    /\bmedio\b/.test(text) ||
+    /\b(ano|serie)\s+em\b/.test(text) ||
+    /\s+em$/.test(text)
+  ) {
+    return 'finais';
+  }
+
+  if (/[6-9]\s*[ºo°]?\s*ano\b/.test(text) || /[6-9]\s*[ºo°]?\s*serie\b/.test(text) || /[6-9]\s*[ºo°]/.test(text)) {
+    return 'finais';
+  }
+
+  if (
+    text.includes('infantil') ||
+    text.includes('iniciais') ||
+    text.includes('especial') ||
+    text.includes('eja') ||
+    text.includes('fundamental i') ||
+    /fundamental\s*1\b/.test(text) ||
+    (text.includes('fundamental') && !text.includes('ii') && !/\b2\b/.test(text)) ||
+    /(?:^|[^0-9])[1-5]\s*[ºo°]?\s*ano\b/.test(text) ||
+    /(?:^|[^0-9])[1-5]\s*[ºo°]?\s*serie\b/.test(text) ||
+    /(?:^|[^0-9])[1-5]\s*[ºo°]/.test(text)
+  ) {
+    return 'iniciais';
+  }
+
+  return null;
+}
+
+function resolveCourseBand(grade?: string, course?: string): CourseBand {
+  return bandFromLabel(foldLabel(grade)) ?? bandFromLabel(foldLabel(course)) ?? 'iniciais';
+}
+
+function isMatematicaSubject(subject?: string): boolean {
+  const text = foldLabel(subject);
+  if (!text || text === 'geral') return false;
+  return text.includes('matematica') || text.includes('math');
+}
+
+/**
+ * Tabela oficial Nota/Proficiência → Nível.
+ * Fonte única no frontend, espelhando `CLASSIFICATION_CONFIG`
+ * em `afirmeplay_backend/app/services/evaluation_calculator.py`.
+ * GERAL (sem disciplina) usa as faixas de Outras, como `has_matematica=None`.
  */
 export const getProficiencyTableInfo = (
-  grade?: string, 
-  subject?: string, 
+  grade?: string,
+  subject?: string,
   course?: string
 ): ProficiencyTableInfo => {
-  // Determina se é anos iniciais ou finais baseado na série
-  const isAnosIniciais = grade && (
-    grade.includes('1º') || 
-    grade.includes('2º') || 
-    grade.includes('3º') || 
-    grade.includes('4º') || 
-    grade.includes('5º') ||
-    grade.toLowerCase().includes('inicial')
-  );
+  const band = resolveCourseBand(grade, course);
+  const isMatematica = isMatematicaSubject(subject);
 
-  // Determina se é matemática
-  const isMatematica = subject && (
-    subject.toLowerCase().includes('matemática') ||
-    subject.toLowerCase().includes('matematica') ||
-    subject.toLowerCase().includes('math')
-  );
-
-  if (isAnosIniciais) {
+  if (band === 'iniciais') {
     if (isMatematica) {
       return {
         table: PROFICIENCY_TABLES.ANOS_INICIAIS_MATEMATICA,
         maxProficiency: PROFICIENCY_MAX_VALUES.ANOS_INICIAIS_MATEMATICA,
         description: 'Anos Iniciais - Matemática'
       };
-    } else {
-      return {
-        table: PROFICIENCY_TABLES.ANOS_INICIAIS_OUTRAS,
-        maxProficiency: PROFICIENCY_MAX_VALUES.ANOS_INICIAIS_OUTRAS,
-        description: 'Anos Iniciais - Outras Disciplinas'
-      };
     }
-  } else {
-    // Anos Finais e Ensino Médio
     return {
-      table: PROFICIENCY_TABLES.ANOS_FINAIS_TODAS,
-      maxProficiency: isMatematica 
-        ? PROFICIENCY_MAX_VALUES.ANOS_FINAIS_MATEMATICA 
-        : PROFICIENCY_MAX_VALUES.ANOS_FINAIS_OUTRAS,
-      description: 'Anos Finais/Ensino Médio'
+      table: PROFICIENCY_TABLES.ANOS_INICIAIS_OUTRAS,
+      maxProficiency: PROFICIENCY_MAX_VALUES.ANOS_INICIAIS_OUTRAS,
+      description: 'Anos Iniciais - Outras Disciplinas'
     };
   }
+
+  if (isMatematica) {
+    return {
+      table: PROFICIENCY_TABLES.ANOS_FINAIS_MATEMATICA,
+      maxProficiency: PROFICIENCY_MAX_VALUES.ANOS_FINAIS_MATEMATICA,
+      description: 'Anos Finais/Ensino Médio - Matemática'
+    };
+  }
+  return {
+    table: PROFICIENCY_TABLES.ANOS_FINAIS_TODAS,
+    maxProficiency: PROFICIENCY_MAX_VALUES.ANOS_FINAIS_OUTRAS,
+    description: 'Anos Finais/Ensino Médio - Outras Disciplinas'
+  };
 };
 
 /**
- * Obtém o nível de proficiência baseado no valor já calculado pela API
- * ⚠️ FUNÇÃO DE REFERÊNCIA - O nível real já vem calculado da API
- * @param proficiency - Proficiência já calculada pela API
- * @param grade - Série/nível educacional
- * @param subject - Disciplina
+ * Classifica uma proficiência já calculada.
+ * Mesma regra de `EvaluationCalculator.determine_classification`:
+ * faixa inclusiva; se nenhuma casar (negativo, buraco ou acima do teto), Abaixo do Básico.
  */
 export const getProficiencyLevel = (
-  proficiency: number, 
-  grade?: string, 
-  subject?: string
+  proficiency: number,
+  grade?: string,
+  subject?: string,
+  course?: string
 ): ProficiencyLevel => {
   if (proficiency === null || proficiency === undefined || isNaN(proficiency)) {
     return 'abaixo_do_basico';
   }
 
-  const tableInfo = getProficiencyTableInfo(grade, subject);
-  const table = tableInfo.table;
-  
-  if (proficiency <= table.abaixo_do_basico.max) return 'abaixo_do_basico';
-  if (proficiency <= table.basico.max) return 'basico';
-  if (proficiency <= table.adequado.max) return 'adequado';
-  return 'avancado';
+  const rounded = Math.round(proficiency * 100) / 100;
+  const table = getProficiencyTableInfo(grade, subject, course).table;
+
+  if (rounded >= table.abaixo_do_basico.min && rounded <= table.abaixo_do_basico.max) {
+    return 'abaixo_do_basico';
+  }
+  if (rounded >= table.basico.min && rounded <= table.basico.max) return 'basico';
+  if (rounded >= table.adequado.min && rounded <= table.adequado.max) return 'adequado';
+  if (rounded >= table.avancado.min && rounded <= table.avancado.max) return 'avancado';
+  return 'abaixo_do_basico';
 };
 
 /**

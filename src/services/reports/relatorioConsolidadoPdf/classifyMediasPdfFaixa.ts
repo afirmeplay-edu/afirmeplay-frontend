@@ -30,27 +30,8 @@ const NOTA_FAIXAS: Record<ProficienciaFaixaKey, { min: number; max: number }> = 
   avancado: { min: 8.01, max: 10 },
 };
 
-const PROFICIENCIA_MEDIA_INICIAIS: Record<ProficienciaFaixaKey, { min: number; max: number }> = {
-  abaixo_do_basico: { min: 0, max: 162 },
-  basico: { min: 163, max: 212 },
-  adequado: { min: 213, max: 262 },
-  avancado: { min: 263, max: 375 },
-};
-
-const PROFICIENCIA_MEDIA_FINAIS: Record<ProficienciaFaixaKey, { min: number; max: number }> = {
-  abaixo_do_basico: { min: 0, max: 224.99 },
-  basico: { min: 225, max: 299.99 },
-  adequado: { min: 300, max: 349.99 },
-  avancado: { min: 350, max: 425 },
-};
-
 function isGeralDisciplina(disciplina: string): boolean {
   return disciplina.trim().toUpperCase() === 'GERAL';
-}
-
-function isAnosFinaisFaixa(faixaTitulo?: string): boolean {
-  const t = (faixaTitulo ?? '').toLowerCase();
-  return t.includes('anos finais') || t.includes('ensino médio') || t.includes('medio');
 }
 
 function classifyByRanges(
@@ -67,11 +48,12 @@ function classifyNotaFaixa(nota: number): ProficienciaFaixaKey {
   return classifyByRanges(nota, NOTA_FAIXAS);
 }
 
-function classifyProficienciaGeralFaixa(valor: number, faixaTitulo?: string): ProficienciaFaixaKey {
-  const ranges = isAnosFinaisFaixa(faixaTitulo)
-    ? PROFICIENCIA_MEDIA_FINAIS
-    : PROFICIENCIA_MEDIA_INICIAIS;
-  return classifyByRanges(valor, ranges);
+function classifyProficienciaGeralFaixa(
+  valor: number,
+  faixaTitulo?: string,
+  serieNome?: string
+): ProficienciaFaixaKey {
+  return getProficiencyLevel(valor, serieNome, 'GERAL', faixaTitulo);
 }
 
 function classifyProficienciaDisciplinaFaixa(
@@ -91,7 +73,7 @@ function inferFaixaFromValor(
     return classifyNotaFaixa(valor);
   }
   if (isGeralDisciplina(context.disciplina)) {
-    return classifyProficienciaGeralFaixa(valor, context.faixaTitulo);
+    return classifyProficienciaGeralFaixa(valor, context.faixaTitulo, context.serieNome);
   }
   return classifyProficienciaDisciplinaFaixa(valor, context.disciplina, context.serieNome);
 }
