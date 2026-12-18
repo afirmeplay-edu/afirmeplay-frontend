@@ -14,6 +14,10 @@ import {
 } from '@/utils/evolution/evaluationScopeLabels';
 import { formatEvolutionMetric, formatSignedEvolutionPercent } from '@/utils/evolution/formatEvolutionMetric';
 import { readGeneralGradeStats } from '@/utils/evolution/evolutionSeries';
+import {
+  drawReportInfoCard,
+  REPORT_INFO_CARD_TITLE,
+} from '@/services/reports/standardReportPdfLayout';
 
 export interface FilterInfo {
   state?: { id: string; name: string };
@@ -25,6 +29,8 @@ export interface FilterInfo {
   areaTypeLabel?: string;
   periodStart?: string;
   periodEnd?: string;
+  /** Label do filtro de tipo de alunos (Regular / ADAP / etc.) */
+  alunos?: string;
   /** Relatório da aba Evolução por aluno */
   reportKind?: 'student';
   studentName?: string;
@@ -273,8 +279,6 @@ function addFiltersInfoPage(
   // Card de filtros
   const cardW = pageWidth - margin * 2;
   const cardX = margin;
-  const ACCENT_W = 4;
-  const rowH = 6;
   const filterLines: Array<{ label: string; value: string }> = [];
   const studentReport = isStudentReport(filterInfo);
 
@@ -304,10 +308,20 @@ function addFiltersInfoPage(
     : filterInfo?.school
       ? [filterInfo.school]
       : [];
-  if (!studentReport && schoolsToDisplay.length === 1) filterLines.push({ label: 'ESCOLA', value: schoolsToDisplay[0].name });
-  if (!studentReport && schoolsToDisplay.length > 1) filterLines.push({ label: 'ESCOLAS', value: `${schoolsToDisplay.length} escolas selecionadas` });
-  if (!studentReport && filterInfo?.grade?.name) filterLines.push({ label: 'SÉRIE', value: filterInfo.grade.name });
-  if (!studentReport && filterInfo?.class?.name) filterLines.push({ label: 'TURMA', value: filterInfo.class.name });
+  if (!studentReport) {
+    if (schoolsToDisplay.length === 1) {
+      filterLines.push({ label: 'ESCOLA', value: schoolsToDisplay[0].name });
+    } else if (schoolsToDisplay.length > 1) {
+      filterLines.push({ label: 'ESCOLAS', value: `${schoolsToDisplay.length} escolas selecionadas` });
+    } else {
+      filterLines.push({ label: 'ESCOLAS', value: 'Todas' });
+    }
+    filterLines.push({ label: 'SÉRIE', value: filterInfo?.grade?.name || 'Todas' });
+    if (filterInfo?.class?.name) filterLines.push({ label: 'TURMA', value: filterInfo.class.name });
+  }
+  if (filterInfo?.alunos?.trim()) {
+    filterLines.push({ label: 'ALUNOS', value: filterInfo.alunos.trim() });
+  }
   if (filterInfo?.periodStart || filterInfo?.periodEnd) {
     filterLines.push({ label: 'PERÍODO', value: `${filterInfo.periodStart || '—'} → ${filterInfo.periodEnd || '—'}` });
   }
@@ -316,50 +330,23 @@ function addFiltersInfoPage(
   filterLines.push({ label: instrumentLabel === 'gabaritos' ? 'GABARITOS' : 'AVALIAÇÕES', value: evalLabel });
 
   if (studentReport && evaluationNames.length > 0) {
-    evaluationNames.forEach((name, index) => {
-      filterLines.push({
-        label: index === 0 ? 'TÍTULOS' : '',
-        value: `${index + 1}. ${name}`,
-      });
+    filterLines.push({
+      label: 'TÍTULOS',
+      value: evaluationNames.map((name, index) => `${index + 1}. ${name}`).join('\n'),
     });
   }
 
-  const cardH = Math.max(64, 24 + filterLines.length * rowH + 16);
-  pdf.setFillColor(...COLORS.bgLight);
-  pdf.rect(cardX, currentY, cardW, cardH, 'F');
-  pdf.setFillColor(...COLORS.primary);
-  pdf.rect(cardX, currentY, ACCENT_W, cardH, 'F');
-  pdf.setDrawColor(...COLORS.borderLight);
-  pdf.setLineWidth(0.4);
-  pdf.rect(cardX, currentY, cardW, cardH, 'S');
-
-  let cy = currentY + 12;
-  pdf.setFont('helvetica', 'bold');
-  pdf.setFontSize(10);
-  pdf.setTextColor(...COLORS.primary);
-  pdf.text('FILTROS APLICADOS', cardX + ACCENT_W + (cardW - ACCENT_W) / 2, cy, { align: 'center' });
-  cy += 6;
-  pdf.setDrawColor(...COLORS.borderLight);
-  pdf.setLineWidth(0.3);
-  pdf.line(cardX + ACCENT_W + 4, cy, cardX + cardW - 4, cy);
-  cy += 10;
-
-  const labelX = cardX + ACCENT_W + 10;
-  const valueX = cardX + ACCENT_W + 48;
-  const maxValueW = cardW - (valueX - cardX) - 10;
-  pdf.setFontSize(9);
-  for (const { label, value } of filterLines) {
-    pdf.setFont('helvetica', 'bold');
-    pdf.setTextColor(...COLORS.primary);
-    pdf.text(`${label}:`, labelX, cy);
-    pdf.setFont('helvetica', 'normal');
-    pdf.setTextColor(...COLORS.textDark);
-    const vLines = pdf.splitTextToSize(String(value || '—'), maxValueW);
-    pdf.text(vLines, valueX, cy);
-    cy += Math.max(rowH, vLines.length * 5);
-  }
-
-  currentY += cardH + 12;
+  currentY =
+    drawReportInfoCard(pdf, currentY, filterLines, {
+      title: REPORT_INFO_CARD_TITLE,
+      cardWidth: cardW,
+      cardX,
+      labelWidth: 38,
+      bodyFontSize: 9,
+      titleFontSize: 10,
+      rowH: 6,
+      maxValueLines: 0,
+    }) + 12;
 
   // Seção de Análise Estatística / Análise de Evolução
   if (processedData) {
@@ -574,202 +561,82 @@ async function addCoverPage(
 
   y += 20;
 
-  // Card de informações - aumentado para acomodar melhor o conteúdo
-  const cardWidth = pageWidth - 80; // Reduzir margens laterais (era 120)
+  const cardWidth = pageWidth - 80;
   const cardX = (pageWidth - cardWidth) / 2;
-  
-  // Calcular altura necessária para o card com mais espaço
-  let estimatedCardHeight = 60; // Base aumentada
-  // Removido: AVALIAÇÕES COMPARADAS (já aparece na página de informações)
-  estimatedCardHeight += filterInfo?.studentName ? 10 : 0;
-  estimatedCardHeight += filterInfo?.municipality || filterInfo?.state ? 7 : 0; // Estado/Município
-  estimatedCardHeight += (filterInfo?.schools && filterInfo.schools.length > 0) || filterInfo?.school ? 12 : 0; // Escola (pode ter múltiplas linhas)
-  estimatedCardHeight += filterInfo?.grade ? 7 : 0; // Série
-  estimatedCardHeight += filterInfo?.class ? 7 : 0; // Turma
-  estimatedCardHeight += 7; // Total de Avaliações
-  estimatedCardHeight += comparisonData ? 7 : 0; // Comparações Realizadas
-  estimatedCardHeight += 8; // Espaço para data
-  const cardHeight = Math.max(estimatedCardHeight, 100); // Altura mínima aumentada
-
-  const ACCENT_W = 4;
-
-  // Fundo do card + acento lateral
-  pdf.setFillColor(...COLORS.bgLight);
-  pdf.rect(cardX, y, cardWidth, cardHeight, 'F');
-  pdf.setFillColor(...COLORS.primary);
-  pdf.rect(cardX, y, ACCENT_W, cardHeight, 'F');
-  
-  // Borda do card
-  pdf.setDrawColor(...COLORS.borderLight);
-  pdf.setLineWidth(0.4);
-  pdf.rect(cardX, y, cardWidth, cardHeight, 'S');
-
-  // Conteúdo do card
-  let cardY = y + 12;
-  const cardContentCenterX = cardX + ACCENT_W + (cardWidth - ACCENT_W) / 2;
-
-  // Título do card - tamanho aumentado
-  pdf.setFontSize(13);
-  pdf.setTextColor(...COLORS.primary);
-  pdf.setFont('helvetica', 'bold');
-  pdf.text(
-    isStudentReport(filterInfo) ? 'INFORMAÇÕES DO ALUNO' : 'INFORMAÇÕES DA COMPARAÇÃO',
-    cardContentCenterX,
-    cardY,
-    { align: 'center' }
-  );
-
-  cardY += 6;
-  pdf.setDrawColor(...COLORS.borderLight);
-  pdf.setLineWidth(0.3);
-  pdf.line(cardX + ACCENT_W + 4, cardY, cardX + cardWidth - 4, cardY);
-  cardY += 8;
-
-  // Informações em formato tabular (label: valor) - tamanhos aumentados
-  pdf.setFontSize(9); // Aumentado de 8 para 9
-  pdf.setFont('helvetica', 'normal');
-
-  const leftColX = cardX + ACCENT_W + 15; // Margem interna aumentada
-  const labelWidth = 50; // Largura do label aumentada para acomodar textos maiores
+  const coverRows: Array<{ label: string; value: string }> = [];
 
   if (isStudentReport(filterInfo) && filterInfo?.studentName?.trim()) {
-    pdf.setFont('helvetica', 'bold');
-    pdf.setTextColor(...COLORS.primary);
-    pdf.setFontSize(9);
-    pdf.text('ALUNO:', leftColX, cardY);
-    pdf.setFont('helvetica', 'normal');
-    pdf.setTextColor(...COLORS.textDark);
-    const alunoLines = pdf.splitTextToSize(filterInfo.studentName.trim(), cardWidth - labelWidth - 30);
-    pdf.text(alunoLines, leftColX + labelWidth, cardY);
-    cardY += Math.max(7, alunoLines.length * 5);
+    coverRows.push({ label: 'ALUNO', value: filterInfo.studentName.trim() });
   }
-
   const coverSchool =
     filterInfo?.studentSchoolName?.trim() || filterInfo?.school?.name?.trim();
   if (isStudentReport(filterInfo) && coverSchool) {
-    pdf.setFont('helvetica', 'bold');
-    pdf.setTextColor(...COLORS.primary);
-    pdf.text('ESCOLA:', leftColX, cardY);
-    pdf.setFont('helvetica', 'normal');
-    pdf.setTextColor(...COLORS.textDark);
-    const escolaLines = pdf.splitTextToSize(coverSchool.toUpperCase(), cardWidth - labelWidth - 30);
-    pdf.text(escolaLines, leftColX + labelWidth, cardY);
-    cardY += Math.max(7, escolaLines.length * 5);
+    coverRows.push({ label: 'ESCOLA', value: coverSchool.toUpperCase() });
   }
-
   const coverGrade = filterInfo?.studentGradeName?.trim() || filterInfo?.grade?.name;
   const coverClass = filterInfo?.studentClassName?.trim() || filterInfo?.class?.name;
   if (isStudentReport(filterInfo) && coverGrade) {
-    pdf.setFont('helvetica', 'bold');
-    pdf.setTextColor(...COLORS.primary);
-    pdf.text('SÉRIE:', leftColX, cardY);
-    pdf.setFont('helvetica', 'normal');
-    pdf.setTextColor(...COLORS.textDark);
-    pdf.text(coverGrade, leftColX + labelWidth, cardY);
-    cardY += 7;
+    coverRows.push({ label: 'SÉRIE', value: coverGrade });
   }
   if (isStudentReport(filterInfo) && coverClass) {
-    pdf.setFont('helvetica', 'bold');
-    pdf.setTextColor(...COLORS.primary);
-    pdf.text('TURMA:', leftColX, cardY);
-    pdf.setFont('helvetica', 'normal');
-    pdf.setTextColor(...COLORS.textDark);
-    pdf.text(coverClass, leftColX + labelWidth, cardY);
-    cardY += 7;
+    coverRows.push({ label: 'TURMA', value: coverClass });
   }
 
-  // Removido: AVALIAÇÕES COMPARADAS (já aparece na página de informações do relatório)
-
-  // ESTADO | Município
   if (filterInfo?.state || filterInfo?.municipality) {
-    pdf.setFont('helvetica', 'bold');
-    pdf.setTextColor(...COLORS.primary);
-    pdf.setFontSize(9);
-    pdf.text('ESTADO:', leftColX, cardY);
-    pdf.setFont('helvetica', 'normal');
-    pdf.setTextColor(...COLORS.textDark);
-    const estadoMunicipioText = filterInfo.state && filterInfo.municipality
-      ? `${estado} | Município: ${municipio}`
-      : filterInfo.state
-      ? estado
-      : municipio;
-    const estadoMunicipioMaxWidth = cardWidth - labelWidth - 30;
-    const estadoMunicipioLines = pdf.splitTextToSize(estadoMunicipioText, estadoMunicipioMaxWidth);
-    pdf.text(estadoMunicipioLines, leftColX + labelWidth, cardY);
-    cardY += Math.max(7, estadoMunicipioLines.length * 5);
+    const estadoMunicipioText =
+      filterInfo.state && filterInfo.municipality
+        ? `${estado} | Município: ${municipio}`
+        : filterInfo.state
+          ? estado
+          : municipio;
+    coverRows.push({ label: 'ESTADO', value: estadoMunicipioText });
   }
 
-  // ESCOLA(S) — omitir no relatório por aluno (já exibida acima)
-  const schoolsToDisplay = filterInfo?.schools && filterInfo.schools.length > 0 
-    ? filterInfo.schools 
-    : filterInfo?.school 
-      ? [filterInfo.school]
-      : [];
-  
+  const schoolsToDisplay =
+    filterInfo?.schools && filterInfo.schools.length > 0
+      ? filterInfo.schools
+      : filterInfo?.school
+        ? [filterInfo.school]
+        : [];
   if (!isStudentReport(filterInfo) && schoolsToDisplay.length > 0) {
-    pdf.setFont('helvetica', 'bold');
-    pdf.setTextColor(...COLORS.primary);
-    pdf.setFontSize(9);
-    pdf.text(schoolsToDisplay.length > 1 ? 'ESCOLAS:' : 'ESCOLA:', leftColX, cardY);
-    pdf.setFont('helvetica', 'normal');
-    pdf.setTextColor(...COLORS.textDark);
-    const escolaText = schoolsToDisplay.length === 1 
-      ? schoolsToDisplay[0].name.toUpperCase()
-      : `${schoolsToDisplay.length} Escolas`;
-    const escolaMaxWidth = cardWidth - labelWidth - 30;
-    const escolaLines = pdf.splitTextToSize(escolaText, escolaMaxWidth);
-    pdf.text(escolaLines, leftColX + labelWidth, cardY);
-    cardY += Math.max(7, escolaLines.length * 5);
+    coverRows.push({
+      label: schoolsToDisplay.length > 1 ? 'ESCOLAS' : 'ESCOLA',
+      value:
+        schoolsToDisplay.length === 1
+          ? schoolsToDisplay[0].name.toUpperCase()
+          : `${schoolsToDisplay.length} Escolas`,
+    });
   }
-
-  // SÉRIE
   if (!isStudentReport(filterInfo) && filterInfo?.grade) {
-    pdf.setFont('helvetica', 'bold');
-    pdf.setTextColor(...COLORS.primary);
-    pdf.setFontSize(9);
-    pdf.text('SÉRIE:', leftColX, cardY);
-    pdf.setFont('helvetica', 'normal');
-    pdf.setTextColor(...COLORS.textDark);
-    pdf.text(filterInfo.grade.name, leftColX + labelWidth, cardY);
-    cardY += 7;
+    coverRows.push({ label: 'SÉRIE', value: filterInfo.grade.name });
   }
-
-  // TURMA
   if (!isStudentReport(filterInfo) && filterInfo?.class) {
-    pdf.setFont('helvetica', 'bold');
-    pdf.setTextColor(...COLORS.primary);
-    pdf.setFontSize(9);
-    pdf.text('TURMA:', leftColX, cardY);
-    pdf.setFont('helvetica', 'normal');
-    pdf.setTextColor(...COLORS.textDark);
-    pdf.text(filterInfo.class.name, leftColX + labelWidth, cardY);
-    cardY += 7;
+    coverRows.push({ label: 'TURMA', value: filterInfo.class.name });
   }
-
-  // TOTAL DE AVALIAÇÕES / GABARITOS
-  pdf.setFont('helvetica', 'bold');
-  pdf.setTextColor(...COLORS.primary);
-  pdf.setFontSize(9);
-  pdf.text(instrumentLabel === 'gabaritos' ? 'TOTAL DE GABARITOS:' : 'TOTAL DE AVALIAÇÕES:', leftColX, cardY);
-  pdf.setFont('helvetica', 'normal');
-  pdf.setTextColor(...COLORS.textDark);
-  pdf.text(`${evaluationNames.length}`, leftColX + labelWidth, cardY);
-  cardY += 7;
-
-  // COMPARAÇÕES REALIZADAS
+  if (filterInfo?.alunos?.trim()) {
+    coverRows.push({ label: 'ALUNOS', value: filterInfo.alunos.trim() });
+  }
+  coverRows.push({
+    label: instrumentLabel === 'gabaritos' ? 'TOTAL DE GABARITOS' : 'TOTAL DE AVALIAÇÕES',
+    value: String(evaluationNames.length),
+  });
   if (comparisonData) {
-    pdf.setFont('helvetica', 'bold');
-    pdf.setTextColor(...COLORS.primary);
-    pdf.setFontSize(9);
-    pdf.text('COMPARAÇÕES REALIZADAS:', leftColX, cardY);
-    pdf.setFont('helvetica', 'normal');
-    pdf.setTextColor(...COLORS.textDark);
-    const totalComparisons = comparisonData.total_comparisons || (evaluationNames.length > 1 ? evaluationNames.length - 1 : 0);
-    pdf.text(`${totalComparisons}`, leftColX + labelWidth, cardY);
-    cardY += 7;
+    const totalComparisons =
+      comparisonData.total_comparisons ||
+      (evaluationNames.length > 1 ? evaluationNames.length - 1 : 0);
+    coverRows.push({ label: 'COMPARAÇÕES REALIZADAS', value: String(totalComparisons) });
   }
 
-  // (removido) Data de geração no rodapé do card
+  drawReportInfoCard(pdf, y, coverRows, {
+    title: REPORT_INFO_CARD_TITLE,
+    cardWidth,
+    cardX,
+    labelWidth: 50,
+    bodyFontSize: 9,
+    titleFontSize: 13,
+    rowH: 7,
+    maxValueLines: 0,
+  });
 }
 
 /**
@@ -836,83 +703,54 @@ async function addCategoryDivider(
   y += lines.length * 6 + 10;
 
   const scopeEvaluations = sortEvaluationsByOrder(processedData?.evaluations ?? []);
-  const contentX = margin + 14;
-  const contentMaxW = pageWidth - margin * 2 - 14;
-
-  let cardContentHeight = 36;
-  cardContentHeight += scopeEvaluations.length > 0 ? scopeEvaluations.length * 16 : 7;
-  const cardH = Math.max(44, cardContentHeight);
-
-  // Card com resumo do escopo
   const cardW = pageWidth - margin * 2;
   const cardX = margin;
-  const ACCENT_W = 4;
-  pdf.setFillColor(...COLORS.bgLight);
-  pdf.rect(cardX, y, cardW, cardH, 'F');
-  pdf.setFillColor(...COLORS.primary);
-  pdf.rect(cardX, y, ACCENT_W, cardH, 'F');
-  pdf.setDrawColor(...COLORS.borderLight);
-  pdf.setLineWidth(0.4);
-  pdf.rect(cardX, y, cardW, cardH, 'S');
-
-  let cy = y + 12;
-  pdf.setFont('helvetica', 'bold');
-  pdf.setFontSize(10);
-  pdf.setTextColor(...COLORS.primary);
-  pdf.text('RESUMO DO ESCOPO', cardX + ACCENT_W + (cardW - ACCENT_W) / 2, cy, { align: 'center' });
-  cy += 6;
-  pdf.setDrawColor(...COLORS.borderLight);
-  pdf.setLineWidth(0.3);
-  pdf.line(cardX + ACCENT_W + 4, cy, cardX + cardW - 4, cy);
-  cy += 10;
-
-  pdf.setFont('helvetica', 'normal');
-  pdf.setFontSize(9);
-  pdf.setTextColor(...COLORS.textDark);
+  const scopeRows: Array<{ label: string; value: string }> = [];
   const muni = filterInfo?.municipality?.name || '—';
-  pdf.text(`Município: ${muni}`, contentX, cy);
-  cy += 7;
+  scopeRows.push({ label: 'MUNICÍPIO', value: muni });
 
   if (scopeEvaluations.length > 0) {
     const studentReport = isStudentReport(filterInfo ?? null);
     for (const [index, ev] of scopeEvaluations.entries()) {
-      pdf.setFont('helvetica', 'bold');
-      pdf.setFontSize(8);
-      const titleLines = pdf.splitTextToSize(`${index + 1}. ${ev.title}`, contentMaxW) as string[];
-      pdf.text(titleLines, contentX, cy);
-      cy += titleLines.length * 4.5;
-
+      let value = `${index + 1}. ${ev.title}`;
       if (!studentReport) {
         const grades = formatEvaluationGradeNames(ev) || '—';
         const classes = formatEvaluationClassNames(ev) || '—';
-        pdf.setFont('helvetica', 'normal');
-        pdf.setFontSize(8);
-        const scopeLine = `Série: ${grades}  •  Turmas: ${classes}`;
-        const scopeLines = pdf.splitTextToSize(scopeLine, contentMaxW) as string[];
-        pdf.text(scopeLines, contentX, cy);
-        cy += scopeLines.length * 4.5 + 3;
-      } else {
-        cy += 3;
+        value += ` — Série: ${grades}  •  Turmas: ${classes}`;
       }
+      scopeRows.push({
+        label: index === 0 ? (instrumentLabel === 'gabaritos' ? 'GABARITOS' : 'AVALIAÇÕES') : ' ',
+        value,
+      });
     }
   } else {
     const grade = filterInfo?.grade?.name || '—';
     const turma = filterInfo?.class?.name || '—';
     const turno = (filterInfo?.class as { shift?: string } | undefined)?.shift?.trim() || '';
-    pdf.text(
-      turno
+    scopeRows.push({
+      label: 'ESCOPO',
+      value: turno
         ? `Série: ${grade}  •  Turma: ${turma}  •  Turno: ${turno}`
         : `Série: ${grade}  •  Turma: ${turma}`,
-      contentX,
-      cy
-    );
-    cy += 7;
+    });
   }
 
-  pdf.setFont('helvetica', 'normal');
-  pdf.setFontSize(9);
-  const evalLabel = instrumentLabel === 'gabaritos' ? 'Gabaritos' : 'Avaliações';
-  pdf.text(`${evalLabel}: ${evaluationNames?.length ? evaluationNames.length : '0'}`, contentX, cy);
+  const evalLabel = instrumentLabel === 'gabaritos' ? 'TOTAL DE GABARITOS' : 'TOTAL DE AVALIAÇÕES';
+  scopeRows.push({
+    label: evalLabel,
+    value: String(evaluationNames?.length ? evaluationNames.length : 0),
+  });
+
+  drawReportInfoCard(pdf, y, scopeRows, {
+    title: 'RESUMO',
+    cardWidth: cardW,
+    cardX,
+    labelWidth: 42,
+    bodyFontSize: 9,
+    titleFontSize: 10,
+    rowH: 6.5,
+    maxValueLines: 0,
+  });
 }
 
 /**

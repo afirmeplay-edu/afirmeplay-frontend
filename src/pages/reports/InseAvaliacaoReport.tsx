@@ -52,6 +52,10 @@ import {
   RESULTADOS_ALUNOS_FILTRO_PADRAO,
   type ResultadosAlunosFiltro,
 } from '@/constants/resultadosAlunosFiltro';
+import {
+  drawReportInfoCard,
+  REPORT_INFO_CARD_TITLE,
+} from '@/services/reports/standardReportPdfLayout';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import {
   buildSocioeconomicFormLabel,
@@ -1599,20 +1603,15 @@ const InseAvaliacaoReport = () => {
 
         y += 12;
 
-        // Card com infos (accent bar 4mm) — altura dinâmica conforme nomes longos
         const cardWidth = pageWidth - 80;
         const cardX = (pageWidth - cardWidth) / 2;
-        const ACCENT_W = 4;
-        const leftColX = cardX + ACCENT_W + 15;
-        const labelWidth = 48;
-        const valueMaxWidth = cardWidth - labelWidth - 30;
 
         const schoolNames = selectedSchools
           .map((id) => schools.find((s) => s.id === id)?.name)
           .filter((n): n is string => Boolean(n));
         const escolasValue =
           schoolNames.length === 0
-            ? undefined
+            ? 'Todas as escolas'
             : schoolNames.length <= 3
               ? schoolNames.join(', ')
               : `${schoolNames.length} escolas`;
@@ -1628,62 +1627,34 @@ const InseAvaliacaoReport = () => {
         const periodoPdfLabel = periodoPdf
           ? `${periodoPdf} (somente avaliações)`
           : undefined;
-        const rows: Array<{ label: string; value: string | undefined }> = [
-          { label: 'MUNICÍPIO:', value: municipioName || undefined },
-          { label: 'FORMULÁRIO:', value: reportData.formTitle || undefined },
-          { label: 'AVALIAÇÃO:', value: reportData.avaliacaoTitulo || undefined },
-          { label: 'PERÍODO DAS AVALIAÇÕES:', value: periodoPdfLabel },
-          { label: 'ESCOLAS:', value: escolasValue },
-          {
-            label: 'ALUNOS:',
-            value: labelResultadosAlunosFiltro(
-              reportData.filtros_aplicados?.alunos ?? reportData.filtros?.alunos ?? selectedAlunos
-            ),
-          },
-        ];
-
-        doc.setFontSize(9);
-        let measuredContentH = 26; // título + divisor + paddings
-        for (const row of rows) {
-          if (!row.value) continue;
-          const lines = doc.splitTextToSize(String(row.value), valueMaxWidth) as string[];
-          measuredContentH += Math.max(7, lines.length * 5);
+        const rows: Array<{ label: string; value: string }> = [];
+        if (municipioName) rows.push({ label: 'MUNICÍPIO', value: municipioName });
+        rows.push({ label: 'ESCOLAS', value: escolasValue });
+        if (reportData.formTitle) rows.push({ label: 'FORMULÁRIO', value: reportData.formTitle });
+        if (reportData.avaliacaoTitulo) {
+          rows.push({ label: 'AVALIAÇÃO', value: reportData.avaliacaoTitulo });
         }
-        const cardHeight = Math.max(70, measuredContentH + 8);
-
-        doc.setFillColor(250, 250, 250);
-        doc.rect(cardX, y, cardWidth, cardHeight, 'F');
-        doc.setFillColor(...primaryRgb);
-        doc.rect(cardX, y, ACCENT_W, cardHeight, 'F');
-        doc.setDrawColor(229, 231, 235);
-        doc.setLineWidth(0.4);
-        doc.rect(cardX, y, cardWidth, cardHeight, 'S');
-
-        let cardY = y + 12;
-        const cardContentCenterX = cardX + ACCENT_W + (cardWidth - ACCENT_W) / 2;
-        doc.setFontSize(13);
-        doc.setTextColor(...primaryRgb);
-        doc.setFont('helvetica', 'bold');
-        doc.text('INFORMAÇÕES DO RELATÓRIO', cardContentCenterX, cardY, { align: 'center' });
-
-        cardY += 6;
-        doc.setDrawColor(229, 231, 235);
-        doc.setLineWidth(0.3);
-        doc.line(cardX + ACCENT_W + 4, cardY, cardX + cardWidth - 4, cardY);
-        cardY += 8;
-
-        doc.setFontSize(9);
-        for (const row of rows) {
-          if (!row.value) continue;
-          doc.setFont('helvetica', 'bold');
-          doc.setTextColor(...primaryRgb);
-          doc.text(row.label, leftColX, cardY);
-          doc.setFont('helvetica', 'normal');
-          doc.setTextColor(...textDark);
-          const lines = doc.splitTextToSize(String(row.value), valueMaxWidth) as string[];
-          doc.text(lines, leftColX + labelWidth, cardY);
-          cardY += Math.max(7, lines.length * 5);
+        if (periodoPdfLabel) {
+          rows.push({ label: 'PERÍODO DAS AVALIAÇÕES', value: periodoPdfLabel });
         }
+        rows.push({
+          label: 'ALUNOS',
+          value: labelResultadosAlunosFiltro(
+            reportData.filtros_aplicados?.alunos ?? reportData.filtros?.alunos ?? selectedAlunos
+          ),
+        });
+
+        drawReportInfoCard(doc, y, rows, {
+          title: REPORT_INFO_CARD_TITLE,
+          cardWidth,
+          cardX,
+          labelWidth: 48,
+          bodyFontSize: 9,
+          titleFontSize: 13,
+          rowH: 7,
+          maxValueLines: 0,
+          accentColor: primaryRgb,
+        });
       };
       await drawCover();
 

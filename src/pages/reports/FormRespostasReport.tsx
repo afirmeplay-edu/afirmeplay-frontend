@@ -38,6 +38,10 @@ import {
   paintLetterheadBackground,
   urlToPngAsset,
 } from '@/utils/pdfCityBranding';
+import {
+  drawReportInfoCard,
+  REPORT_INFO_CARD_TITLE,
+} from '@/services/reports/standardReportPdfLayout';
 
 interface State {
   id: string;
@@ -763,51 +767,26 @@ const FormRespostasReport = () => {
 
           const cardWidth = pageWidth - 80;
           const cardX = (pageWidth - cardWidth) / 2;
-          const cardHeight = 96;
-          const ACCENT_W = 4;
-          doc.setFillColor(250, 250, 250);
-          doc.rect(cardX, coverY, cardWidth, cardHeight, 'F');
-          doc.setFillColor(...primaryRgb);
-          doc.rect(cardX, coverY, ACCENT_W, cardHeight, 'F');
-          doc.setDrawColor(229, 231, 235);
-          doc.setLineWidth(0.4);
-          doc.rect(cardX, coverY, cardWidth, cardHeight, 'S');
-
-          let cardY = coverY + 12;
-          const cardContentCenterX = cardX + ACCENT_W + (cardWidth - ACCENT_W) / 2;
-          doc.setFont('helvetica', 'bold');
-          doc.setFontSize(13);
-          doc.setTextColor(...primaryRgb);
-          doc.text('INFORMAÇÕES DO RELATÓRIO', cardContentCenterX, cardY, { align: 'center' });
-          cardY += 6;
-          doc.setDrawColor(229, 231, 235);
-          doc.setLineWidth(0.3);
-          doc.line(cardX + ACCENT_W + 4, cardY, cardX + cardWidth - 4, cardY);
-          cardY += 8;
-
           const rows: Array<{ label: string; value: string }> = [
-            { label: 'MUNICÍPIO:', value: municipioName || 'N/A' },
-            { label: 'ESCOLA:', value: escolaName || 'N/A' },
-            { label: 'SÉRIE:', value: serieName || 'N/A' },
-            { label: 'FORMULÁRIO:', value: formTitle || 'N/A' },
-            { label: 'ALUNO:', value: alunoName || 'N/A' },
+            { label: 'MUNICÍPIO', value: municipioName || 'N/A' },
+            { label: 'ESCOLA', value: escolaName || 'N/A' },
+            { label: 'FORMULÁRIO', value: formTitle || 'N/A' },
           ];
-          if (turmaName) rows.splice(3, 0, { label: 'TURMA:', value: turmaName });
+          if (serieName) rows.push({ label: 'SÉRIE', value: serieName });
+          if (turmaName) rows.push({ label: 'TURMA', value: turmaName });
+          if (alunoName) rows.push({ label: 'ALUNO', value: alunoName });
 
-          const leftColX = cardX + ACCENT_W + 15;
-          const labelWidth = 50;
-          const valueMaxWidth = cardWidth - labelWidth - 30;
-          doc.setFontSize(9);
-          for (const row of rows) {
-            doc.setFont('helvetica', 'bold');
-            doc.setTextColor(...primaryRgb);
-            doc.text(row.label, leftColX, cardY);
-            doc.setFont('helvetica', 'normal');
-            doc.setTextColor(...textDark);
-            const lines = doc.splitTextToSize(row.value, valueMaxWidth);
-            doc.text(lines, leftColX + labelWidth, cardY);
-            cardY += Math.max(7, lines.length * 5);
-          }
+          drawReportInfoCard(doc, coverY, rows, {
+            title: REPORT_INFO_CARD_TITLE,
+            cardWidth,
+            cardX,
+            labelWidth: 50,
+            bodyFontSize: 9,
+            titleFontSize: 13,
+            rowH: 7,
+            maxValueLines: 0,
+            accentColor: primaryRgb,
+          });
         };
 
         const drawInternalHeader = (title: string): number => {
@@ -1077,50 +1056,28 @@ const FormRespostasReport = () => {
 
         const cardWidth = pageWidth - 80;
         const cardX = (pageWidth - cardWidth) / 2;
-        const cardHeight = 98;
-        const ACCENT_W = 4;
-        doc.setFillColor(250, 250, 250);
-        doc.rect(cardX, coverY, cardWidth, cardHeight, 'F');
-        doc.setFillColor(...primaryRgb);
-        doc.rect(cardX, coverY, ACCENT_W, cardHeight, 'F');
-        doc.setDrawColor(229, 231, 235);
-        doc.setLineWidth(0.4);
-        doc.rect(cardX, coverY, cardWidth, cardHeight, 'S');
-
-        let cardY = coverY + 12;
-        const cardContentCenterX = cardX + ACCENT_W + (cardWidth - ACCENT_W) / 2;
-        doc.setFont('helvetica', 'bold');
-        doc.setFontSize(13);
-        doc.setTextColor(...primaryRgb);
-        doc.text('INFORMAÇÕES DO RELATÓRIO', cardContentCenterX, cardY, { align: 'center' });
-        cardY += 6;
-        doc.setDrawColor(229, 231, 235);
-        doc.setLineWidth(0.3);
-        doc.line(cardX + ACCENT_W + 4, cardY, cardX + cardWidth - 4, cardY);
-        cardY += 8;
-
         const rows: Array<{ label: string; value: string }> = [
-          { label: 'MUNICÍPIO:', value: municipioName || 'N/A' },
-          { label: 'ESCOLA(S):', value: escolaNames || '—' },
-          { label: 'FORMULÁRIO:', value: formTitle || 'N/A' },
-          { label: 'SÉRIE(S):', value: serieNames || '—' },
-          { label: 'TURMA(S):', value: turmaNames || '—' },
-          { label: 'TOTAL RESPOSTAS:', value: String(reportData.totalRespostas ?? 0) },
+          { label: 'MUNICÍPIO', value: municipioName || 'N/A' },
+          { label: 'ESCOLA(S)', value: escolaNames || '—' },
+          { label: 'FORMULÁRIO', value: formTitle || 'N/A' },
         ];
-        const leftColX = cardX + ACCENT_W + 15;
-        const labelWidth = 54;
-        const valueMaxWidth = cardWidth - labelWidth - 30;
-        doc.setFontSize(9);
-        for (const row of rows) {
-          doc.setFont('helvetica', 'bold');
-          doc.setTextColor(...primaryRgb);
-          doc.text(row.label, leftColX, cardY);
-          doc.setFont('helvetica', 'normal');
-          doc.setTextColor(...textDark);
-          const lines = doc.splitTextToSize(row.value, valueMaxWidth);
-          doc.text(lines, leftColX + labelWidth, cardY);
-          cardY += Math.max(7, lines.length * 5);
+        if (serieNames) rows.push({ label: 'SÉRIE(S)', value: serieNames });
+        if (turmaNames) rows.push({ label: 'TURMA(S)', value: turmaNames });
+        if (reportData.totalRespostas != null) {
+          rows.push({ label: 'TOTAL RESPOSTAS', value: String(reportData.totalRespostas) });
         }
+
+        drawReportInfoCard(doc, coverY, rows, {
+          title: REPORT_INFO_CARD_TITLE,
+          cardWidth,
+          cardX,
+          labelWidth: 54,
+          bodyFontSize: 9,
+          titleFontSize: 13,
+          rowH: 7,
+          maxValueLines: 0,
+          accentColor: primaryRgb,
+        });
       };
 
       const drawInternalHeader = (title: string): number => {

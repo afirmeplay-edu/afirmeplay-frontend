@@ -32,7 +32,11 @@ import { getClassShiftLabel } from "@/lib/classShift";
 import { useAuth } from "@/context/authContext";
 import { BarChartComponent, DonutChartComponent } from "@/components/ui/charts";
 import { AlunosFiltroSelect, FilterComponentAnalise } from "@/components/filters";
-import { RESULTADOS_ALUNOS_FILTRO_PADRAO, type ResultadosAlunosFiltro } from "@/constants/resultadosAlunosFiltro";
+import {
+  RESULTADOS_ALUNOS_FILTRO_PADRAO,
+  labelResultadosAlunosFiltro,
+  type ResultadosAlunosFiltro,
+} from "@/constants/resultadosAlunosFiltro";
 import { getUserHierarchyContext, getRestrictionMessage, validateReportAccess, UserHierarchyContext, cityIdQueryParamForAdmin } from "@/utils/userHierarchy";
 import { normalizeRelatorioCompletoForAnaliseUI } from "@/utils/report/relatorioCompletoNormalize";
 import { generateRelatorioOrganizadoPdf } from "@/services/reports/analiseAvaliacoesPdf";
@@ -381,7 +385,9 @@ export default function AnaliseAvaliacoes({
     try {
       setIsGeneratingOrganizedPdf(true);
       const normalized = normalizeRelatorioCompletoForAnaliseUI(apiData);
-      await generateRelatorioOrganizadoPdf(normalized);
+      await generateRelatorioOrganizadoPdf(normalized, {
+        alunosLabel: labelResultadosAlunosFiltro(selectedAlunos),
+      });
       toast({
         title: "Relatório baixado",
         description: "O PDF Análise das avaliações foi salvo no seu dispositivo.",
@@ -566,13 +572,6 @@ export default function AnaliseAvaliacoes({
         </div>
       </div>
       )}
-
-      <p className="text-xs text-muted-foreground max-w-3xl">
-        Fonte: relatório institucional (<code className="text-xs">/reports/dados-json</code>).
-        Os números podem diferir de Resultados e do Relatório Geral (
-        <code className="text-xs">/evaluation-results/avaliacoes</code> e{" "}
-        <code className="text-xs">/relatorio-consolidado</code>).
-      </p>
 
       {/* Filtros */}
       <FilterComponentAnalise

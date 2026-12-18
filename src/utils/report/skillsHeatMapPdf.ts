@@ -7,6 +7,10 @@ import type {
 } from '@/services/evaluation/skillsMapApi';
 
 import { loadCityBrandingForReportPdf, urlToPngAsset } from '@/utils/pdfCityBranding';
+import {
+  drawReportInfoCard,
+  REPORT_INFO_CARD_TITLE,
+} from '@/services/reports/standardReportPdfLayout';
 
 import { getClassShiftLabel } from '@/lib/classShift';
 
@@ -32,6 +36,8 @@ export interface SkillsHeatMapPdfMeta {
   turma?: string;
   shift?: string;
   disciplina?: string;
+  /** Label do filtro de tipo de alunos, quando disponível. */
+  alunos?: string;
 }
 
 // ---------------------------------------------------------------------------
@@ -354,11 +360,11 @@ async function addCoverPage(
     if (municipio) {
       cardLines.push({ label: 'MUNICÍPIO', value: municipio });
     }
-    // Escopo: mostrar o que estiver selecionado (pode ser cumulativo)
     if (meta.escola?.trim()) cardLines.push({ label: 'ESCOLA', value: meta.escola.trim() });
     if (meta.serie?.trim()) cardLines.push({ label: 'SÉRIE', value: meta.serie.trim() });
     if (meta.turma?.trim()) cardLines.push({ label: 'TURMA', value: meta.turma.trim() });
     if (meta.shift?.trim()) cardLines.push({ label: 'TURNO', value: getClassShiftLabel(meta.shift) });
+    if (meta.alunos?.trim()) cardLines.push({ label: 'ALUNOS', value: meta.alunos.trim() });
     const disc =
       meta.disciplina?.trim() || coverOptions.skillDisciplinaFallback?.trim();
     if (disc) {
@@ -366,65 +372,29 @@ async function addCoverPage(
     }
   } else {
     if (meta.avaliacao) cardLines.push({ label: 'AVALIAÇÃO', value: meta.avaliacao });
-    if (meta.gabarito)  cardLines.push({ label: 'GABARITO',  value: meta.gabarito });
-    // Quando escola específica selecionada mostra escola; caso contrário mostra município
-    if (meta.escola) {
-      cardLines.push({ label: 'ESCOLA', value: meta.escola });
-    } else if (municipio) {
-      cardLines.push({ label: 'MUNICÍPIO', value: municipio });
-    }
-    if (meta.serie)      cardLines.push({ label: 'SÉRIE',      value: meta.serie });
-    if (meta.turma)      cardLines.push({ label: 'TURMA',      value: meta.turma });
+    if (meta.gabarito) cardLines.push({ label: 'GABARITO', value: meta.gabarito });
+    if (municipio) cardLines.push({ label: 'MUNICÍPIO', value: municipio });
+    if (meta.escola) cardLines.push({ label: 'ESCOLA', value: meta.escola });
+    if (meta.serie) cardLines.push({ label: 'SÉRIE', value: meta.serie });
+    if (meta.turma) cardLines.push({ label: 'TURMA', value: meta.turma });
     if (meta.shift?.trim()) cardLines.push({ label: 'TURNO', value: getClassShiftLabel(meta.shift) });
+    if (meta.alunos?.trim()) cardLines.push({ label: 'ALUNOS', value: meta.alunos.trim() });
     if (meta.disciplina) cardLines.push({ label: 'DISCIPLINA', value: meta.disciplina });
   }
   cardLines.push(...extraCardLines);
 
   const cardW = pageW - 80;
   const cardX = (pageW - cardW) / 2;
-  const rowH = 7;
-  const cardInnerH = cardLines.length * rowH + 28;
-  const cardH = Math.max(cardInnerH, 60);
-
-  doc.setFillColor(...C.bgLight);
-  doc.rect(cardX, y, cardW, cardH, 'F');
-  // Acento lateral
-  const ACCENT_W = 4;
-  doc.setFillColor(...C.primary);
-  doc.rect(cardX, y, ACCENT_W, cardH, 'F');
-  doc.setDrawColor(...C.borderLight);
-  doc.setLineWidth(0.4);
-  doc.rect(cardX, y, cardW, cardH, 'S');
-
-  let cy = y + 12;
-
-  // Título do card
-  doc.setFontSize(10);
-  doc.setFont('helvetica', 'bold');
-  doc.setTextColor(...C.primary);
-  const cardContentCenterX = cardX + ACCENT_W + (cardW - ACCENT_W) / 2;
-  doc.text('INFORMAÇÕES DO RELATÓRIO', cardContentCenterX, cy, { align: 'center' });
-  cy += 6;
-  doc.setDrawColor(...C.borderLight);
-  doc.setLineWidth(0.3);
-  doc.line(cardX + ACCENT_W + 4, cy, cardX + cardW - 4, cy);
-  cy += 9;
-
-  const labelX = cardX + ACCENT_W + 12;
-  const valueX = cardX + 68;
-  const maxValueW = cardW - 70;
-
-  doc.setFontSize(8.5);
-  for (const { label, value } of cardLines) {
-    doc.setFont('helvetica', 'bold');
-    doc.setTextColor(...C.primary);
-    doc.text(`${label}:`, labelX, cy);
-    doc.setFont('helvetica', 'normal');
-    doc.setTextColor(...C.textDark);
-    const vLines = doc.splitTextToSize(value, maxValueW) as string[];
-    doc.text(vLines, valueX, cy);
-    cy += Math.max(rowH, vLines.length * 5);
-  }
+  drawReportInfoCard(doc, y, cardLines, {
+    title: REPORT_INFO_CARD_TITLE,
+    cardWidth: cardW,
+    cardX,
+    labelWidth: 48,
+    bodyFontSize: 8.5,
+    titleFontSize: 10,
+    rowH: 7,
+    maxValueLines: 0,
+  });
 }
 
 // ---------------------------------------------------------------------------

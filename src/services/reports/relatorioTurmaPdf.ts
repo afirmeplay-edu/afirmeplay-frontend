@@ -187,16 +187,28 @@ export async function generateRelatorioTurmaPdf(params: {
 
   const instrumentosLabel = labels.avaliacoesLabel || 'Avaliações';
   const origem = labels.origem || 'Avaliação online';
+  const seriesUnicas = Array.from(
+    new Set(
+      escolas.flatMap((e) => e.turmas.map((t) => String(t.serie || '').trim()).filter(Boolean))
+    )
+  );
+  const seriesLabel =
+    seriesUnicas.length === 0
+      ? '—'
+      : seriesUnicas.length <= 4
+        ? seriesUnicas.join(', ')
+        : `${seriesUnicas.length} séries`;
   drawStandardReportCover(doc, {
     title: 'Relatório por turma',
     subtitle: labels.municipio,
     filterRows: [
-      ['Estado', labels.estado],
       ['Município', labels.municipio],
       ['Escolas', labels.escolas],
-      ['Origem', origem],
-      [instrumentosLabel, labels.avaliacoes],
+      ['Séries', seriesLabel],
       ['Alunos', labels.alunos],
+      [instrumentosLabel, labels.avaliacoes],
+      ['Estado', labels.estado],
+      ['Origem', origem],
     ],
     note: `Um bloco por escola: médias LP/MAT/geral, proficiência e detalhe por turma (${origem}). Itens separados de 1º e 2º ano são reunidos.`,
     branding,
