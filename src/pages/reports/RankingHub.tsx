@@ -1,18 +1,17 @@
 import { useEffect, useMemo, useState } from "react";
 import { Navigate, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient, useQueries } from "@tanstack/react-query";
-import { Calendar as CalendarIcon, Download, Filter, Loader2, RefreshCw, Trophy, Users } from "lucide-react";
+import { Download, Filter, Loader2, RefreshCw, Trophy, Users } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Calendar } from "@/components/ui/calendar";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { FormFiltersApiService } from "@/services/formFiltersApi";
 import { EvaluationResultsApiService, REPORT_ENTITY_TYPE_ANSWER_SHEET } from "@/services/evaluation/evaluationResultsApi";
 import { AlunosFiltroSelect } from "@/components/filters/AlunosFiltroSelect";
+import { ResultsPeriodMonthYearPicker } from "@/components/filters/ResultsPeriodMonthYearPicker";
 import { RESULTADOS_ALUNOS_FILTRO_PADRAO } from "@/constants/resultadosAlunosFiltro";
 import { RelatorioConsolidadoItensPicker } from "@/components/reports/relatorio-geral/RelatorioConsolidadoItensPicker";
 import { FormMultiSelect } from "@/components/ui/form-multi-select";
@@ -31,10 +30,9 @@ import { RankingTeachersPanel } from "@/components/ranking/RankingTeachersPanel"
 import RankingOverviewPanel from "@/components/ranking/RankingOverviewPanel";
 import RankingSchoolClassPanel from "@/components/ranking/RankingSchoolClassPanel";
 import { CLASS_SHIFT_OPTIONS } from "@/lib/classShift";
-import { cn } from "@/lib/utils";
 import { format, parse } from "date-fns";
 import { ptBR } from "date-fns/locale";
-import { RESULTS_MONTH_NAMES_PT, RESULTS_PERIOD_YEAR_MIN, getResultsPeriodYearMax, normalizeResultsPeriodYm } from "@/utils/resultsPeriod";
+import { normalizeResultsPeriodYm } from "@/utils/resultsPeriod";
 import { toUserFacingErrorMessage } from "@/utils/userFacingError";
 import { UI_MSG } from "@/constants/uiMessages";
 
@@ -43,15 +41,17 @@ type RankingEntityTab = "avaliacao" | "cartao";
 type FilterOption = { id: string; name: string };
 type RankingItemOption = { id: string; label: string };
 
+export type RankingHubFlow = "digital" | "cartao";
+
+type RankingHubProps = {
+  flow?: RankingHubFlow;
+  hidePageHeading?: boolean;
+};
+
 function resolveTab(value: string | null): RankingTab {
   if (value === "escola-turma") return "escola-turma";
   if (value === "professores") return "professores";
   return "visao-geral";
-}
-
-function resolveEntityTab(value: string | null): RankingEntityTab {
-  if (value === "cartao") return "cartao";
-  return "avaliacao";
 }
 
 function normalizeParam(value: string | null): string {
@@ -83,11 +83,14 @@ function getApiError(error: unknown, fallback: string): string {
   return maybe?.response?.data?.error || maybe?.response?.data?.details || maybe?.message || fallback;
 }
 
-export default function RankingHub() {
+export default function RankingHub({
+  flow = "digital",
+  hidePageHeading = false,
+}: RankingHubProps = {}) {
   const [searchParams, setSearchParams] = useSearchParams();
   const shouldRedirectToRankingGeral = searchParams.get("tipo") === "ranking-geral";
   const tab = resolveTab(searchParams.get("tipo"));
-  const rankingEntityTab = resolveEntityTab(searchParams.get("entidade"));
+  const rankingEntityTab: RankingEntityTab = flow === "cartao" ? "cartao" : "avaliacao";
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [estados, setEstados] = useState<FilterOption[]>([]);
@@ -97,13 +100,8 @@ export default function RankingHub() {
   const [turmas, setTurmas] = useState<FilterOption[]>([]);
   const [evaluationItems, setEvaluationItems] = useState<RankingItemOption[]>([]);
   const [answerSheetItems, setAnswerSheetItems] = useState<RankingItemOption[]>([]);
-  const [periodPickerOpen, setPeriodPickerOpen] = useState(false);
   const [selectedAlunos, setSelectedAlunos] = useState(RESULTADOS_ALUNOS_FILTRO_PADRAO);
   const [exportingPdf, setExportingPdf] = useState(false);
-  const [periodDraft, setPeriodDraft] = useState(() => {
-    const now = new Date();
-    return { y: now.getFullYear(), m: now.getMonth() };
-  });
   const [loadingFilters, setLoadingFilters] = useState({
     estados: false,
     municipios: false,
@@ -255,17 +253,6 @@ export default function RankingHub() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filters.evaluation_id, filters.answer_sheet_id]);
 
-  useEffect(() => {
-    if (filters.answer_sheet_id && rankingEntityTab !== "cartao") {
-      setEntityTab("cartao");
-      return;
-    }
-    if (filters.evaluation_id && rankingEntityTab !== "avaliacao") {
-      setEntityTab("avaliacao");
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filters.answer_sheet_id, filters.evaluation_id, rankingEntityTab]);
-
   const setFilters = (
     updates: Partial<
       Record<
@@ -350,23 +337,6 @@ export default function RankingHub() {
     }
     setSearchParams(next, { replace: true });
   };
-
-  const setEntityTab = (value: RankingEntityTab) => {
-    const next = new URLSearchParams(searchParams);
-    next.set("entidade", value);
-    setSearchParams(next, { replace: true });
-  };
-
-  useEffect(() => {
-    if (!periodPickerOpen) return;
-    if (normalizedSelectedPeriod !== "all") {
-      const [yy, mm] = normalizedSelectedPeriod.split("-").map(Number);
-      setPeriodDraft({ y: yy, m: mm - 1 });
-      return;
-    }
-    const now = new Date();
-    setPeriodDraft({ y: now.getFullYear(), m: now.getMonth() });
-  }, [periodPickerOpen, normalizedSelectedPeriod]);
 
   useEffect(() => {
     let cancelled = false;
@@ -813,13 +783,43 @@ export default function RankingHub() {
   }
 
   return (
-    <div className="w-full min-w-0 space-y-6 pb-8">
-      <header className="space-y-2">
+    <div className={hidePageHeading ? "w-full min-w-0 space-y-6" : "w-full min-w-0 space-y-6 pb-8"}>
+      {!hidePageHeading && (
+        <header className="space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight flex flex-wrap items-center gap-2 sm:gap-3">
+              <Trophy className="w-7 h-7 sm:w-8 sm:h-8 text-primary shrink-0" aria-hidden />
+              Relatório de ranking
+            </h1>
+            <Badge variant="outline" className="gap-1.5">
+              {rankingInitialLoading ? (
+                <>
+                  <Loader2 className="h-3 w-3 animate-spin" aria-hidden />
+                  Carregando...
+                </>
+              ) : (
+                `${currentCount ?? 0} registros`
+              )}
+            </Badge>
+          </div>
+          <p className="text-sm text-muted-foreground">
+            Visão geral, escola/turma e ranking de professores com os mesmos filtros.
+          </p>
+          <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+            <span>{recorteLabel || "Sem filtros municipais"}</span>
+            <span className="text-border">•</span>
+            <span className="capitalize">{periodoLabel}</span>
+          </div>
+        </header>
+      )}
+
+      {hidePageHeading ? (
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight flex flex-wrap items-center gap-2 sm:gap-3">
-            <Trophy className="w-7 h-7 sm:w-8 sm:h-8 text-primary shrink-0" aria-hidden />
-            Relatório de ranking
-          </h1>
+          <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+            <span>{recorteLabel || "Sem filtros municipais"}</span>
+            <span className="text-border">•</span>
+            <span className="capitalize">{periodoLabel}</span>
+          </div>
           <Badge variant="outline" className="gap-1.5">
             {rankingInitialLoading ? (
               <>
@@ -831,26 +831,7 @@ export default function RankingHub() {
             )}
           </Badge>
         </div>
-        <p className="text-sm text-muted-foreground">
-          Visão geral, escola/turma e ranking de professores com os mesmos filtros.
-        </p>
-        <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-          <span>{recorteLabel || "Sem filtros municipais"}</span>
-          <span className="text-border">•</span>
-          <span className="capitalize">{periodoLabel}</span>
-        </div>
-      </header>
-
-      <Tabs value={rankingEntityTab} onValueChange={(value) => setEntityTab(value as RankingEntityTab)} className="w-full">
-        <TabsList className="mb-0 w-full max-w-md">
-          <TabsTrigger value="avaliacao" className="flex-1">
-            Avaliação online
-          </TabsTrigger>
-          <TabsTrigger value="cartao" className="flex-1">
-            Cartão-resposta
-          </TabsTrigger>
-        </TabsList>
-      </Tabs>
+      ) : null}
 
       <Card>
         <CardHeader className="pb-3">
@@ -922,132 +903,13 @@ export default function RankingHub() {
 
           <div className="space-y-1.5">
             <Label>Período (mês/ano)</Label>
-            <Popover open={periodPickerOpen} onOpenChange={setPeriodPickerOpen}>
-              <PopoverTrigger asChild>
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={!filters.municipio}
-                  className={cn(
-                    "w-full justify-start text-left font-normal",
-                    normalizedSelectedPeriod === "all" && "text-muted-foreground"
-                  )}
-                >
-                  <CalendarIcon className="mr-2 h-4 w-4 shrink-0" />
-                  <span className="truncate">
-                    {periodCalendarSelected
-                      ? format(periodCalendarSelected, "MMMM 'de' yyyy", { locale: ptBR })
-                      : "Selecionar mês e ano"}
-                  </span>
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent
-                className="w-auto max-w-[min(100vw-1rem,20rem)] overflow-hidden border-border bg-popover p-0 text-popover-foreground shadow-lg"
-                align="start"
-              >
-                <div className="grid grid-cols-2 gap-2 border-b border-border px-3 pb-2 pt-3">
-                  <div className="min-w-0 space-y-1">
-                    <span className="text-xs font-medium text-muted-foreground">Mês</span>
-                    <Select
-                      value={String(periodDraft.m)}
-                      onValueChange={(v) => {
-                        const mi = parseInt(v, 10);
-                        const y = periodDraft.y;
-                        setPeriodDraft({ y, m: mi });
-                        const p = normalizeResultsPeriodYm(`${y}-${String(mi + 1).padStart(2, "0")}`);
-                        if (p !== "all") setFilters({ periodo: p });
-                      }}
-                    >
-                      <SelectTrigger className="h-9 w-full min-w-0">
-                        <SelectValue placeholder="Mês" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {RESULTS_MONTH_NAMES_PT.map((name, i) => (
-                          <SelectItem key={i} value={String(i)}>
-                            {name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="min-w-0 space-y-1">
-                    <span className="text-xs font-medium text-muted-foreground">Ano</span>
-                    <Select
-                      value={String(periodDraft.y)}
-                      onValueChange={(v) => {
-                        const y = parseInt(v, 10);
-                        const mi = periodDraft.m;
-                        setPeriodDraft({ y, m: mi });
-                        const p = normalizeResultsPeriodYm(`${y}-${String(mi + 1).padStart(2, "0")}`);
-                        if (p !== "all") setFilters({ periodo: p });
-                      }}
-                    >
-                      <SelectTrigger className="h-9 w-full min-w-0">
-                        <SelectValue placeholder="Ano" />
-                      </SelectTrigger>
-                      <SelectContent className="max-h-60">
-                        {Array.from(
-                          { length: getResultsPeriodYearMax() - RESULTS_PERIOD_YEAR_MIN + 1 },
-                          (_, i) => RESULTS_PERIOD_YEAR_MIN + i
-                        ).map((y) => (
-                          <SelectItem key={y} value={String(y)}>
-                            {y}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </div>
-                <Calendar
-                  mode="single"
-                  locale={ptBR}
-                  month={new Date(periodDraft.y, periodDraft.m, 1)}
-                  onMonthChange={(d) => {
-                    const y = d.getFullYear();
-                    const m = d.getMonth();
-                    setPeriodDraft({ y, m });
-                    const p = normalizeResultsPeriodYm(`${y}-${String(m + 1).padStart(2, "0")}`);
-                    if (p !== "all") setFilters({ periodo: p });
-                  }}
-                  selected={periodCalendarSelected}
-                  captionLayout="buttons"
-                  fromYear={RESULTS_PERIOD_YEAR_MIN}
-                  toYear={getResultsPeriodYearMax()}
-                  className="rounded-none border-0 bg-transparent p-0 text-popover-foreground shadow-none"
-                  onSelect={(date) => {
-                    if (!date) return;
-                    const y = date.getFullYear();
-                    const m = date.getMonth();
-                    setPeriodDraft({ y, m });
-                    const p = normalizeResultsPeriodYm(format(date, "yyyy-MM"));
-                    if (p !== "all") {
-                      setFilters({ periodo: p });
-                      setPeriodPickerOpen(false);
-                    }
-                  }}
-                  initialFocus
-                />
-                <div className="space-y-2 border-t border-border bg-muted/15 px-3 py-2.5 dark:bg-muted/25">
-                  <p className="text-center text-xs leading-snug text-muted-foreground">
-                    Altere mês ou ano nos seletores, use as setas do calendário ou toque em um dia para aplicar e
-                    fechar.
-                  </p>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="h-8 w-full text-muted-foreground hover:text-foreground"
-                    disabled={normalizedSelectedPeriod === "all"}
-                    onClick={() => {
-                      setFilters({ periodo: "" });
-                      setPeriodPickerOpen(false);
-                    }}
-                  >
-                    Limpar período
-                  </Button>
-                </div>
-              </PopoverContent>
-            </Popover>
+            <ResultsPeriodMonthYearPicker
+              value={normalizedSelectedPeriod}
+              onChange={(next) =>
+                setFilters({ periodo: next === "all" ? "" : next })
+              }
+              disabled={!filters.municipio}
+            />
           </div>
 
           {rankingEntityTab === "avaliacao" && selectedEvaluationIds.length > 0 ? (

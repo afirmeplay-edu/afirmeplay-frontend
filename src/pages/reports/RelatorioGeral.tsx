@@ -19,6 +19,7 @@ import {
 } from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
 import { AlunosFiltroSelect } from '@/components/filters/AlunosFiltroSelect';
+import { ResultsPeriodMonthYearPicker } from '@/components/filters/ResultsPeriodMonthYearPicker';
 import { RESULTADOS_ALUNOS_FILTRO_PADRAO } from '@/constants/resultadosAlunosFiltro';
 import { UI_MSG } from '@/constants/uiMessages';
 import { RelatorioConsolidadoItensPicker } from '@/components/reports/relatorio-geral/RelatorioConsolidadoItensPicker';
@@ -581,16 +582,11 @@ export default function RelatorioGeral({ flow, hidePageHeading = false }: Relato
             </div>
 
             <div className="space-y-2">
-              <label className="text-sm font-medium">
-                Período (opcional)
-              </label>
-              <Input
-                type="month"
-                value={selectedPeriodo}
-                onChange={(e) => handlePeriodoChange(e.target.value)}
+              <ResultsPeriodMonthYearPicker
+                label="Período (opcional)"
+                value={selectedPeriodo || 'all'}
+                onChange={(next) => handlePeriodoChange(next === 'all' ? '' : next)}
                 disabled={selectedMunicipio === 'all' || loadingItens}
-                placeholder="Selecione mês/ano"
-                className="h-10"
               />
               <p className="text-xs text-muted-foreground">
                 Restringe apenas a lista de {instrumentLabel.toLowerCase()} disponíveis. Os números do

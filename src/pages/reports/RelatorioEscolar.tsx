@@ -52,7 +52,7 @@ import {
 } from "@/services/reports/standardReportPdfLayout";
 import { RelatorioCompleto } from "@/types/evaluation-results";
 import { useAuth } from "@/context/authContext";
-import { FilterComponentAnalise, ResultsPeriodMonthYearPicker, InstrumentPickerField } from "@/components/filters";
+import { ResultsPeriodMonthYearPicker, InstrumentPickerField } from "@/components/filters";
 import { AlunosFiltroSelect } from "@/components/filters/AlunosFiltroSelect";
 import {
   buildPickerContextLines,
@@ -61,6 +61,7 @@ import {
 } from "@/components/filters/instrumentPickerHelpers";
 import { normalizeResultsPeriodYm } from "@/utils/resultsPeriod";
 import { getUserHierarchyContext, getRestrictionMessage, validateReportAccess, UserHierarchyContext, cityIdQueryParamForAdmin } from "@/utils/userHierarchy";
+import { useReportHierarchyFilters } from "@/hooks/useReportHierarchyFilters";
 import {
   normAggKey,
   filterInstitutionalRankingRowsByRoleAccess,
@@ -1125,6 +1126,267 @@ export interface RelatorioEscolarProps {
   hidePageHeading?: boolean;
 }
 
+/** Card de filtros digitais — hook isolado para não disputar loading com o fluxo cartão (asOpcoes). */
+function RelatorioEscolarDigitalFiltersCard({
+  selectedState,
+  selectedMunicipality,
+  selectedSchool,
+  selectedEvaluation,
+  selectedPeriod,
+  selectedAreaType,
+  selectedAlunos,
+  isLoadingFilters,
+  onLoadingChange,
+  onStateChange,
+  onMunicipalityChange,
+  onSchoolChange,
+  onEvaluationChange,
+  onPeriodChange,
+  onAreaTypeChange,
+  onAlunosChange,
+  onSchoolInfoChange,
+  userRole,
+  canSelectState,
+  canSelectMunicipality,
+  canSelectSchool,
+  fallbackSchools,
+  reportEntityType,
+  adminCityIdQuery,
+  showAreaTypeFilterUi,
+}: {
+  selectedState: string;
+  selectedMunicipality: string;
+  selectedSchool: string;
+  selectedEvaluation: string;
+  selectedPeriod: string;
+  selectedAreaType: string;
+  selectedAlunos: ResultadosAlunosFiltro;
+  isLoadingFilters: boolean;
+  onLoadingChange: (loading: boolean) => void;
+  onStateChange: (state: string) => void;
+  onMunicipalityChange: (municipality: string) => void;
+  onSchoolChange: (school: string) => void;
+  onEvaluationChange: (evaluation: string) => void;
+  onPeriodChange: (period: string) => void;
+  onAreaTypeChange: (value: string) => void;
+  onAlunosChange: (value: ResultadosAlunosFiltro) => void;
+  onSchoolInfoChange: (school: { id: string; name: string } | null) => void;
+  userRole?: string;
+  canSelectState: boolean;
+  canSelectMunicipality: boolean;
+  canSelectSchool: boolean;
+  fallbackSchools: Array<{ id: string; name: string; municipalityId?: string }>;
+  reportEntityType?: typeof REPORT_ENTITY_TYPE_ANSWER_SHEET;
+  adminCityIdQuery?: string;
+  showAreaTypeFilterUi: boolean;
+}) {
+  const hierarchyFilters = useReportHierarchyFilters({
+    selectedState,
+    selectedMunicipality,
+    selectedSchool,
+    selectedEvaluation,
+    selectedPeriod,
+    onMunicipalityChange,
+    onSchoolChange,
+    onEvaluationChange,
+    isLoadingFilters,
+    onLoadingChange,
+    userRole,
+    canSelectState,
+    canSelectMunicipality,
+    canSelectSchool,
+    fallbackSchools,
+    loadSchoolsAfterEvaluation: true,
+    reportEntityType,
+    adminCityIdQuery,
+    showAreaTypeFilter: true,
+    selectedAreaType,
+  });
+
+  return (
+    <Card className="overflow-visible">
+      <CardHeader className="pb-3">
+        <CardTitle className="text-base flex items-center gap-2">
+          <Filter className="h-4 w-4" />
+          Filtros
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-4 overflow-visible">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="space-y-2">
+            <label className="text-sm font-medium flex items-center gap-2">
+              Estado
+              {!canSelectState && (
+                <Badge variant="secondary" className="text-xs">Pré-selecionado</Badge>
+              )}
+            </label>
+            <Select
+              value={selectedState}
+              onValueChange={onStateChange}
+              disabled={isLoadingFilters || !canSelectState}
+            >
+              <SelectTrigger className="w-full min-w-0">
+                <SelectValue placeholder="Selecione o estado" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Todos</SelectItem>
+                {hierarchyFilters.statesForSelect.map((state) => (
+                  <SelectItem key={state.id} value={state.id}>
+                    {state.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="space-y-2">
+            <label className="text-sm font-medium flex items-center gap-2">
+              Município
+              {!canSelectMunicipality && (
+                <Badge variant="secondary" className="text-xs">Pré-selecionado</Badge>
+              )}
+            </label>
+            <Select
+              value={selectedMunicipality}
+              onValueChange={onMunicipalityChange}
+              disabled={isLoadingFilters || selectedState === "all" || !canSelectMunicipality}
+            >
+              <SelectTrigger className="w-full min-w-0">
+                <SelectValue placeholder="Selecione o município" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Todos</SelectItem>
+                {hierarchyFilters.municipalitiesForSelect.map((municipality) => (
+                  <SelectItem key={municipality.id} value={municipality.id}>
+                    {municipality.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <ResultsPeriodMonthYearPicker
+            value={selectedPeriod}
+            onChange={onPeriodChange}
+            disabled={isLoadingFilters || selectedMunicipality === "all"}
+          />
+        </div>
+
+        <div className="grid grid-cols-1 gap-4">
+          <InstrumentPickerField
+            label={hierarchyFilters.evaluationFilterLabel}
+            value={selectedEvaluation}
+            onChange={onEvaluationChange}
+            items={hierarchyFilters.evaluationPickerItems}
+            modalItems={hierarchyFilters.modalEvaluationPickerItems}
+            seriesOptions={hierarchyFilters.evaluationSeriesOptions}
+            disabled={hierarchyFilters.evaluationPickerDisabled}
+            loading={isLoadingFilters && !hierarchyFilters.modalPickerLoading}
+            modalLoading={hierarchyFilters.modalPickerLoading}
+            placeholder={hierarchyFilters.evaluationPlaceholder}
+            modalTitle={
+              hierarchyFilters.isAnswerSheetReport
+                ? "Selecionar cartão resposta"
+                : "Selecionar avaliação"
+            }
+            allowAll
+            allLabel="Todas"
+            contextLines={hierarchyFilters.evaluationPickerContextLines}
+            contextRequiredMessage="Selecione estado e município nos filtros antes de escolher."
+            emptyMessage={
+              hierarchyFilters.isAnswerSheetReport
+                ? "Nenhum cartão resposta encontrado."
+                : "Nenhuma avaliação encontrada."
+            }
+            onModalOpen={() => void hierarchyFilters.fetchEvaluations(undefined, true)}
+            onModalFiltersChange={(filters) =>
+              void hierarchyFilters.fetchEvaluations(filters, true)
+            }
+          />
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {showAreaTypeFilterUi && (
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Tipo de área</label>
+              <Select
+                value={selectedAreaType}
+                onValueChange={(value) => {
+                  onAreaTypeChange(value);
+                  onSchoolChange("all");
+                  onSchoolInfoChange(null);
+                }}
+                disabled={
+                  isLoadingFilters ||
+                  selectedMunicipality === "all" ||
+                  selectedEvaluation === "all"
+                }
+              >
+                <SelectTrigger className="w-full min-w-0">
+                  <SelectValue placeholder="Todas" />
+                </SelectTrigger>
+                <SelectContent>
+                  {AREA_TYPE_FILTER_OPTIONS.map((option) => (
+                    <SelectItem key={option.value} value={option.value}>
+                      {option.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+
+          <div className="space-y-2">
+            <label className="text-sm font-medium flex items-center gap-2">
+              Escola
+              {!canSelectSchool && (
+                <Badge variant="secondary" className="text-xs">Pré-selecionado</Badge>
+              )}
+            </label>
+            <Select
+              value={selectedSchool}
+              onValueChange={(schoolId) => {
+                onSchoolChange(schoolId);
+                if (schoolId === "all") {
+                  onSchoolInfoChange(null);
+                } else {
+                  const school = hierarchyFilters.schoolsForSelect.find((s) => s.id === schoolId);
+                  onSchoolInfoChange(
+                    school ? { id: school.id, name: school.name } : { id: schoolId, name: schoolId }
+                  );
+                }
+              }}
+              disabled={hierarchyFilters.schoolSelectDisabled || !canSelectSchool}
+            >
+              <SelectTrigger className="w-full min-w-0">
+                <SelectValue placeholder="Selecione a escola" />
+              </SelectTrigger>
+              <SelectContent>
+                {!hierarchyFilters.mustSelectSpecificSchool && (
+                  <SelectItem value="all">Todas</SelectItem>
+                )}
+                {hierarchyFilters.schoolsForSelect.map((school) => (
+                  <SelectItem key={school.id} value={school.id}>
+                    {school.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="space-y-2">
+            <AlunosFiltroSelect
+              value={selectedAlunos}
+              onChange={onAlunosChange}
+              disabled={isLoadingFilters}
+            />
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
 export default function RelatorioEscolar({
   reportAnswerSheet: reportAnswerSheetProp = false,
   answerSheetsResultadosAgregados = false,
@@ -1281,12 +1543,18 @@ export default function RelatorioEscolar({
   const aiAnaliseErrorTitle = readTrimmedString(aiAnaliseObject?.error);
   const hasAiAnaliseContent = !!(aiAnaliseObject && Object.keys(aiAnaliseObject).length > 0);
 
+  const canSelectState = userHierarchyContext?.restrictions.canSelectState ?? true;
+  const canSelectMunicipality = userHierarchyContext?.restrictions.canSelectMunicipality ?? true;
+  const canSelectSchool = userHierarchyContext?.restrictions.canSelectSchool ?? true;
+  const showAreaTypeFilterUi = canFilterByAreaType(user?.role);
+
   const handleStateChange = useCallback((stateId: string) => {
     if (stateId === selectedState) return;
 
     setSelectedState(stateId);
     setSelectedMunicipality('all');
     setSelectedSchool('all');
+    setSelectedSchoolInfo(null);
     setSelectedEvaluation('all');
     setApiData(null);
   }, [selectedState]);
@@ -1296,9 +1564,29 @@ export default function RelatorioEscolar({
 
     setSelectedMunicipality(municipalityId);
     setSelectedSchool('all');
+    setSelectedSchoolInfo(null);
     setSelectedEvaluation('all');
     setApiData(null);
   }, [selectedMunicipality]);
+
+  const handleSchoolChange = useCallback((schoolId: string) => {
+    if (schoolId !== selectedSchool) {
+      setApiData(null);
+    }
+    setSelectedSchool(schoolId);
+  }, [selectedSchool]);
+
+  const handleEvaluationChange = useCallback((evaluationId: string) => {
+    if (evaluationId !== selectedEvaluation) {
+      setApiData(null);
+    }
+    setSelectedEvaluation(evaluationId);
+  }, [selectedEvaluation]);
+
+  const handlePeriodChange = useCallback((period: string) => {
+    setSelectedPeriod(period);
+    setApiData(null);
+  }, []);
 
   const fallbackSchools = useMemo(() => {
     const uniqueSchools = new Map<string, { id: string; name: string; municipalityId?: string }>();
@@ -1579,8 +1867,6 @@ export default function RelatorioEscolar({
     [pendingStudents]
   );
 
-  // Estados dos dados dos filtros (movidos para FilterComponentAnalise)
-
   // Verificar se o usuário tem permissão
   useEffect(() => {
     if (user && !['admin', 'professor', 'diretor', 'coordenador', 'tecadm'].includes(user.role)) {
@@ -1659,7 +1945,6 @@ export default function RelatorioEscolar({
     loadUserHierarchy();
   }, [user?.id, user?.role, toast]);
 
-  // Inicialização e carregamento de filtros movido para FilterComponentAnalise
   useEffect(() => {
     const initializeData = async () => {
       try {
@@ -5339,17 +5624,14 @@ export default function RelatorioEscolar({
       {/* Filtros */}
       {isAnswerSheetAgregados ? (
         <Card className="overflow-visible">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Filter className="h-5 w-5" />
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base flex items-center gap-2">
+              <Filter className="h-4 w-4" />
               Filtros
             </CardTitle>
-            <CardDescription>
-              Estado, município e cartão resposta são obrigatórios.
-            </CardDescription>
           </CardHeader>
-          <CardContent className="overflow-visible">
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-4 w-full min-w-0">
+          <CardContent className="space-y-4 overflow-visible">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               <div className="space-y-2">
                 <label className="text-sm font-medium">Estado</label>
                 <Select value={asEstado} onValueChange={setAsEstadoAndReset} disabled={isLoadingFilters}>
@@ -5390,6 +5672,9 @@ export default function RelatorioEscolar({
                 }}
                 disabled={isLoadingFilters || asMunicipio === 'all'}
               />
+            </div>
+
+            <div className="grid grid-cols-1 gap-4">
               <InstrumentPickerField
                 label="Cartão resposta"
                 value={asGabarito}
@@ -5434,7 +5719,10 @@ export default function RelatorioEscolar({
                 onModalOpen={() => void fetchPickerGabaritos()}
                 onModalFiltersChange={(filters) => void fetchPickerGabaritos(filters)}
               />
-              {canFilterByAreaType(user?.role) && (
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {showAreaTypeFilterUi && (
                 <div className="space-y-2">
                   <label className="text-sm font-medium">Tipo de área</label>
                   <Select
@@ -5520,60 +5808,43 @@ export default function RelatorioEscolar({
                   </SelectContent>
                 </Select>
               </div>
-              <AlunosFiltroSelect
-                value={selectedAlunos}
-                onChange={handleAlunosChange}
-                disabled={isLoadingFilters}
-              />
+              <div className="space-y-2">
+                <AlunosFiltroSelect
+                  value={selectedAlunos}
+                  onChange={handleAlunosChange}
+                  disabled={isLoadingFilters}
+                />
+              </div>
             </div>
           </CardContent>
         </Card>
       ) : (
-        <FilterComponentAnalise
+        <RelatorioEscolarDigitalFiltersCard
           selectedState={selectedState}
           selectedMunicipality={selectedMunicipality}
           selectedSchool={selectedSchool}
           selectedEvaluation={selectedEvaluation}
-          onStateChange={handleStateChange}
-          onMunicipalityChange={handleMunicipalityChange}
-          onSchoolChange={(schoolId) => {
-            if (schoolId !== selectedSchool) {
-              setApiData(null);
-            }
-            setSelectedSchool(schoolId);
-          }}
-          onSchoolSelectDetail={setSelectedSchoolInfo}
-          onEvaluationChange={(evaluationId) => {
-            if (evaluationId !== selectedEvaluation) {
-              setApiData(null);
-            }
-            setSelectedEvaluation(evaluationId);
-          }}
+          selectedPeriod={selectedPeriod}
+          selectedAreaType={selectedAreaType}
+          selectedAlunos={selectedAlunos}
           isLoadingFilters={isLoadingFilters}
           onLoadingChange={setIsLoadingFilters}
-          adminCityIdQuery={adminCityIdQuery}
-          userRole={user?.role}
-          showAreaTypeFilter
-          selectedAreaType={selectedAreaType}
+          onStateChange={handleStateChange}
+          onMunicipalityChange={handleMunicipalityChange}
+          onSchoolChange={handleSchoolChange}
+          onEvaluationChange={handleEvaluationChange}
+          onPeriodChange={handlePeriodChange}
           onAreaTypeChange={setSelectedAreaType}
-          canSelectState={userHierarchyContext?.restrictions.canSelectState}
-          canSelectMunicipality={userHierarchyContext?.restrictions.canSelectMunicipality}
-          canSelectSchool={userHierarchyContext?.restrictions.canSelectSchool}
+          onAlunosChange={handleAlunosChange}
+          onSchoolInfoChange={setSelectedSchoolInfo}
+          userRole={user?.role}
+          canSelectState={canSelectState}
+          canSelectMunicipality={canSelectMunicipality}
+          canSelectSchool={canSelectSchool}
           fallbackSchools={fallbackSchools}
-          loadSchoolsAfterEvaluation={true}
           reportEntityType={reportEntityTypeParam}
-          selectedPeriod={selectedPeriod}
-          onPeriodChange={(p) => {
-            setSelectedPeriod(p);
-            setApiData(null);
-          }}
-          extraFilters={
-            <AlunosFiltroSelect
-              value={selectedAlunos}
-              onChange={handleAlunosChange}
-              disabled={isLoadingFilters}
-            />
-          }
+          adminCityIdQuery={adminCityIdQuery}
+          showAreaTypeFilterUi={showAreaTypeFilterUi}
         />
       )}
 

@@ -1,17 +1,16 @@
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { Calendar as CalendarIcon, Download, Filter, Loader2, Medal, RefreshCw } from "lucide-react";
+import { Download, Filter, Loader2, Medal, RefreshCw } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Calendar } from "@/components/ui/calendar";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { FormFiltersApiService } from "@/services/formFiltersApi";
 import { EvaluationResultsApiService } from "@/services/evaluation/evaluationResultsApi";
 import { AlunosFiltroSelect } from "@/components/filters/AlunosFiltroSelect";
+import { ResultsPeriodMonthYearPicker } from "@/components/filters/ResultsPeriodMonthYearPicker";
 import { RESULTADOS_ALUNOS_FILTRO_PADRAO } from "@/constants/resultadosAlunosFiltro";
 import { RelatorioConsolidadoItensPicker } from "@/components/reports/relatorio-geral/RelatorioConsolidadoItensPicker";
 import {
@@ -22,14 +21,7 @@ import { generateConsolidatedGeneralRankingPdf } from "@/services/reports/rankin
 import { useToast } from "@/hooks/use-toast";
 import ConsolidatedGeneralRankingPanel from "@/components/ranking/ConsolidatedGeneralRankingPanel";
 import { CLASS_SHIFT_OPTIONS } from "@/lib/classShift";
-import { format, parse } from "date-fns";
-import { ptBR } from "date-fns/locale";
-import {
-  RESULTS_MONTH_NAMES_PT,
-  RESULTS_PERIOD_YEAR_MIN,
-  getResultsPeriodYearMax,
-  normalizeResultsPeriodYm,
-} from "@/utils/resultsPeriod";
+import { normalizeResultsPeriodYm } from "@/utils/resultsPeriod";
 import { toUserFacingErrorMessage } from "@/utils/userFacingError";
 import { UI_MSG } from "@/constants/uiMessages";
 
@@ -68,12 +60,7 @@ export default function RankingGeral() {
   const [series, setSeries] = useState<FilterOption[]>([]);
   const [turmas, setTurmas] = useState<FilterOption[]>([]);
   const [evaluationItems, setEvaluationItems] = useState<RankingItemOption[]>([]);
-  const [periodPickerOpen, setPeriodPickerOpen] = useState(false);
   const [selectedAlunos, setSelectedAlunos] = useState(RESULTADOS_ALUNOS_FILTRO_PADRAO);
-  const [periodDraft, setPeriodDraft] = useState(() => {
-    const now = new Date();
-    return { y: now.getFullYear(), m: now.getMonth() };
-  });
   const [loadingFilters, setLoadingFilters] = useState({
     estados: false,
     municipios: false,
@@ -137,21 +124,6 @@ export default function RankingGeral() {
     () => (filters.periodo ? normalizeResultsPeriodYm(filters.periodo) : "all"),
     [filters.periodo]
   );
-  const periodCalendarSelected = useMemo(() => {
-    if (normalizedSelectedPeriod === "all") return undefined;
-    return parse(`${normalizedSelectedPeriod}-01`, "yyyy-MM-dd", new Date());
-  }, [normalizedSelectedPeriod]);
-
-  useEffect(() => {
-    if (!periodPickerOpen) return;
-    if (normalizedSelectedPeriod !== "all") {
-      const [yy, mm] = normalizedSelectedPeriod.split("-").map(Number);
-      setPeriodDraft({ y: yy, m: mm - 1 });
-      return;
-    }
-    const now = new Date();
-    setPeriodDraft({ y: now.getFullYear(), m: now.getMonth() });
-  }, [periodPickerOpen, normalizedSelectedPeriod]);
 
   useEffect(() => {
     let cancelled = false;
@@ -505,87 +477,16 @@ export default function RankingGeral() {
 
           <div className="space-y-1.5">
             <Label>Período</Label>
-            <Popover open={periodPickerOpen} onOpenChange={setPeriodPickerOpen}>
-              <PopoverTrigger asChild>
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="h-10 w-full justify-start font-normal"
-                  disabled={!filters.municipio}
-                >
-                  <CalendarIcon className="mr-2 h-4 w-4" />
-                  {normalizedSelectedPeriod !== "all" && periodCalendarSelected
-                    ? format(periodCalendarSelected, "MMMM 'de' yyyy", { locale: ptBR })
-                    : "Todos os períodos"}
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent className="w-auto p-3" align="start">
-                <div className="space-y-3">
-                  <div className="flex items-center gap-2">
-                    <Select
-                      value={String(periodDraft.y)}
-                      onValueChange={(value) => setPeriodDraft((d) => ({ ...d, y: Number(value) }))}
-                    >
-                      <SelectTrigger className="h-8 w-[100px]">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {Array.from(
-                          { length: getResultsPeriodYearMax() - RESULTS_PERIOD_YEAR_MIN + 1 },
-                          (_, i) => RESULTS_PERIOD_YEAR_MIN + i
-                        )
-                          .reverse()
-                          .map((year) => (
-                            <SelectItem key={year} value={String(year)}>
-                              {year}
-                            </SelectItem>
-                          ))}
-                      </SelectContent>
-                    </Select>
-                    <Select
-                      value={String(periodDraft.m)}
-                      onValueChange={(value) => setPeriodDraft((d) => ({ ...d, m: Number(value) }))}
-                    >
-                      <SelectTrigger className="h-8 w-[140px]">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {RESULTS_MONTH_NAMES_PT.map((name, idx) => (
-                          <SelectItem key={name} value={String(idx)}>
-                            {name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <Calendar
-                    mode="single"
-                    month={new Date(periodDraft.y, periodDraft.m, 1)}
-                    onMonthChange={(date) => setPeriodDraft({ y: date.getFullYear(), m: date.getMonth() })}
-                    selected={periodCalendarSelected}
-                    onSelect={(date) => {
-                      if (!date) return;
-                      const ym = format(date, "yyyy-MM");
-                      setFilters({ periodo: ym }, ["evaluation_id", "evaluation_ids", "page"]);
-                      setPeriodPickerOpen(false);
-                    }}
-                  />
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="h-8 w-full text-muted-foreground hover:text-foreground"
-                    disabled={normalizedSelectedPeriod === "all"}
-                    onClick={() => {
-                      setFilters({ periodo: "" }, ["evaluation_id", "evaluation_ids", "page"]);
-                      setPeriodPickerOpen(false);
-                    }}
-                  >
-                    Limpar período
-                  </Button>
-                </div>
-              </PopoverContent>
-            </Popover>
+            <ResultsPeriodMonthYearPicker
+              value={normalizedSelectedPeriod}
+              onChange={(next) =>
+                setFilters(
+                  { periodo: next === "all" ? "" : next },
+                  ["evaluation_id", "evaluation_ids", "page"]
+                )
+              }
+              disabled={!filters.municipio}
+            />
           </div>
 
           <AlunosFiltroSelect value={selectedAlunos} onChange={setSelectedAlunos} />

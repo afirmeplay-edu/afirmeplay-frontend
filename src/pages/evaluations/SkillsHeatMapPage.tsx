@@ -807,9 +807,19 @@ function AnalysisCard({
   );
 }
 
-export default function SkillsHeatMapPage() {
+export type SkillsHeatMapFlow = 'digital' | 'cartao';
+
+type SkillsHeatMapPageProps = {
+  flow?: SkillsHeatMapFlow;
+  hidePageHeading?: boolean;
+};
+
+export default function SkillsHeatMapPage({
+  flow = 'digital',
+  hidePageHeading = false,
+}: SkillsHeatMapPageProps = {}) {
   const { toast } = useToast();
-  const [tab, setTab] = useState<'online' | 'cartao'>('online');
+  const tab: 'online' | 'cartao' = flow === 'cartao' ? 'cartao' : 'online';
 
   const [selectedPeriod, setSelectedPeriod] = useState('all');
   const periodoYm = useMemo(() => {
@@ -1030,10 +1040,12 @@ export default function SkillsHeatMapPage() {
   }, [toast, periodoYm]);
 
   useEffect(() => {
+    if (tab !== 'online') return;
     loadOnlineEstados();
-  }, [loadOnlineEstados]);
+  }, [loadOnlineEstados, tab]);
 
   useEffect(() => {
+    if (tab !== 'online') return;
     if (oEstado === 'all') {
       setOMunicipios([]);
       return;
@@ -1052,9 +1064,10 @@ export default function SkillsHeatMapPage() {
         setLoadingFilters(false);
       }
     })();
-  }, [oEstado, periodoYm]);
+  }, [oEstado, periodoYm, tab]);
 
   useEffect(() => {
+    if (tab !== 'online') return;
     if (oEstado === 'all' || oMunicipio === 'all') {
       setOAvaliacoes([]);
       return;
@@ -1074,9 +1087,10 @@ export default function SkillsHeatMapPage() {
         setLoadingFilters(false);
       }
     })();
-  }, [oEstado, oMunicipio, periodoYm]);
+  }, [oEstado, oMunicipio, periodoYm, tab]);
 
   useEffect(() => {
+    if (tab !== 'online') return;
     if (oEstado === 'all' || oMunicipio === 'all' || oAvaliacao === 'all') {
       setOEscolas([]);
       return;
@@ -1097,9 +1111,10 @@ export default function SkillsHeatMapPage() {
         setLoadingFilters(false);
       }
     })();
-  }, [oEstado, oMunicipio, oAvaliacao, periodoYm]);
+  }, [oEstado, oMunicipio, oAvaliacao, periodoYm, tab]);
 
   useEffect(() => {
+    if (tab !== 'online') return;
     if (oEstado === 'all' || oMunicipio === 'all' || oAvaliacao === 'all') {
       setOSeries([]);
       return;
@@ -1121,9 +1136,10 @@ export default function SkillsHeatMapPage() {
         setLoadingFilters(false);
       }
     })();
-  }, [oEstado, oMunicipio, oAvaliacao, oEscola, periodoYm]);
+  }, [oEstado, oMunicipio, oAvaliacao, oEscola, periodoYm, tab]);
 
   useEffect(() => {
+    if (tab !== 'online') return;
     if (oEstado === 'all' || oMunicipio === 'all' || oAvaliacao === 'all' || oSerie === 'all') {
       setOTurmas([]);
       return;
@@ -1146,7 +1162,7 @@ export default function SkillsHeatMapPage() {
         setLoadingFilters(false);
       }
     })();
-  }, [oEstado, oMunicipio, oAvaliacao, oEscola, oSerie, periodoYm]);
+  }, [oEstado, oMunicipio, oAvaliacao, oEscola, oSerie, periodoYm, tab]);
 
   const loadCartaoEstados = useCallback(async () => {
     try {
@@ -1163,10 +1179,12 @@ export default function SkillsHeatMapPage() {
   }, [toast, periodoYm]);
 
   useEffect(() => {
+    if (tab !== 'cartao') return;
     loadCartaoEstados();
-  }, [loadCartaoEstados]);
+  }, [loadCartaoEstados, tab]);
 
   useEffect(() => {
+    if (tab !== 'cartao') return;
     if (cEstado === 'all') {
       setCMunicipios([]);
       return;
@@ -1185,9 +1203,10 @@ export default function SkillsHeatMapPage() {
         setLoadingFilters(false);
       }
     })();
-  }, [cEstado, periodoYm]);
+  }, [cEstado, periodoYm, tab]);
 
   useEffect(() => {
+    if (tab !== 'cartao') return;
     if (cEstado === 'all' || cMunicipio === 'all') {
       setCGabaritos([]);
       return;
@@ -1207,9 +1226,10 @@ export default function SkillsHeatMapPage() {
         setLoadingFilters(false);
       }
     })();
-  }, [cEstado, cMunicipio, periodoYm]);
+  }, [cEstado, cMunicipio, periodoYm, tab]);
 
   useEffect(() => {
+    if (tab !== 'cartao') return;
     if (cEstado === 'all' || cMunicipio === 'all' || cGabarito === 'all') {
       setCEscolas([]);
       return;
@@ -1230,9 +1250,10 @@ export default function SkillsHeatMapPage() {
         setLoadingFilters(false);
       }
     })();
-  }, [cEstado, cMunicipio, cGabarito, periodoYm]);
+  }, [cEstado, cMunicipio, cGabarito, periodoYm, tab]);
 
   useEffect(() => {
+    if (tab !== 'cartao') return;
     if (cEstado === 'all' || cMunicipio === 'all' || cGabarito === 'all') {
       setCSeries([]);
       return;
@@ -1254,9 +1275,10 @@ export default function SkillsHeatMapPage() {
         setLoadingFilters(false);
       }
     })();
-  }, [cEstado, cMunicipio, cGabarito, cEscola, periodoYm]);
+  }, [cEstado, cMunicipio, cGabarito, cEscola, periodoYm, tab]);
 
   useEffect(() => {
+    if (tab !== 'cartao') return;
     if (cEstado === 'all' || cMunicipio === 'all' || cGabarito === 'all' || cSerie === 'all') {
       setCTurmas([]);
       return;
@@ -1279,7 +1301,7 @@ export default function SkillsHeatMapPage() {
         setLoadingFilters(false);
       }
     })();
-  }, [cEstado, cMunicipio, cGabarito, cEscola, cSerie, periodoYm]);
+  }, [cEstado, cMunicipio, cGabarito, cEscola, cSerie, periodoYm, tab]);
 
   const canLoadOnlineMap =
     oEstado !== 'all' &&
@@ -1711,21 +1733,23 @@ export default function SkillsHeatMapPage() {
   };
 
   return (
-    <div className="container max-w-[1400px] py-6 space-y-6">
-      <div className="flex flex-wrap items-center gap-3">
-        <Thermometer className="h-8 w-8 text-primary" aria-hidden />
-        <div>
-          <div className="space-y-1.5">
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight flex flex-wrap items-center gap-2 sm:gap-3">
-              <Thermometer className="w-7 h-7 sm:w-8 sm:h-8 text-primary shrink-0" />
-              Mapa de habilidades
-            </h1>
-            <p className="text-muted-foreground text-sm sm:text-base">
-              Desempenho por habilidade em faixas de acertos; clique em uma habilidade para ver detalhes e listas de acertos e erros (apenas participantes).
-            </p>
+    <div className={hidePageHeading ? 'w-full min-w-0 space-y-6' : 'container max-w-[1400px] py-6 space-y-6'}>
+      {!hidePageHeading && (
+        <div className="flex flex-wrap items-center gap-3">
+          <Thermometer className="h-8 w-8 text-primary" aria-hidden />
+          <div>
+            <div className="space-y-1.5">
+              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight flex flex-wrap items-center gap-2 sm:gap-3">
+                <Thermometer className="w-7 h-7 sm:w-8 sm:h-8 text-primary shrink-0" />
+                Mapa de habilidades
+              </h1>
+              <p className="text-muted-foreground text-sm sm:text-base">
+                Desempenho por habilidade em faixas de acertos; clique em uma habilidade para ver detalhes e listas de acertos e erros (apenas participantes).
+              </p>
+            </div>
           </div>
         </div>
-      </div>
+      )}
 
       <ResultsPeriodMonthYearPicker
         value={selectedPeriod}
@@ -1733,43 +1757,39 @@ export default function SkillsHeatMapPage() {
         disabled={loadingFilters}
       />
 
-      <Tabs value={tab} onValueChange={(v) => setTab(v as 'online' | 'cartao')}>
-        <div className="flex w-full min-w-0 flex-row flex-wrap items-center justify-between gap-3">
-          <TabsList className="min-h-0 min-w-0 flex-1 basis-[min(100%,28rem)] justify-start">
-            <TabsTrigger value="online">Avaliação online</TabsTrigger>
-            <TabsTrigger value="cartao">Cartão-resposta</TabsTrigger>
-          </TabsList>
-          <div className="flex shrink-0 flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={handlePdfGeral}
-              disabled={
-                loadingMap ||
-                (tab === 'online' ? !mapOnline : !mapCartao)
-              }
-              className="gap-2"
-            >
-              <FileDown className="h-4 w-4" />
-              PDF geral
-            </Button>
-            <Button
-              type="button"
-              onClick={() => (tab === 'online' ? void loadOnlineMap() : void loadCartaoMap())}
-              disabled={
-                loadingMap ||
-                loadingFilters ||
-                (tab === 'online' ? !canLoadOnlineMap : !canLoadCartaoMap)
-              }
-              className="gap-2"
-            >
-              {loadingMap ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
-              Atualizar mapa
-            </Button>
-          </div>
+      <div className="flex w-full min-w-0 flex-row flex-wrap items-center justify-end gap-3">
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={handlePdfGeral}
+            disabled={
+              loadingMap ||
+              (tab === 'online' ? !mapOnline : !mapCartao)
+            }
+            className="gap-2"
+          >
+            <FileDown className="h-4 w-4" />
+            PDF geral
+          </Button>
+          <Button
+            type="button"
+            onClick={() => (tab === 'online' ? void loadOnlineMap() : void loadCartaoMap())}
+            disabled={
+              loadingMap ||
+              loadingFilters ||
+              (tab === 'online' ? !canLoadOnlineMap : !canLoadCartaoMap)
+            }
+            className="gap-2"
+          >
+            {loadingMap ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
+            Atualizar mapa
+          </Button>
         </div>
+      </div>
 
-        <TabsContent value="online" className="space-y-4">
+      {tab === 'online' ? (
+        <div className="space-y-4">
           <Card>
             <CardHeader className="pb-2">
               <CardTitle className="text-base">Filtros</CardTitle>
@@ -1965,9 +1985,9 @@ export default function SkillsHeatMapPage() {
                 habilidadesMapa={mapOnline.habilidades}
               />
             )}
-        </TabsContent>
-
-        <TabsContent value="cartao" className="space-y-4">
+        </div>
+      ) : (
+        <div className="space-y-4">
           <Card>
             <CardHeader className="pb-2">
               <CardTitle className="text-base">Filtros</CardTitle>
@@ -2166,8 +2186,8 @@ export default function SkillsHeatMapPage() {
                 habilidadesMapa={mapCartao.habilidades}
               />
             )}
-        </TabsContent>
-      </Tabs>
+        </div>
+      )}
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="max-w-2xl max-h-[90vh] flex flex-col gap-0 overflow-hidden p-0">
