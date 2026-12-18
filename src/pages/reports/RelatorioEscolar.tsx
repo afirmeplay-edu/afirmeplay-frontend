@@ -63,11 +63,9 @@ import {
 } from "@/utils/evaluation/institutionalRankingRoleFilter";
 import { cn } from "@/lib/utils";
 import {
+  getProficiencyLevel,
   getProficiencyLevelLabel,
-  getProficiencyTableInfo,
-  PROFICIENCY_TABLES,
   ProficiencyLevel,
-  type ProficiencyTable,
 } from "@/components/evaluations/results/utils/proficiency";
 import { descricoesNiveisEscolares, aplicarSerieNaDescricao, type NivelDescricao } from "@/lib/relatorioEscolarDescricoesNiveis";
 import { api } from "@/lib/api";
@@ -826,87 +824,28 @@ const getProficiencyLevelForAggregatedData = (
   grade?: string,
   course?: string
 ): ProficiencyLevel => {
-  if (proficiency === null || proficiency === undefined || isNaN(proficiency)) {
-    return 'abaixo_do_basico';
-  }
-
-  // Inferir curso da grade se não fornecido
-  let inferredCourse = course;
-  if (!inferredCourse && grade) {
-    const gradeLower = grade.toLowerCase();
-    if (
-      gradeLower.includes('6') ||
-      gradeLower.includes('7') ||
-      gradeLower.includes('8') ||
-      gradeLower.includes('9') ||
-      gradeLower.includes('em') ||
-      gradeLower.includes('médio') ||
-      gradeLower.includes('medio')
-    ) {
-      inferredCourse = 'Anos Finais';
-    } else {
-      inferredCourse = 'Anos Iniciais';
-    }
-  }
-
-  // Usar getProficiencyTableInfo com undefined como subject para usar tabela geral
-  // Passar course como terceiro parâmetro (mesmo que não seja usado atualmente, pode ser útil no futuro)
-  const tableInfo = getProficiencyTableInfo(grade, undefined, inferredCourse);
-  const table = tableInfo.table;
-  
-  if (proficiency <= table.abaixo_do_basico.max) return 'abaixo_do_basico';
-  if (proficiency <= table.basico.max) return 'basico';
-  if (proficiency <= table.adequado.max) return 'adequado';
-  return 'avancado';
+  return getProficiencyLevel(proficiency, grade, undefined, course);
 };
 
 /**
- * Nível a partir da média de proficiência exibida — alinhado ao relatório escolar digital (SAEB)
- * e à rota `resultados_detalhados`: usa faixas de Anos Finais quando o contexto é SAEB (6º–EM),
- * senão a tabela de Anos Iniciais por série.
+ * Nível da média de proficiência exibida, pela tabela única
+ * (`EvaluationCalculator.CLASSIFICATION_CONFIG`).
  */
 const getProficiencyLevelAggregadoCartaoOuRelatorio = (
   proficiency: number,
   apiData: NovaRespostaAPI | null,
   serieLinha?: string
 ): ProficiencyLevel => {
-  if (proficiency === null || proficiency === undefined || Number.isNaN(Number(proficiency))) {
-    return "abaixo_do_basico";
-  }
-  const p = Number(proficiency);
-  const curso = inferirCursoFromApiData(apiData);
-  const cursoL = curso.toLowerCase();
-
   const serieFocal =
     (serieLinha && String(serieLinha).trim() && String(serieLinha).trim() !== "—"
       ? String(serieLinha).trim()
       : undefined) ?? inferirSerieParaDescricao(apiData);
-
-  const isIniciaisExplicit =
-    cursoL.includes("anos iniciais") ||
-    cursoL.includes("educação infantil") ||
-    cursoL.includes("educacao infantil") ||
-    cursoL.includes("eja");
-
-  const serieNorm = normalizeText(serieFocal || "");
-  const looksFinaisOuMedio =
-    serieNorm.includes("6") ||
-    serieNorm.includes("7") ||
-    serieNorm.includes("8") ||
-    serieNorm.includes("9") ||
-    serieNorm.includes("medio") ||
-    serieNorm.includes("médio") ||
-    serieNorm.includes("ensino medio");
-
-  let table: ProficiencyTable = PROFICIENCY_TABLES.ANOS_FINAIS_TODAS;
-  if (isIniciaisExplicit && !looksFinaisOuMedio) {
-    table = getProficiencyTableInfo(serieFocal, undefined, curso).table;
-  }
-
-  if (p <= table.abaixo_do_basico.max) return "abaixo_do_basico";
-  if (p <= table.basico.max) return "basico";
-  if (p <= table.adequado.max) return "adequado";
-  return "avancado";
+  return getProficiencyLevel(
+    Number(proficiency),
+    serieFocal,
+    undefined,
+    inferirCursoFromApiData(apiData)
+  );
 };
 
 type TabelaDetalhadaRelatorio = NonNullable<NovaRespostaAPI["tabela_detalhada"]>;
