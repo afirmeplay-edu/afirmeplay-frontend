@@ -12,6 +12,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Plus, Trash2 } from "lucide-react";
 import { api } from "@/lib/api";
+import { SKILL_MATRIZES } from "@/lib/skillMatriz";
 
 interface SkillRow {
   id: string;
@@ -19,6 +20,7 @@ interface SkillRow {
   description: string;
   subjectId: string;
   gradeId: string;
+  matriz: string;
 }
 
 export interface AddSkillsBatchModalProps {
@@ -41,7 +43,7 @@ const AddSkillsBatchModal = ({
   defaultGradeId,
 }: AddSkillsBatchModalProps) => {
   const [rows, setRows] = useState<SkillRow[]>(() => [
-    { id: crypto.randomUUID(), code: "", description: "", subjectId: defaultSubjectId || "", gradeId: defaultGradeId || "" },
+    { id: crypto.randomUUID(), code: "", description: "", subjectId: defaultSubjectId || "", gradeId: defaultGradeId || "", matriz: "" },
   ]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -49,7 +51,7 @@ const AddSkillsBatchModal = ({
 
   const resetForm = () => {
     setRows([
-      { id: crypto.randomUUID(), code: "", description: "", subjectId: defaultSubjectId || "", gradeId: defaultGradeId || "" },
+      { id: crypto.randomUUID(), code: "", description: "", subjectId: defaultSubjectId || "", gradeId: defaultGradeId || "", matriz: "" },
     ]);
     setError(null);
     setBatchErrors([]);
@@ -63,7 +65,7 @@ const AddSkillsBatchModal = ({
   const addRow = () => {
     setRows((prev) => [
       ...prev,
-      { id: crypto.randomUUID(), code: "", description: "", subjectId: defaultSubjectId || "", gradeId: defaultGradeId || "" },
+      { id: crypto.randomUUID(), code: "", description: "", subjectId: defaultSubjectId || "", gradeId: defaultGradeId || "", matriz: "" },
     ]);
   };
 
@@ -88,6 +90,7 @@ const AddSkillsBatchModal = ({
         description: r.description.trim(),
         subject_id: r.subjectId || undefined,
         grade_id: r.gradeId || undefined,
+        matriz: r.matriz || undefined,
       }))
       .filter((s) => s.code || s.description);
 
@@ -99,10 +102,11 @@ const AddSkillsBatchModal = ({
 
     setLoading(true);
     try {
-      const payload = validSkills.map(({ code, description, subject_id, grade_id }) => {
+      const payload = validSkills.map(({ code, description, subject_id, grade_id, matriz }) => {
         const item: Record<string, string> = { code, description };
         if (subject_id) item.subject_id = subject_id;
         if (grade_id) item.grade_id = grade_id;
+        if (matriz) item.matriz = matriz;
         return item;
       });
 
@@ -143,7 +147,7 @@ const AddSkillsBatchModal = ({
 
   return (
     <Dialog open={open} onOpenChange={handleClose}>
-      <DialogContent className="max-w-3xl max-h-[90vh] flex flex-col p-0">
+      <DialogContent className="max-w-5xl max-h-[90vh] flex flex-col p-0">
         <DialogHeader className="p-4 pb-2 shrink-0">
           <DialogTitle>Adicionar habilidades em lote</DialogTitle>
         </DialogHeader>
@@ -152,7 +156,7 @@ const AddSkillsBatchModal = ({
           <div className="px-4 overflow-y-auto flex-1">
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <Label>Código * / Descrição * / Disciplina / Série</Label>
+                <Label>Código * / Descrição * / Disciplina / Série / Matriz</Label>
                 <Button type="button" variant="outline" size="sm" onClick={addRow}>
                   <Plus className="h-4 w-4 mr-1" />
                   Adicionar linha
@@ -198,6 +202,20 @@ const AddSkillsBatchModal = ({
                         <SelectItem value="none">—</SelectItem>
                         {grades.map((g) => (
                           <SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <Select
+                      value={row.matriz || "none"}
+                      onValueChange={(v) => updateRow(row.id, "matriz", v === "none" ? "" : v)}
+                    >
+                      <SelectTrigger className="w-[130px] shrink-0">
+                        <SelectValue placeholder="Matriz" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="none">—</SelectItem>
+                        {SKILL_MATRIZES.map((item) => (
+                          <SelectItem key={item} value={item}>{item}</SelectItem>
                         ))}
                       </SelectContent>
                     </Select>

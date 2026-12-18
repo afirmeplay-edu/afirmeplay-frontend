@@ -63,6 +63,7 @@ const RelatoriosRelatorioGeralHub = React.lazy(() => import("@/pages/reports/Rel
 const RelatoriosResultadosHub = React.lazy(() => import("@/pages/reports/RelatoriosResultadosHub"));
 const RankingHub = React.lazy(() => import("@/pages/reports/RankingHub"));
 const RankingGeral = React.lazy(() => import("@/pages/reports/RankingGeral"));
+const RankingMunicipal = React.lazy(() => import("@/pages/reports/RankingMunicipal"));
 const RelatoriosParticipacaoHub = React.lazy(() => import("@/pages/reports/RelatoriosParticipacaoHub"));
 const RelatorioComparativo = React.lazy(() => import("@/pages/reports/RelatorioComparativo"));
 const LogisticaAvaliacao = React.lazy(() => import("@/pages/logistics/LogisticaAvaliacao"));
@@ -543,6 +544,16 @@ const App = () => {
               />
               <Route path="/app/relatorios/ranking" element={<PrivateRoute><RankingHub /></PrivateRoute>} />
               <Route path="/app/relatorios/ranking-geral" element={<PrivateRoute><RankingGeral /></PrivateRoute>} />
+              <Route
+                path="/app/relatorios/ranking-municipal"
+                element={
+                  <PrivateRoute>
+                    <RoleRoute allowed={["admin", "tecadm"]}>
+                      <RankingMunicipal />
+                    </RoleRoute>
+                  </PrivateRoute>
+                }
+              />
               <Route path="/app/relatorios/participacao" element={<PrivateRoute><RelatoriosParticipacaoHub /></PrivateRoute>} />
               <Route path="/app/relatorios/comparativo" element={<PrivateRoute><RelatorioComparativo /></PrivateRoute>} />
               <Route path="/app/relatorios/tempo-prova" element={<PrivateRoute><RelatorioTempoProva /></PrivateRoute>} />
