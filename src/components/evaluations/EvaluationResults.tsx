@@ -35,8 +35,8 @@ import {
   proficiencyColors,
   proficiencyLabels,
   calculateProficiency,
-  getProficiencyTableInfo
 } from "@/types/evaluation-results";
+import { getProficiencyLevel as classifyProficiencyLevel } from "@/components/evaluations/results/utils/proficiency";
 
 import { useParams } from "react-router-dom";
 import { EvaluationResultsApiService } from "@/services/evaluation/evaluationResultsApi";
@@ -204,15 +204,8 @@ export default function EvaluationResults({ onBack }: EvaluationResultsProps) {
   };
 
   // ✅ NOVO: Função para determinar nível de proficiência baseado nas tabelas oficiais
-  const getProficiencyLevel = (proficiency: number, grade?: string, subject?: string): ProficiencyLevel => {
-    const tableInfo = getProficiencyTableInfo(grade, subject);
-    const table = tableInfo.table;
-    
-    if (proficiency <= table.abaixo_do_basico.max) return 'abaixo_do_basico';
-    if (proficiency <= table.basico.max) return 'basico';
-    if (proficiency <= table.adequado.max) return 'adequado';
-    return 'avancado';
-  };
+  const getProficiencyLevel = (proficiency: number, grade?: string, subject?: string): ProficiencyLevel =>
+    classifyProficiencyLevel(proficiency, grade, subject);
 
   const handleExportPDF = async () => {
     try {

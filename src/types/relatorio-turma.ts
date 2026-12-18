@@ -15,6 +15,8 @@ export type RelatorioTurmaLinha = {
   notaGeral: number | null;
   proficiencia: number | null;
   nivel: RelatorioTurmaNivelLabel | null;
+  /** Curso da avaliação (Anos Iniciais, Anos Finais…). Só para classificar a média. */
+  courseName?: string;
 };
 
 /** Um bloco por escola no relatório (tela + PDF). */
