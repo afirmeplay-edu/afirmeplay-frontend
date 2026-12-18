@@ -19,7 +19,10 @@ import {
 } from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
 import { AlunosFiltroSelect } from '@/components/filters/AlunosFiltroSelect';
-import { RESULTADOS_ALUNOS_FILTRO_PADRAO } from '@/constants/resultadosAlunosFiltro';
+import {
+  RESULTADOS_ALUNOS_FILTRO_PADRAO,
+  labelResultadosAlunosFiltro,
+} from '@/constants/resultadosAlunosFiltro';
 import { UI_MSG } from '@/constants/uiMessages';
 import { RelatorioConsolidadoItensPicker } from '@/components/reports/relatorio-geral/RelatorioConsolidadoItensPicker';
 import type { RelatorioConsolidadoItemOption } from '@/components/reports/relatorio-geral/RelatorioConsolidadoItensModal';
@@ -449,6 +452,7 @@ export default function RelatorioGeral({ flow, hidePageHeading = false }: Relato
         cityId: selectedMunicipio,
         scopeLabel: pdfScopeLabel,
         tituloAvaliacao,
+        alunosLabel: isCartao ? undefined : labelResultadosAlunosFiltro(selectedAlunos),
         professores,
         professoresAviso: professoresAviso,
       });

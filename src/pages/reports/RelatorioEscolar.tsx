@@ -42,9 +42,15 @@ import {
 } from "@/services/evaluation/evaluationResultsApi";
 import {
   RESULTADOS_ALUNOS_FILTRO_PADRAO,
+  labelResultadosAlunosFiltro,
   readResultadosAlunosFiltroSalvo,
   type ResultadosAlunosFiltro,
 } from "@/constants/resultadosAlunosFiltro";
+import {
+  buildCoverIdentificationRows,
+  drawCoverIdentificationBlock,
+  measureCoverIdentificationBlock,
+} from "@/services/reports/coverIdentificationBlock";
 import { RelatorioCompleto } from "@/types/evaluation-results";
 import { useAuth } from "@/context/authContext";
 import { FilterComponentAnalise, ResultsPeriodMonthYearPicker, InstrumentPickerField } from "@/components/filters";
@@ -3449,20 +3455,85 @@ export default function RelatorioEscolar({
 
         y += 20;
 
-        // Card de informações (padrão Evoluções)
+        // Card de informações — altura medida após quebra (sem cortar texto)
         const cardWidth = pageWidth - 80;
         const cardX = (pageWidth - cardWidth) / 2;
         const ACCENT_W = 4;
-
-        let estimatedCardHeight = 60;
-        estimatedCardHeight += 7; // avaliação
-        estimatedCardHeight += 7; // município
-        estimatedCardHeight += (!isMunicipalView || escolaFromApi) ? 12 : 0;
-        estimatedCardHeight += serieFromApi ? 7 : 0;
-        estimatedCardHeight += turnoFromFilter ? 7 : 0;
+        const inset = 15;
+        const labelWidth = 50;
+        const valueMaxWidth = cardWidth - ACCENT_W - inset - labelWidth - 12;
         const dataAplicacao = apiData.estatisticas_gerais?.data_aplicacao;
-        estimatedCardHeight += dataAplicacao ? 7 : 0;
-        const cardHeight = Math.max(estimatedCardHeight, 100);
+
+        const escolaNomeResolvido =
+          escolaFromApi ||
+          selectedSchoolInfo?.name ||
+          apiData.estatisticas_gerais?.escola ||
+          "";
+        const escolasCover =
+          isMunicipalView && !escolaNomeResolvido
+            ? ("all" as const)
+            : escolaNomeResolvido
+              ? [String(escolaNomeResolvido)]
+              : ("all" as const);
+
+        let serieCover: string[] | "all";
+        if (isAnswerSheetAgregados) {
+          if (asSerie !== "all") {
+            const serieOpt = (asOpcoes.series ?? []).find((s) => s.id === asSerie);
+            serieCover = [asNorm(serieOpt ?? { id: asSerie, nome: String(serieFromApi || asSerie) })];
+          } else if (serieFromApi) {
+            serieCover = [String(serieFromApi)];
+          } else {
+            serieCover = "all";
+          }
+        } else if (serieFromApi) {
+          serieCover = [String(serieFromApi)];
+        } else {
+          serieCover = "all";
+        }
+
+        let turmaCover: string[] | "all";
+        if (isAnswerSheetAgregados) {
+          if (asTurma !== "all") {
+            const turmaOpt = (asOpcoes.turmas ?? []).find((t) => t.id === asTurma);
+            turmaCover = [asNorm(turmaOpt ?? { id: asTurma })];
+          } else {
+            turmaCover = "all";
+          }
+        } else {
+          turmaCover = "all";
+        }
+
+        const extraRows: Array<[string, string]> = [
+          ["Tipo de área", areaTypeFilterLabel(selectedAreaType)],
+        ];
+        if (turnoFromFilter) extraRows.push(["Turno", turnoFromFilter]);
+        if (dataAplicacao) {
+          extraRows.push(["Data", new Date(dataAplicacao).toLocaleDateString("pt-BR")]);
+        }
+
+        const idRows = buildCoverIdentificationRows({
+          municipio: municipalityName || undefined,
+          escolas: escolasCover,
+          series: serieCover,
+          turmas: turmaCover,
+          avaliacoes: evaluationTitle ? [evaluationTitle] : undefined,
+          avaliacaoLabel: reportAnswerSheet ? "Cartão resposta" : "Avaliação",
+          alunos: labelResultadosAlunosFiltro(selectedAlunos),
+          extraRows,
+        });
+
+        const titleBlockH = 20;
+        const maxContentH = Math.max(40, pageHeight - y - titleBlockH - 24);
+        const measured = measureCoverIdentificationBlock({
+          doc,
+          valueMaxWidth,
+          rows: idRows,
+          fontSize: 9.5,
+          minFontSize: 7,
+          maxHeight: maxContentH,
+        });
+        const cardHeight = titleBlockH + measured.contentHeight + 8;
 
         doc.setFillColor(...COLORS.bgLight);
         doc.rect(cardX, y, cardWidth, cardHeight, 'F');
@@ -3485,87 +3556,16 @@ export default function RelatorioEscolar({
         doc.line(cardX + ACCENT_W + 4, cardY, cardX + cardWidth - 4, cardY);
         cardY += 8;
 
-        doc.setFontSize(9);
-        doc.setFont('helvetica', 'normal');
-        const leftColX = cardX + ACCENT_W + 15;
-        const labelWidth = 50;
-        const valueMaxWidth = cardWidth - labelWidth - 30;
-
-        // AVALIAÇÃO
-        doc.setFont('helvetica', 'bold');
-        doc.setTextColor(...COLORS.primary);
-        doc.text(reportAnswerSheet ? 'CARTÃO RESPOSTA:' : 'AVALIAÇÃO:', leftColX, cardY);
-        doc.setFont('helvetica', 'normal');
-        doc.setTextColor(...COLORS.textDark);
-        const avaliacaoText = evaluationTitle || 'N/A';
-        const avaliacaoLines = doc.splitTextToSize(avaliacaoText, valueMaxWidth);
-        doc.text(avaliacaoLines, leftColX + labelWidth, cardY);
-        cardY += Math.max(7, avaliacaoLines.length * 5);
-
-        // MUNICÍPIO
-        doc.setFont('helvetica', 'bold');
-        doc.setTextColor(...COLORS.primary);
-        doc.text('MUNICÍPIO:', leftColX, cardY);
-        doc.setFont('helvetica', 'normal');
-        doc.setTextColor(...COLORS.textDark);
-        doc.text(municipalityName || 'N/A', leftColX + labelWidth, cardY);
-        cardY += 7;
-
-        // ESCOLA
-        if (!isMunicipalView || escolaFromApi) {
-          doc.setFont('helvetica', 'bold');
-          doc.setTextColor(...COLORS.primary);
-          doc.text('ESCOLA:', leftColX, cardY);
-          doc.setFont('helvetica', 'normal');
-          doc.setTextColor(...COLORS.textDark);
-          const escolaText =
-            escolaFromApi ||
-            selectedSchoolInfo?.name ||
-            apiData.estatisticas_gerais?.escola ||
-            'Escola Selecionada';
-          const escolaLines = doc.splitTextToSize(String(escolaText).toUpperCase(), valueMaxWidth);
-          doc.text(escolaLines, leftColX + labelWidth, cardY);
-          cardY += Math.max(7, escolaLines.length * 5);
-        }
-        doc.setFont('helvetica', 'bold');
-        doc.setTextColor(...COLORS.primary);
-        doc.text('TIPO DE ÁREA:', leftColX, cardY);
-        doc.setFont('helvetica', 'normal');
-        doc.setTextColor(...COLORS.textDark);
-        doc.text(areaTypeFilterLabel(selectedAreaType).toUpperCase(), leftColX + labelWidth, cardY);
-        cardY += 7;
-
-        // SÉRIE
-        if (serieFromApi) {
-          doc.setFont('helvetica', 'bold');
-          doc.setTextColor(...COLORS.primary);
-          doc.text('SÉRIE:', leftColX, cardY);
-          doc.setFont('helvetica', 'normal');
-          doc.setTextColor(...COLORS.textDark);
-          doc.text(String(serieFromApi).toUpperCase(), leftColX + labelWidth, cardY);
-          cardY += 7;
-        }
-
-        if (turnoFromFilter) {
-          doc.setFont('helvetica', 'bold');
-          doc.setTextColor(...COLORS.primary);
-          doc.text('TURNO:', leftColX, cardY);
-          doc.setFont('helvetica', 'normal');
-          doc.setTextColor(...COLORS.textDark);
-          doc.text(turnoFromFilter.toUpperCase(), leftColX + labelWidth, cardY);
-          cardY += 7;
-        }
-
-        // DATA
-        if (dataAplicacao) {
-          doc.setFont('helvetica', 'bold');
-          doc.setTextColor(...COLORS.primary);
-          doc.text('DATA:', leftColX, cardY);
-          doc.setFont('helvetica', 'normal');
-          doc.setTextColor(...COLORS.textDark);
-          doc.text(new Date(dataAplicacao).toLocaleDateString('pt-BR'), leftColX + labelWidth, cardY);
-          cardY += 7;
-        }
+        const leftColX = cardX + ACCENT_W + inset;
+        drawCoverIdentificationBlock({
+          doc,
+          labelX: leftColX,
+          valueX: leftColX + labelWidth,
+          startY: cardY,
+          measured,
+          labelColor: COLORS.primary,
+          valueColor: COLORS.textDark,
+        });
       };
 
       // Função auxiliar: Adicionar cabeçalho institucional

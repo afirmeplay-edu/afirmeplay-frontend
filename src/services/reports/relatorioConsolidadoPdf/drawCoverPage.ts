@@ -1,6 +1,12 @@
 import type { jsPDF } from 'jspdf';
 import type { PdfImageAsset } from '@/utils/pdfCityBranding';
 import { drawMunicipalLogoTopCenter } from '@/utils/pdfCityBranding';
+import {
+  formatCoverClassValue,
+  formatCoverEvaluationValue,
+  formatCoverSchoolValue,
+  formatCoverSeriesValue,
+} from '@/services/reports/coverIdentificationBlock';
 import { sanitizePdfText } from './pdfText';
 
 /** Paleta alinhada aos relatórios institucionais do projeto. */
@@ -26,6 +32,10 @@ export type RelatorioConsolidadoCoverScope = {
   escolas: string[];
   /** Séries do consolidado. */
   series: string[];
+  /** "all" = todas as turmas (sem filtro de turma neste relatório). */
+  turmas?: string[] | 'all';
+  /** Label do filtro Alunos, se aplicável. */
+  alunosLabel?: string;
 };
 
 export type RelatorioConsolidadoCoverParams = {
@@ -41,19 +51,6 @@ export type RelatorioConsolidadoCoverParams = {
 
 function formatCoverUpper(value: string): string {
   return value.trim().toLocaleUpperCase('pt-BR');
-}
-
-function joinPtList(items: string[], maxItems = 8): string {
-  const list = items.map((s) => s.trim()).filter(Boolean);
-  if (list.length === 0) return '—';
-  if (list.length <= maxItems) {
-    if (list.length === 1) return list[0];
-    if (list.length === 2) return `${list[0]} e ${list[1]}`;
-    return `${list.slice(0, -1).join(', ')} e ${list[list.length - 1]}`;
-  }
-  const shown = list.slice(0, maxItems);
-  const rest = list.length - maxItems;
-  return `${shown.join(', ')} e +${rest}`;
 }
 
 function drawDecorativeArcs(doc: jsPDF, pageW: number, pageH: number): void {
@@ -96,17 +93,41 @@ function drawLogoCard(
   return y + cardH + 10;
 }
 
-function buildScopeRows(scope: RelatorioConsolidadoCoverScope): Array<{ label: string; value: string }> {
+type ScopeCompactFlags = {
+  /** Troca a lista de avaliações por "N avaliações selecionadas". */
+  avaliacoesAsCount?: boolean;
+  /** Troca a lista de escolas por "N escolas selecionadas". */
+  escolasAsCount?: boolean;
+};
+
+/**
+ * Linhas do bloco ESCOPO.
+ * Limites de nomes = legado joinPtList: avaliações até 6, escolas até 10 (rede) / 6 (escola), séries até 12.
+ */
+function buildScopeRows(
+  scope: RelatorioConsolidadoCoverScope,
+  compact: ScopeCompactFlags = {}
+): Array<{ label: string; value: string }> {
   const rows: Array<{ label: string; value: string }> = [];
 
   if (scope.tituloAvaliacao) {
     rows.push({ label: 'Título', value: scope.tituloAvaliacao });
   }
 
-  rows.push({
-    label: scope.avaliacoes.length > 1 ? 'Avaliações' : 'Avaliação',
-    value: joinPtList(scope.avaliacoes, 6),
-  });
+  const avaliacoesValue = compact.avaliacoesAsCount
+    ? scope.avaliacoes.length > 0
+      ? `${scope.avaliacoes.length} avaliações selecionadas`
+      : undefined
+    : formatCoverEvaluationValue(scope.avaliacoes, {
+        maxNames: 6,
+        whenOverMax: 'list',
+      });
+  if (avaliacoesValue) {
+    rows.push({
+      label: scope.avaliacoes.length > 1 || compact.avaliacoesAsCount ? 'Avaliações' : 'Avaliação',
+      value: avaliacoesValue,
+    });
+  }
 
   if (scope.municipioNome) {
     rows.push({ label: 'Município', value: scope.municipioNome });
@@ -117,29 +138,71 @@ function buildScopeRows(scope: RelatorioConsolidadoCoverScope): Array<{ label: s
     value: scope.isEscopoRede ? 'Municipal (rede)' : 'Escola',
   });
 
-  if (scope.isEscopoRede) {
+  const escolasInput: string[] | 'all' | undefined = scope.isEscopoRede
+    ? scope.escolas.length > 0
+      ? scope.escolas
+      : 'all'
+    : scope.escolas.length > 0
+      ? scope.escolas
+      : undefined;
+
+  const escolasValue = compact.escolasAsCount
+    ? scope.escolas.length > 0
+      ? `${scope.escolas.length} escolas selecionadas`
+      : formatCoverSchoolValue(escolasInput)
+    : formatCoverSchoolValue(escolasInput, {
+        maxNames: scope.isEscopoRede ? 10 : 6,
+        whenOverMax: 'list',
+      });
+  if (escolasValue) {
     rows.push({
-      label: 'Escolas',
-      value:
-        scope.escolas.length > 0
-          ? joinPtList(scope.escolas, 10)
-          : 'Todas as escolas do município',
-    });
-  } else if (scope.escolas.length > 0) {
-    rows.push({
-      label: scope.escolas.length > 1 ? 'Escolas' : 'Escola',
-      value: joinPtList(scope.escolas, 6),
+      label: scope.isEscopoRede || scope.escolas.length > 1 || compact.escolasAsCount ? 'Escolas' : 'Escola',
+      value: escolasValue,
     });
   }
 
-  if (scope.series.length > 0) {
+  const seriesValue = formatCoverSeriesValue(
+    scope.series.length > 0 ? scope.series : 'all',
+    { maxNames: 12, whenOverMax: 'list' }
+  );
+  if (seriesValue) {
     rows.push({
       label: scope.series.length > 1 ? 'Séries' : 'Série',
-      value: joinPtList(scope.series, 12),
+      value: seriesValue,
     });
+  }
+
+  const turmasValue = formatCoverClassValue(scope.turmas ?? 'all');
+  if (turmasValue) {
+    rows.push({ label: 'Turma', value: turmasValue });
+  }
+
+  if (scope.alunosLabel?.trim()) {
+    rows.push({ label: 'Alunos', value: scope.alunosLabel.trim() });
   }
 
   return rows;
+}
+
+function measureScopeRows(
+  doc: jsPDF,
+  rows: Array<{ label: string; value: string }>,
+  valueW: number,
+  fontSize: number,
+  padY: number
+): { measured: Array<{ label: string; lines: string[] }>; contentH: number; lineH: number } {
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(fontSize);
+  const lineH = (fontSize * 1.15 * 25.4) / 72;
+  const measured: Array<{ label: string; lines: string[] }> = [];
+  let contentH = 5;
+  for (const row of rows) {
+    const lines = doc.splitTextToSize(sanitizePdfText(row.value), valueW) as string[];
+    measured.push({ label: row.label, lines });
+    contentH += Math.max(1, lines.length) * lineH + 2.2;
+  }
+  contentH += padY;
+  return { measured, contentH, lineH };
 }
 
 function drawScopeBlock(
@@ -150,8 +213,6 @@ function drawScopeBlock(
   scope: RelatorioConsolidadoCoverScope
 ): number {
   const { primary, textDark, textGray, pillBg, lineMuted } = RELATORIO_CONSOLIDADO_PDF_COLORS;
-  const rows = buildScopeRows(scope);
-  if (!rows.length) return startY;
 
   const boxX = 28;
   const boxW = pageW - 56;
@@ -159,34 +220,40 @@ function drawScopeBlock(
   const padY = 6;
   const labelW = 28;
   const valueW = boxW - padX * 2 - labelW - 2;
-  const lineH = 3.8;
+  const available = Math.max(24, maxBottomY - startY);
+  const maxBoxH = available - 2;
+  if (maxBoxH < 22) return startY;
 
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(8);
-  let contentH = 5;
-  const measured: Array<{ label: string; lines: string[] }> = [];
-  for (const row of rows) {
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(8);
-    const lines = doc.splitTextToSize(sanitizePdfText(row.value), valueW) as string[];
-    measured.push({ label: row.label, lines });
-    contentH += Math.max(1, lines.length) * lineH + 2.2;
-  }
-  contentH += padY;
+  const minFont = 7;
+  let fontSize = 8;
+  let compact: ScopeCompactFlags = {};
+  let rows = buildScopeRows(scope, compact);
+  if (!rows.length) return startY;
 
-  const available = maxBottomY - startY;
-  if (contentH + padY > available) {
-    // Compacta: reduz linhas extras mantendo o bloco visível.
-    while (measured.length > 3 && contentH + padY > available) {
-      measured.pop();
-      contentH = 5 + padY;
-      for (const row of measured) {
-        contentH += Math.max(1, row.lines.length) * lineH + 2.2;
-      }
-    }
+  let { measured, contentH, lineH } = measureScopeRows(doc, rows, valueW, fontSize, padY);
+
+  const fits = () => contentH + padY <= maxBoxH;
+
+  // 1) Reduz fonte até 7 pt
+  while (!fits() && fontSize > minFont) {
+    fontSize = Math.max(minFont, fontSize - 0.5);
+    ({ measured, contentH, lineH } = measureScopeRows(doc, rows, valueW, fontSize, padY));
   }
 
-  const boxH = Math.min(available - 2, contentH + padY);
+  // 2) Se ainda não couber: avaliações → contagem; depois escolas → contagem
+  if (!fits()) {
+    compact = { ...compact, avaliacoesAsCount: true };
+    rows = buildScopeRows(scope, compact);
+    ({ measured, contentH, lineH } = measureScopeRows(doc, rows, valueW, fontSize, padY));
+  }
+  if (!fits()) {
+    compact = { ...compact, escolasAsCount: true };
+    rows = buildScopeRows(scope, compact);
+    ({ measured, contentH, lineH } = measureScopeRows(doc, rows, valueW, fontSize, padY));
+  }
+
+  // Altura do retângulo = conteúdo medido, nunca além de maxBottomY
+  const boxH = Math.min(maxBoxH, contentH + padY);
   if (boxH < 22) return startY;
 
   doc.setFillColor(...pillBg);
@@ -199,9 +266,10 @@ function drawScopeBlock(
   doc.setFillColor(...primary);
   doc.rect(boxX, startY, 2.2, boxH, 'F');
 
+  const contentBottom = startY + boxH - 3;
   let y = startY + padY + 3;
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(8);
+  doc.setFontSize(fontSize);
   doc.setTextColor(...primary);
   doc.text('ESCOPO IMPRESSO', boxX + padX, y);
   y += 5;
@@ -212,22 +280,20 @@ function drawScopeBlock(
   y += 4.5;
 
   for (const row of measured) {
-    if (y + lineH > startY + boxH - 3) break;
+    const rowH = row.lines.length * lineH + 2.2;
+    if (y + rowH - 2.2 > contentBottom) break;
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(7.5);
+    doc.setFontSize(Math.max(7, fontSize - 0.5));
     doc.setTextColor(...primary);
     doc.text(`${row.label}:`, boxX + padX, y);
 
     doc.setFont('helvetica', 'normal');
-    doc.setFontSize(8);
+    doc.setFontSize(fontSize);
     doc.setTextColor(...textDark);
-    const maxLines = Math.max(
-      1,
-      Math.floor((startY + boxH - 3 - y) / lineH)
-    );
-    const lines = row.lines.slice(0, maxLines);
-    doc.text(lines, boxX + padX + labelW, y);
-    y += lines.length * lineH + 2.2;
+    const maxLines = Math.max(1, Math.floor((contentBottom - y) / lineH));
+    const linesToDraw = row.lines.slice(0, maxLines);
+    doc.text(linesToDraw, boxX + padX + labelW, y);
+    y += linesToDraw.length * lineH + 2.2;
   }
 
   doc.setTextColor(...textGray);
@@ -298,9 +364,27 @@ export function drawRelatorioConsolidadoCoverPage(
   doc.text('DIAGNÓSTICA', centerX, y, { align: 'center' });
   y += hasScope ? 12 : 18;
 
+  // Pill do escopo — multi-linha, sem cortar o nome da escola
   const scope = formatCoverUpper(params.scopeLabel || 'REDE');
-  const pillW = Math.min(pageW - 48, Math.max(72, doc.getTextWidth(scope) + 28));
-  const pillH = 14;
+  const pillMaxW = pageW - 48;
+  let pillFont = 12;
+  const pillMinFont = 7;
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(pillFont);
+  let scopeLines = doc.splitTextToSize(scope, pillMaxW - 16) as string[];
+  while (scopeLines.length > 3 && pillFont > pillMinFont) {
+    pillFont = Math.max(pillMinFont, pillFont - 0.5);
+    doc.setFontSize(pillFont);
+    scopeLines = doc.splitTextToSize(scope, pillMaxW - 16) as string[];
+  }
+  const pillLineH = (pillFont * 1.15 * 25.4) / 72;
+  const pillPadY = 4;
+  const pillH = Math.max(14, scopeLines.length * pillLineH + pillPadY * 2);
+  const longestLineW = Math.max(
+    ...scopeLines.map((ln) => doc.getTextWidth(ln)),
+    40
+  );
+  const pillW = Math.min(pillMaxW, Math.max(72, longestLineW + 28));
   const pillX = (pageW - pillW) / 2;
 
   doc.setFillColor(...pillBg);
@@ -311,9 +395,10 @@ export function drawRelatorioConsolidadoCoverPage(
   }
 
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(12);
+  doc.setFontSize(pillFont);
   doc.setTextColor(...textDark);
-  doc.text(scope, centerX, y + pillH / 2 + 1.2, { align: 'center', baseline: 'middle' });
+  const pillTextY = y + pillPadY + pillLineH * 0.75;
+  doc.text(scopeLines, centerX, pillTextY, { align: 'center', lineHeightFactor: 1.15 });
   y += pillH + (hasScope ? 10 : 14);
 
   const year = String(params.year ?? new Date().getFullYear());

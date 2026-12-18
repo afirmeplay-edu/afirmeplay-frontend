@@ -4,6 +4,11 @@ import {
   paintLetterheadBackground,
   type PdfImageAsset,
 } from "@/utils/pdfCityBranding";
+import {
+  drawCoverIdentificationBlock,
+  measureCoverIdentificationBlock,
+  type CoverIdentificationRow,
+} from "@/services/reports/coverIdentificationBlock";
 
 type Rgb = [number, number, number];
 
@@ -117,23 +122,24 @@ export function drawStandardReportCover(doc: jsPDF, params: StandardCoverParams)
   const cardW = pageW - 40;
   const cardX = (pageW - cardW) / 2;
   const accentW = 4;
-  const rowH = 7;
   const lx = cardX + accentW + 10;
   const labelW = 62;
   const vx = lx + labelW + 4;
   const valueMaxW = cardX + cardW - vx - 6;
 
-  const drawCard = (heading: string, rows: Array<[string, string]>, top: number): number => {
-    doc.setFontSize(10.5);
-    const maxLines = 2;
-    const wrapped = rows.map(([label, value]) => {
-      const all = doc.splitTextToSize(value || "—", valueMaxW) as string[];
-      const lines = all.slice(0, maxLines);
-      if (all.length > maxLines) lines[maxLines - 1] = `${lines[maxLines - 1].replace(/.{0,3}$/, "")}...`;
-      return { label, lines };
+  const drawCard = (heading: string, rows: CoverIdentificationRow[], top: number): number => {
+    const pageH = doc.internal.pageSize.getHeight();
+    const maxContentH = Math.max(28, pageH - top - 28);
+    const measured = measureCoverIdentificationBlock({
+      doc,
+      valueMaxWidth: valueMaxW,
+      rows,
+      fontSize: 10.5,
+      minFontSize: 7,
+      maxHeight: maxContentH - 24,
+      rowGap: 1.5,
     });
-    const contentH = wrapped.reduce((acc, r) => acc + Math.max(1, r.lines.length) * (rowH - 1.5) + 1.5, 0);
-    const cardH = 22 + contentH + 2;
+    const cardH = 22 + measured.contentHeight + 2;
 
     doc.setFillColor(...C.bgLight);
     doc.rect(cardX, top, cardW, cardH, "F");
@@ -151,17 +157,15 @@ export function drawStandardReportCover(doc: jsPDF, params: StandardCoverParams)
     doc.setLineWidth(0.3);
     doc.line(cardX + accentW + 4, top + 14, cardX + cardW - 4, top + 14);
 
-    let cy = top + 22;
-    doc.setFontSize(10.5);
-    for (const row of wrapped) {
-      doc.setFont("helvetica", "bold");
-      doc.setTextColor(...C.primary);
-      doc.text(row.label, lx, cy);
-      doc.setFont("helvetica", "normal");
-      doc.setTextColor(...C.textDark);
-      doc.text(row.lines, vx, cy, { lineHeightFactor: 1.15 });
-      cy += Math.max(1, row.lines.length) * (rowH - 1.5) + 1.5;
-    }
+    drawCoverIdentificationBlock({
+      doc,
+      labelX: lx,
+      valueX: vx,
+      startY: top + 22,
+      measured,
+      labelColor: C.primary,
+      valueColor: C.textDark,
+    });
     return top + cardH;
   };
 
