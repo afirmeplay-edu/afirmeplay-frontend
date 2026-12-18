@@ -1,4 +1,4 @@
-import { ClipboardList, Loader2, MonitorSmartphone, RefreshCw } from 'lucide-react';
+import { Loader2, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import {
@@ -19,7 +19,6 @@ import {
   type ResultadosAlunosFiltro,
 } from '@/constants/resultadosAlunosFiltro';
 import { getClassShiftLabel } from '@/lib/classShift';
-import { cn } from '@/lib/utils';
 import { PROFICIENCY_LEVELS } from '../lib/proficiencyLevelTokens';
 import { AREA_TYPE_FILTER_OPTIONS } from '@/lib/schoolAreaType';
 
@@ -29,7 +28,6 @@ export type FonteTab = 'online' | 'cartao';
 
 type FiltrosPainelProps = {
   fonte: FonteTab;
-  onFonteChange: (fonte: FonteTab) => void;
   selectedPeriod: string;
   onPeriodChange: (v: string) => void;
   periodoYm?: string;
@@ -86,35 +84,7 @@ export function FiltrosPainel(props: FiltrosPainelProps) {
   return (
     <Card className="no-print mt-5 border-border/80">
       <CardContent className="space-y-4 p-4 sm:p-5">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => props.onFonteChange('online')}
-              className={cn(
-                'inline-flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition',
-                isOnline
-                  ? 'bg-primary text-primary-foreground'
-                  : 'border border-border bg-background text-muted-foreground hover:bg-muted/50'
-              )}
-            >
-              <MonitorSmartphone className="h-4 w-4" />
-              Avaliação online
-            </button>
-            <button
-              type="button"
-              onClick={() => props.onFonteChange('cartao')}
-              className={cn(
-                'inline-flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition',
-                !isOnline
-                  ? 'bg-primary text-primary-foreground'
-                  : 'border border-border bg-background text-muted-foreground hover:bg-muted/50'
-              )}
-            >
-              <ClipboardList className="h-4 w-4" />
-              Cartão-resposta
-            </button>
-          </div>
+        <div className="flex justify-end">
           <Button
             type="button"
             variant="outline"

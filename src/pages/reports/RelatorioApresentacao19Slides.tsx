@@ -3,11 +3,13 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { useToast } from "@/hooks/use-toast";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { FileText, Download, Upload, Palette, Eye, Maximize2 } from "lucide-react";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { FileText, Download, Upload, Palette, Eye, Maximize2, Filter } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { FilterComponentAnalise } from "@/components/filters";
+import { Badge } from "@/components/ui/badge";
+import { InstrumentPickerField, ResultsPeriodMonthYearPicker } from "@/components/filters";
 import { useAuth } from "@/context/authContext";
+import { useReportHierarchyFilters } from "@/hooks/useReportHierarchyFilters";
 import {
   EvaluationResultsApiService,
   REPORT_ENTITY_TYPE_ANSWER_SHEET,
@@ -188,6 +190,90 @@ export default function RelatorioApresentacao19Slides() {
     [user?.role, selectedMunicipality]
   );
 
+  const canSelectState = userHierarchyContext?.restrictions.canSelectState ?? true;
+  const canSelectMunicipality = userHierarchyContext?.restrictions.canSelectMunicipality ?? true;
+  const canSelectSchool = userHierarchyContext?.restrictions.canSelectSchool ?? true;
+
+  const reportEntityType: ReportEntityTypeQuery | undefined =
+    activeMode === "answer_sheet" ? REPORT_ENTITY_TYPE_ANSWER_SHEET : undefined;
+
+  const handleStateChange = useCallback(
+    (stateId: string) => {
+      if (stateId === selectedState) return;
+      setSelectedState(stateId);
+      setSelectedMunicipality("all");
+      setSelectedSchool("all");
+      setSelectedEvaluationAnswerSheet("all");
+      setSelectedEvaluationEval("all");
+      clearDeckAndCache();
+    },
+    [selectedState, clearDeckAndCache]
+  );
+
+  const handleMunicipalityChange = useCallback(
+    (municipalityId: string) => {
+      if (municipalityId === selectedMunicipality) return;
+      setSelectedMunicipality(municipalityId);
+      setSelectedSchool("all");
+      setSelectedEvaluationAnswerSheet("all");
+      setSelectedEvaluationEval("all");
+      clearDeckAndCache();
+    },
+    [selectedMunicipality, clearDeckAndCache]
+  );
+
+  const handleSchoolChange = useCallback(
+    (schoolId: string) => {
+      if (schoolId !== selectedSchool) {
+        clearDeckAndCache();
+      }
+      setSelectedSchool(schoolId);
+    },
+    [selectedSchool, clearDeckAndCache]
+  );
+
+  const handleEvaluationChange = useCallback(
+    (evaluationId: string) => {
+      if (activeMode === "answer_sheet") {
+        if (evaluationId !== selectedEvaluationAnswerSheet) clearDeckAndCache();
+        setSelectedEvaluationAnswerSheet(evaluationId);
+      } else {
+        if (evaluationId !== selectedEvaluationEval) clearDeckAndCache();
+        setSelectedEvaluationEval(evaluationId);
+      }
+    },
+    [activeMode, selectedEvaluationAnswerSheet, selectedEvaluationEval, clearDeckAndCache]
+  );
+
+  const handlePeriodChange = useCallback(
+    (period: string) => {
+      setSelectedPeriod(period);
+      clearDeckAndCache();
+    },
+    [clearDeckAndCache]
+  );
+
+  const hierarchyFilters = useReportHierarchyFilters({
+    selectedState,
+    selectedMunicipality,
+    selectedSchool,
+    selectedEvaluation,
+    selectedPeriod,
+    onMunicipalityChange: handleMunicipalityChange,
+    onSchoolChange: handleSchoolChange,
+    onEvaluationChange: handleEvaluationChange,
+    isLoadingFilters,
+    onLoadingChange: setIsLoadingFilters,
+    userRole: user?.role,
+    canSelectState,
+    canSelectMunicipality,
+    canSelectSchool,
+    fallbackSchools,
+    loadSchoolsAfterEvaluation: true,
+    reportEntityType,
+    adminCityIdQuery,
+  });
+
   const periodoApi = useMemo(() => {
     if (selectedPeriod === "all") return undefined;
     const n = normalizeResultsPeriodYm(selectedPeriod);
@@ -258,8 +344,7 @@ export default function RelatorioApresentacao19Slides() {
     void loadUserHierarchy();
   }, [user?.id, user?.role, toast]);
 
-  // fallback de valores: a lógica de seleção inicial do FilterComponentAnalise costuma cuidar.
-  // Aqui mantemos apenas a validação de acesso antes do export.
+  // Validação de acesso antes do export (pré-seleção hierárquica fica a cargo dos filtros).
 
   const allRequiredFiltersSelected = useMemo(() => {
     return (
@@ -323,9 +408,6 @@ export default function RelatorioApresentacao19Slides() {
     // ao trocar aba, limpamos o deck para forçar recálculo com os dados corretos
     clearDeckAndCache();
   }, [activeMode, selectedEvaluation, selectedSerie, selectedTurma, selectedSchool, clearDeckAndCache]);
-
-  const reportEntityType: ReportEntityTypeQuery | undefined =
-    activeMode === "answer_sheet" ? REPORT_ENTITY_TYPE_ANSWER_SHEET : undefined;
 
   const getDeckLoadCacheKey = useCallback(() => {
     return JSON.stringify({
@@ -766,171 +848,252 @@ export default function RelatorioApresentacao19Slides() {
               <TabsTrigger value="answer_sheet">Cartões resposta</TabsTrigger>
               <TabsTrigger value="evaluations">Avaliações</TabsTrigger>
             </TabsList>
-
-          <TabsContent value="answer_sheet" className="space-y-6 mt-4">
-            <FilterComponentAnalise
-              selectedState={selectedState}
-              selectedMunicipality={selectedMunicipality}
-              selectedSchool={selectedSchool}
-              selectedEvaluation={selectedEvaluationAnswerSheet}
-              onStateChange={setSelectedState}
-              onMunicipalityChange={setSelectedMunicipality}
-              onSchoolChange={setSelectedSchool}
-              onEvaluationChange={setSelectedEvaluationAnswerSheet}
-              isLoadingFilters={isLoadingFilters}
-              onLoadingChange={setIsLoadingFilters}
-              userRole={user?.role}
-              canSelectState={userHierarchyContext?.restrictions.canSelectState}
-              canSelectMunicipality={userHierarchyContext?.restrictions.canSelectMunicipality}
-              canSelectSchool={userHierarchyContext?.restrictions.canSelectSchool}
-              reportEntityType={REPORT_ENTITY_TYPE_ANSWER_SHEET}
-              fallbackSchools={fallbackSchools}
-              loadSchoolsAfterEvaluation={true}
-              adminCityIdQuery={adminCityIdQuery}
-              selectedPeriod={selectedPeriod}
-              onPeriodChange={(p) => {
-                setSelectedPeriod(p);
-                clearDeckAndCache();
-              }}
-              extraFilters={
-                <>
-                  <div className="space-y-2">
-                    <label className="text-sm font-medium">Série</label>
-                    <Select
-                      value={asSerie}
-                      onValueChange={(v) => {
-                        setAsSerie(v);
-                        setAsTurma("all");
-                        clearDeckAndCache();
-                      }}
-                      disabled={
-                        isLoadingFilters ||
-                        (selectedSchool === "all" && !(asOpcoes.series?.length))
-                      }
-                    >
-                      <SelectTrigger className="w-full min-w-0">
-                        <SelectValue placeholder="Todas" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="all">Todas</SelectItem>
-                        {(asOpcoes.series ?? []).map((s) => (
-                          <SelectItem key={s.id} value={s.id}>
-                            {asNormOpt(s) || s.id}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="space-y-2">
-                    <label className="text-sm font-medium">Turma</label>
-                    <Select
-                      value={asTurma}
-                      onValueChange={(v) => {
-                        setAsTurma(v);
-                        clearDeckAndCache();
-                      }}
-                      disabled={isLoadingFilters || asSerie === "all"}
-                    >
-                      <SelectTrigger className="w-full min-w-0">
-                        <SelectValue placeholder="Todas" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="all">Todas</SelectItem>
-                        {(asOpcoes.turmas ?? []).map((t) => (
-                          <SelectItem key={t.id} value={t.id}>
-                            {asNormOpt(t) || t.id}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </>
-              }
-            />
-          </TabsContent>
-
-          <TabsContent value="evaluations" className="space-y-6 mt-4">
-            <FilterComponentAnalise
-              selectedState={selectedState}
-              selectedMunicipality={selectedMunicipality}
-              selectedSchool={selectedSchool}
-              selectedEvaluation={selectedEvaluationEval}
-              onStateChange={setSelectedState}
-              onMunicipalityChange={setSelectedMunicipality}
-              onSchoolChange={setSelectedSchool}
-              onEvaluationChange={setSelectedEvaluationEval}
-              isLoadingFilters={isLoadingFilters}
-              onLoadingChange={setIsLoadingFilters}
-              userRole={user?.role}
-              canSelectState={userHierarchyContext?.restrictions.canSelectState}
-              canSelectMunicipality={userHierarchyContext?.restrictions.canSelectMunicipality}
-              canSelectSchool={userHierarchyContext?.restrictions.canSelectSchool}
-              fallbackSchools={fallbackSchools}
-              loadSchoolsAfterEvaluation={true}
-              adminCityIdQuery={adminCityIdQuery}
-              selectedPeriod={selectedPeriod}
-              onPeriodChange={(p) => {
-                setSelectedPeriod(p);
-                clearDeckAndCache();
-              }}
-              extraFilters={
-                <>
-                  <div className="space-y-2">
-                    <label className="text-sm font-medium">Série</label>
-                    <Select
-                      value={evSerie}
-                      onValueChange={(v) => {
-                        setEvSerie(v);
-                        setEvTurma("all");
-                        clearDeckAndCache();
-                      }}
-                      disabled={selectedSchool === "all" || evalSeriesOptions.length === 0}
-                    >
-                      <SelectTrigger className="w-full min-w-0">
-                        <SelectValue placeholder="Todas" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="all">Todas</SelectItem>
-                        {evalSeriesOptions.map((s) => (
-                          <SelectItem key={s} value={s}>
-                            {s}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="space-y-2">
-                    <label className="text-sm font-medium">Turma</label>
-                    <Select
-                      value={evTurma}
-                      onValueChange={(v) => {
-                        setEvTurma(v);
-                        clearDeckAndCache();
-                      }}
-                      disabled={evSerie === "all" || evalTurmasOptions.length === 0}
-                    >
-                      <SelectTrigger className="w-full min-w-0">
-                        <SelectValue placeholder="Todas" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="all">Todas</SelectItem>
-                        {evalTurmasOptions.map((t) => (
-                          <SelectItem key={t} value={t}>
-                            {t}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <p className="text-xs text-muted-foreground col-span-full">
-                    Séries e turmas são derivadas do relatório após escolher escola e avaliação. O eixo de comparação do deck segue estes
-                    filtros.
-                  </p>
-                </>
-              }
-            />
-          </TabsContent>
           </Tabs>
+
+          <Card className="overflow-visible">
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base flex items-center gap-2">
+                <Filter className="h-4 w-4" />
+                Filtros
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4 overflow-visible">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                <div className="space-y-2">
+                  <label className="text-sm font-medium flex items-center gap-2">
+                    Estado
+                    {!canSelectState && (
+                      <Badge variant="secondary" className="text-xs">Pré-selecionado</Badge>
+                    )}
+                  </label>
+                  <Select
+                    value={selectedState}
+                    onValueChange={handleStateChange}
+                    disabled={isLoadingFilters || !canSelectState}
+                  >
+                    <SelectTrigger className="w-full min-w-0">
+                      <SelectValue placeholder="Selecione o estado" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">Todos</SelectItem>
+                      {hierarchyFilters.statesForSelect.map((state) => (
+                        <SelectItem key={state.id} value={state.id}>
+                          {state.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-2">
+                  <label className="text-sm font-medium flex items-center gap-2">
+                    Município
+                    {!canSelectMunicipality && (
+                      <Badge variant="secondary" className="text-xs">Pré-selecionado</Badge>
+                    )}
+                  </label>
+                  <Select
+                    value={selectedMunicipality}
+                    onValueChange={handleMunicipalityChange}
+                    disabled={isLoadingFilters || selectedState === "all" || !canSelectMunicipality}
+                  >
+                    <SelectTrigger className="w-full min-w-0">
+                      <SelectValue placeholder="Selecione o município" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">Todos</SelectItem>
+                      {hierarchyFilters.municipalitiesForSelect.map((municipality) => (
+                        <SelectItem key={municipality.id} value={municipality.id}>
+                          {municipality.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <ResultsPeriodMonthYearPicker
+                  value={selectedPeriod}
+                  onChange={handlePeriodChange}
+                  disabled={isLoadingFilters || selectedMunicipality === "all"}
+                />
+              </div>
+
+              <div className="grid grid-cols-1 gap-4">
+                <InstrumentPickerField
+                  label={hierarchyFilters.evaluationFilterLabel}
+                  value={selectedEvaluation}
+                  onChange={handleEvaluationChange}
+                  items={hierarchyFilters.evaluationPickerItems}
+                  modalItems={hierarchyFilters.modalEvaluationPickerItems}
+                  seriesOptions={hierarchyFilters.evaluationSeriesOptions}
+                  disabled={hierarchyFilters.evaluationPickerDisabled}
+                  loading={isLoadingFilters && !hierarchyFilters.modalPickerLoading}
+                  modalLoading={hierarchyFilters.modalPickerLoading}
+                  placeholder={hierarchyFilters.evaluationPlaceholder}
+                  modalTitle={
+                    hierarchyFilters.isAnswerSheetReport
+                      ? "Selecionar cartão resposta"
+                      : "Selecionar avaliação"
+                  }
+                  allowAll
+                  allLabel="Todas"
+                  contextLines={hierarchyFilters.evaluationPickerContextLines}
+                  contextRequiredMessage="Selecione estado e município nos filtros antes de escolher."
+                  emptyMessage={
+                    hierarchyFilters.isAnswerSheetReport
+                      ? "Nenhum cartão resposta encontrado."
+                      : "Nenhuma avaliação encontrada."
+                  }
+                  onModalOpen={() => void hierarchyFilters.fetchEvaluations(undefined, true)}
+                  onModalFiltersChange={(filters) =>
+                    void hierarchyFilters.fetchEvaluations(filters, true)
+                  }
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                <div className="space-y-2">
+                  <label className="text-sm font-medium flex items-center gap-2">
+                    Escola
+                    {!canSelectSchool && (
+                      <Badge variant="secondary" className="text-xs">Pré-selecionado</Badge>
+                    )}
+                  </label>
+                  <Select
+                    value={selectedSchool}
+                    onValueChange={handleSchoolChange}
+                    disabled={hierarchyFilters.schoolSelectDisabled || !canSelectSchool}
+                  >
+                    <SelectTrigger className="w-full min-w-0">
+                      <SelectValue placeholder="Selecione a escola" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {!hierarchyFilters.mustSelectSpecificSchool && (
+                        <SelectItem value="all">Todas</SelectItem>
+                      )}
+                      {hierarchyFilters.schoolsForSelect.map((school) => (
+                        <SelectItem key={school.id} value={school.id}>
+                          {school.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                {activeMode === "answer_sheet" ? (
+                  <>
+                    <div className="space-y-2">
+                      <label className="text-sm font-medium">Série</label>
+                      <Select
+                        value={asSerie}
+                        onValueChange={(v) => {
+                          setAsSerie(v);
+                          setAsTurma("all");
+                          clearDeckAndCache();
+                        }}
+                        disabled={
+                          isLoadingFilters ||
+                          (selectedSchool === "all" && !(asOpcoes.series?.length))
+                        }
+                      >
+                        <SelectTrigger className="w-full min-w-0">
+                          <SelectValue placeholder="Todas" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="all">Todas</SelectItem>
+                          {(asOpcoes.series ?? []).map((s) => (
+                            <SelectItem key={s.id} value={s.id}>
+                              {asNormOpt(s) || s.id}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-2">
+                      <label className="text-sm font-medium">Turma</label>
+                      <Select
+                        value={asTurma}
+                        onValueChange={(v) => {
+                          setAsTurma(v);
+                          clearDeckAndCache();
+                        }}
+                        disabled={isLoadingFilters || asSerie === "all"}
+                      >
+                        <SelectTrigger className="w-full min-w-0">
+                          <SelectValue placeholder="Todas" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="all">Todas</SelectItem>
+                          {(asOpcoes.turmas ?? []).map((t) => (
+                            <SelectItem key={t.id} value={t.id}>
+                              {asNormOpt(t) || t.id}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="space-y-2">
+                      <label className="text-sm font-medium">Série</label>
+                      <Select
+                        value={evSerie}
+                        onValueChange={(v) => {
+                          setEvSerie(v);
+                          setEvTurma("all");
+                          clearDeckAndCache();
+                        }}
+                        disabled={selectedSchool === "all" || evalSeriesOptions.length === 0}
+                      >
+                        <SelectTrigger className="w-full min-w-0">
+                          <SelectValue placeholder="Todas" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="all">Todas</SelectItem>
+                          {evalSeriesOptions.map((s) => (
+                            <SelectItem key={s} value={s}>
+                              {s}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-2">
+                      <label className="text-sm font-medium">Turma</label>
+                      <Select
+                        value={evTurma}
+                        onValueChange={(v) => {
+                          setEvTurma(v);
+                          clearDeckAndCache();
+                        }}
+                        disabled={evSerie === "all" || evalTurmasOptions.length === 0}
+                      >
+                        <SelectTrigger className="w-full min-w-0">
+                          <SelectValue placeholder="Todas" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="all">Todas</SelectItem>
+                          {evalTurmasOptions.map((t) => (
+                            <SelectItem key={t} value={t}>
+                              {t}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </>
+                )}
+              </div>
+
+              {activeMode === "evaluations" && (
+                <p className="text-xs text-muted-foreground">
+                  Séries e turmas são derivadas do relatório após escolher escola e avaliação. O eixo de comparação do deck segue estes
+                  filtros.
+                </p>
+              )}
+            </CardContent>
+          </Card>
 
           <Card className="overflow-hidden">
             <CardHeader>

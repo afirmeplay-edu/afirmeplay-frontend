@@ -32,6 +32,8 @@ export function buildCoverScopeData(
   const escolaFiltroId = isEscopoRede ? 'all' : String(report.filtros.escola ?? '');
   const escolas = escolasDoRelatorio(report, escolaFiltroId, opts.scopeLabel).map((e) => e.nome);
 
+  const alunosRaw = (report.filtros as { alunos?: string }).alunos;
+
   return {
     tituloAvaliacao: opts.tituloAvaliacao?.trim() || undefined,
     avaliacoes: uniqueNonEmpty(report.itens_selecionados?.map((item) => item.titulo)),
@@ -39,5 +41,6 @@ export function buildCoverScopeData(
     isEscopoRede,
     escolas,
     series: uniqueNonEmpty(report.series_colunas?.map((s) => s.serie_nome)),
+    alunos: typeof alunosRaw === 'string' && alunosRaw.trim() ? alunosRaw.trim() : undefined,
   };
 }

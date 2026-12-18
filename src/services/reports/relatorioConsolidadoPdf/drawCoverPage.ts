@@ -1,6 +1,11 @@
 import type { jsPDF } from 'jspdf';
 import type { PdfImageAsset } from '@/utils/pdfCityBranding';
 import { drawMunicipalLogoTopCenter } from '@/utils/pdfCityBranding';
+import {
+  drawReportInfoCard,
+  REPORT_INFO_CARD_TITLE,
+} from '@/services/reports/standardReportPdfLayout';
+import { labelResultadosAlunosFiltro } from '@/constants/resultadosAlunosFiltro';
 import { sanitizePdfText } from './pdfText';
 
 /** Paleta alinhada aos relatórios institucionais do projeto. */
@@ -26,6 +31,8 @@ export type RelatorioConsolidadoCoverScope = {
   escolas: string[];
   /** Séries do consolidado. */
   series: string[];
+  /** Valor bruto do filtro de alunos (regular / adap / etc.), quando existir. */
+  alunos?: string;
 };
 
 export type RelatorioConsolidadoCoverParams = {
@@ -139,6 +146,13 @@ function buildScopeRows(scope: RelatorioConsolidadoCoverScope): Array<{ label: s
     });
   }
 
+  if (scope.alunos?.trim()) {
+    rows.push({
+      label: 'Alunos',
+      value: labelResultadosAlunosFiltro(scope.alunos.trim()),
+    });
+  }
+
   return rows;
 }
 
@@ -149,89 +163,33 @@ function drawScopeBlock(
   maxBottomY: number,
   scope: RelatorioConsolidadoCoverScope
 ): number {
-  const { primary, textDark, textGray, pillBg, lineMuted } = RELATORIO_CONSOLIDADO_PDF_COLORS;
-  const rows = buildScopeRows(scope);
+  const { primary, textGray } = RELATORIO_CONSOLIDADO_PDF_COLORS;
+  const rows = buildScopeRows(scope).map((row) => ({
+    label: row.label,
+    value: sanitizePdfText(row.value),
+  }));
   if (!rows.length) return startY;
 
   const boxX = 28;
   const boxW = pageW - 56;
-  const padX = 8;
-  const padY = 6;
-  const labelW = 28;
-  const valueW = boxW - padX * 2 - labelW - 2;
-  const lineH = 3.8;
-
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(8);
-  let contentH = 5;
-  const measured: Array<{ label: string; lines: string[] }> = [];
-  for (const row of rows) {
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(8);
-    const lines = doc.splitTextToSize(sanitizePdfText(row.value), valueW) as string[];
-    measured.push({ label: row.label, lines });
-    contentH += Math.max(1, lines.length) * lineH + 2.2;
-  }
-  contentH += padY;
-
   const available = maxBottomY - startY;
-  if (contentH + padY > available) {
-    // Compacta: reduz linhas extras mantendo o bloco visível.
-    while (measured.length > 3 && contentH + padY > available) {
-      measured.pop();
-      contentH = 5 + padY;
-      for (const row of measured) {
-        contentH += Math.max(1, row.lines.length) * lineH + 2.2;
-      }
-    }
-  }
+  if (available < 22) return startY;
 
-  const boxH = Math.min(available - 2, contentH + padY);
-  if (boxH < 22) return startY;
-
-  doc.setFillColor(...pillBg);
-  if (typeof doc.roundedRect === 'function') {
-    doc.roundedRect(boxX, startY, boxW, boxH, 3, 3, 'F');
-  } else {
-    doc.rect(boxX, startY, boxW, boxH, 'F');
-  }
-
-  doc.setFillColor(...primary);
-  doc.rect(boxX, startY, 2.2, boxH, 'F');
-
-  let y = startY + padY + 3;
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(8);
-  doc.setTextColor(...primary);
-  doc.text('ESCOPO IMPRESSO', boxX + padX, y);
-  y += 5;
-
-  doc.setDrawColor(...lineMuted);
-  doc.setLineWidth(0.25);
-  doc.line(boxX + padX, y, boxX + boxW - padX, y);
-  y += 4.5;
-
-  for (const row of measured) {
-    if (y + lineH > startY + boxH - 3) break;
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(7.5);
-    doc.setTextColor(...primary);
-    doc.text(`${row.label}:`, boxX + padX, y);
-
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(8);
-    doc.setTextColor(...textDark);
-    const maxLines = Math.max(
-      1,
-      Math.floor((startY + boxH - 3 - y) / lineH)
-    );
-    const lines = row.lines.slice(0, maxLines);
-    doc.text(lines, boxX + padX + labelW, y);
-    y += lines.length * lineH + 2.2;
-  }
+  const bottom = drawReportInfoCard(doc, startY, rows, {
+    title: REPORT_INFO_CARD_TITLE,
+    cardWidth: boxW,
+    cardX: boxX,
+    labelWidth: 28,
+    bodyFontSize: 8,
+    titleFontSize: 8,
+    rowH: 5.5,
+    maxValueLines: 0,
+    maxCardHeight: available - 2,
+    accentColor: primary,
+  });
 
   doc.setTextColor(...textGray);
-  return startY + boxH + 6;
+  return bottom + 6;
 }
 
 /**

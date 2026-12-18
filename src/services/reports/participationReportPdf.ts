@@ -4,6 +4,10 @@
  */
 import { jsPDF } from 'jspdf';
 import { loadCityBrandingForReportPdf } from '@/utils/pdfCityBranding';
+import {
+  drawReportInfoCard,
+  REPORT_INFO_CARD_TITLE,
+} from '@/services/reports/standardReportPdfLayout';
 import type {
   ParticipationGrupos,
   ParticipationReportFlow,
@@ -213,51 +217,25 @@ async function drawCoverPage(
 
   const cardW = pageW - 72;
   const cardX = (pageW - cardW) / 2;
-  const ACCENT_W = 5;
-  const rowH = 6.2;
-  let estimateH = 28;
-  for (const { value } of cardLines) {
-    const wrapped = doc.splitTextToSize(formatCoverValue(value), cardW - 78) as string[];
-    estimateH += Math.max(rowH, wrapped.length * 4.6);
-  }
-  const cardH = Math.min(Math.max(estimateH, 90), pageH - y - 20);
-
-  doc.setFillColor(...C.bgLight);
-  doc.rect(cardX, y, cardW, cardH, 'F');
-  doc.setFillColor(...C.primary);
-  doc.rect(cardX, y, ACCENT_W, cardH, 'F');
-  doc.setDrawColor(...C.borderLight);
-  doc.setLineWidth(0.45);
-  doc.rect(cardX, y, cardW, cardH, 'S');
-
-  let cy = y + 12;
-  doc.setFontSize(10);
-  doc.setFont('helvetica', 'bold');
-  doc.setTextColor(...C.primary);
-  doc.text('INFORMAÇÕES DO RELATÓRIO', cardX + ACCENT_W + (cardW - ACCENT_W) / 2, cy, {
-    align: 'center',
-  });
-  cy += 6;
-  doc.setDrawColor(...C.borderLight);
-  doc.setLineWidth(0.25);
-  doc.line(cardX + ACCENT_W + 6, cy, cardX + cardW - 6, cy);
-  cy += 9;
-
-  const labelX = cardX + ACCENT_W + 10;
-  const valueX = cardX + 58;
-  const maxValueW = cardW - 66;
-  doc.setFontSize(8.2);
-  for (const { label, value } of cardLines) {
-    if (cy > y + cardH - 6) break;
-    doc.setFont('helvetica', 'bold');
-    doc.setTextColor(...C.primary);
-    doc.text(`${label}:`, labelX, cy);
-    doc.setFont('helvetica', 'normal');
-    doc.setTextColor(...C.textDark);
-    const vLines = doc.splitTextToSize(formatCoverValue(value), maxValueW) as string[];
-    doc.text(vLines, valueX, cy);
-    cy += Math.max(rowH, vLines.length * 4.4);
-  }
+  drawReportInfoCard(
+    doc,
+    y,
+    cardLines.map(({ label, value }) => ({
+      label,
+      value: formatCoverValue(value),
+    })),
+    {
+      title: REPORT_INFO_CARD_TITLE,
+      cardWidth: cardW,
+      cardX,
+      labelWidth: 42,
+      bodyFontSize: 8.2,
+      titleFontSize: 10,
+      rowH: 6.2,
+      maxValueLines: 0,
+      maxCardHeight: pageH - y - 20,
+    }
+  );
 }
 
 function drawKpiCards(

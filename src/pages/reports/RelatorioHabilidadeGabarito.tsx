@@ -761,7 +761,7 @@ export default function RelatorioHabilidadeGabarito({
           </div>
 
           <RelatorioConsolidadoItensPicker
-            label={isCartao ? 'Cartões-resposta' : 'Avaliações'}
+            label={isCartao ? 'Cartões resposta' : 'Avaliações'}
             items={avaliacoesOpcoes}
             selected={selectedAvaliacoes}
             onChange={handleAvaliacoesChange}

@@ -10,6 +10,10 @@ import {
   paintLetterheadBackground,
   urlToPngAsset,
 } from "@/utils/pdfCityBranding";
+import {
+  drawReportInfoCard,
+  REPORT_INFO_CARD_TITLE,
+} from "@/services/reports/standardReportPdfLayout";
 import { 
   ArrowLeft, 
   Download, 
@@ -299,58 +303,39 @@ export default function EvaluationResults({ onBack }: EvaluationResultsProps) {
 
         const cardWidth = pageWidth - 40;
         const cardX = (pageWidth - cardWidth) / 2;
-        const ACCENT_W = 4;
-        const inset = 10;
-        const labelWidth = 42;
-        const vMaxW = cardWidth - ACCENT_W - inset * 2 - labelWidth;
-        const ROW_H = 5.5;
-
-        pdf.setFontSize(8);
-        const fieldRows: Array<{ label: string; lines: string[] }> = [
-          { label: 'AVALIAÇÃO:', lines: pdf.splitTextToSize(String(evaluationResult.name || 'N/A'), vMaxW) },
-          { label: 'MUNICÍPIO:', lines: [String(evaluationResult.municipality || 'N/A')] },
-          { label: 'DATA:', lines: [new Date().toLocaleDateString('pt-BR')] },
-          { label: 'TOTAL DE ALUNOS:', lines: [String(evaluationResult.totalStudents ?? 0)] },
-          { label: 'PARTICIPANTES:', lines: [String(evaluationResult.completedStudents ?? 0)] },
+        const fieldRows: Array<{ label: string; value: string }> = [
+          { label: 'MUNICÍPIO', value: String(evaluationResult.municipality || 'N/A') },
+          { label: 'ESCOLA', value: String(evaluationResult.name || 'N/A') },
         ];
-
-        const CARD_TITLE_H = 14;
-        const cardContentH = fieldRows.reduce((sum, f) => sum + Math.max(ROW_H, f.lines.length * (ROW_H - 0.5)), 0);
-        const cardHeight = CARD_TITLE_H + cardContentH + 10;
-        const maxCardY = pageHeight - cardHeight - 12;
-        if (y > maxCardY) y = maxCardY;
-
-        pdf.setFillColor(...COLORS.bgLight);
-        pdf.rect(cardX, y, cardWidth, cardHeight, 'F');
-        pdf.setFillColor(...COLORS.primary);
-        pdf.rect(cardX, y, ACCENT_W, cardHeight, 'F');
-        pdf.setDrawColor(...COLORS.borderLight);
-        pdf.setLineWidth(0.4);
-        pdf.rect(cardX, y, cardWidth, cardHeight, 'S');
-
-        let cardY = y + 8;
-        const cardContentCenterX = cardX + ACCENT_W + (cardWidth - ACCENT_W) / 2;
-        pdf.setFontSize(10);
-        pdf.setTextColor(...COLORS.primary);
-        pdf.setFont('helvetica', 'bold');
-        pdf.text('INFORMAÇÕES DO RELATÓRIO', cardContentCenterX, cardY, { align: 'center' });
-        cardY += 6;
-        pdf.setDrawColor(...COLORS.borderLight);
-        pdf.setLineWidth(0.3);
-        pdf.line(cardX + ACCENT_W + 4, cardY, cardX + cardWidth - 4, cardY);
-        cardY += 4;
-
-        const lx = cardX + ACCENT_W + inset;
-        const vx = lx + labelWidth;
-        for (const field of fieldRows) {
-          pdf.setFont('helvetica', 'bold');
-          pdf.setTextColor(...COLORS.primary);
-          pdf.text(field.label, lx, cardY);
-          pdf.setFont('helvetica', 'normal');
-          pdf.setTextColor(...COLORS.textDark);
-          pdf.text(field.lines, vx, cardY);
-          cardY += Math.max(ROW_H, field.lines.length * (ROW_H - 0.5));
+        if (evaluationResult.grades?.length) {
+          fieldRows.push({
+            label: evaluationResult.grades.length > 1 ? 'SÉRIES' : 'SÉRIE',
+            value: evaluationResult.grades.filter(Boolean).join(', ') || '—',
+          });
         }
+        if (evaluationResult.subjects?.length) {
+          fieldRows.push({
+            label: evaluationResult.subjects.length > 1 ? 'DISCIPLINAS' : 'DISCIPLINA',
+            value: evaluationResult.subjects.filter(Boolean).join(', ') || '—',
+          });
+        }
+        fieldRows.push(
+          { label: 'DATA', value: new Date().toLocaleDateString('pt-BR') },
+          { label: 'TOTAL DE ALUNOS', value: String(evaluationResult.totalStudents ?? 0) },
+          { label: 'PARTICIPANTES', value: String(evaluationResult.completedStudents ?? 0) }
+        );
+
+        drawReportInfoCard(pdf, y, fieldRows, {
+          title: REPORT_INFO_CARD_TITLE,
+          cardWidth,
+          cardX,
+          labelWidth: 42,
+          bodyFontSize: 8,
+          titleFontSize: 10,
+          rowH: 5.5,
+          maxValueLines: 0,
+          maxCardHeight: pageHeight - y - 12,
+        });
       };
 
       const addHeader = (title: string): number => {

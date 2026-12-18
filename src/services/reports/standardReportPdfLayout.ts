@@ -36,6 +36,146 @@ export async function loadStandardPdfBranding(
   }
 }
 
+export const REPORT_INFO_CARD_TITLE = "INFORMAÇÕES SOBRE O RELATÓRIO";
+
+export type ReportInfoCardRow = {
+  label: string;
+  value: string;
+};
+
+export type DrawReportInfoCardOptions = {
+  /** Título do card. Padrão: INFORMAÇÕES SOBRE O RELATÓRIO. */
+  title?: string;
+  /** Largura do card. Padrão: pageW - 40. */
+  cardWidth?: number;
+  /** Posição X do card. Centrado se omitido. */
+  cardX?: number;
+  /** Fonte do corpo (pt). */
+  bodyFontSize?: number;
+  /** Fonte do título (pt). */
+  titleFontSize?: number;
+  /** Largura da coluna de rótulo (mm). */
+  labelWidth?: number;
+  /** Máximo de linhas por valor (0 = sem limite). */
+  maxValueLines?: number;
+  /** Altura base por linha (mm). */
+  rowH?: number;
+  /** Cor do título / rótulos. Padrão: primary. */
+  accentColor?: Rgb;
+  /** Altura máxima do card; corta linhas se necessário. */
+  maxCardHeight?: number;
+};
+
+/**
+ * Card de escopo da capa: fundo claro, borda fina e filete sob o título.
+ * Sem barra lateral colorida.
+ * Retorna a coordenada Y abaixo do card.
+ */
+export function drawReportInfoCard(
+  doc: jsPDF,
+  top: number,
+  rows: Array<ReportInfoCardRow | [string, string]>,
+  options?: DrawReportInfoCardOptions
+): number {
+  const C = STANDARD_PDF_COLORS;
+  const pageW = doc.internal.pageSize.getWidth();
+  const accent = options?.accentColor ?? C.primary;
+  const title = options?.title ?? REPORT_INFO_CARD_TITLE;
+  const cardW = options?.cardWidth ?? pageW - 40;
+  const cardX = options?.cardX ?? (pageW - cardW) / 2;
+  const bodyFontSize = options?.bodyFontSize ?? 10.5;
+  const titleFontSize = options?.titleFontSize ?? 11;
+  const labelW = options?.labelWidth ?? 62;
+  const maxValueLines = options?.maxValueLines ?? 2;
+  const rowH = options?.rowH ?? 7;
+  const inset = 10;
+  const lx = cardX + inset;
+  const vx = lx + labelW + 4;
+  const valueMaxW = cardX + cardW - vx - 6;
+
+  const normalized = rows
+    .map((row) => {
+      if (Array.isArray(row)) return { label: row[0], value: row[1] ?? "—" };
+      return { label: row.label, value: row.value ?? "—" };
+    })
+    // Mantém linhas de continuação (label só com espaços) e descarta só labels vazios de fato.
+    .filter((row) => row.label.length > 0);
+
+  doc.setFontSize(bodyFontSize);
+  const wrapped = normalized.map(({ label, value }) => {
+    const all = doc.splitTextToSize(String(value || "—"), valueMaxW) as string[];
+    const lines =
+      maxValueLines > 0 && all.length > maxValueLines
+        ? (() => {
+            const clipped = all.slice(0, maxValueLines);
+            clipped[maxValueLines - 1] = `${clipped[maxValueLines - 1].replace(/.{0,3}$/, "")}...`;
+            return clipped;
+          })()
+        : all;
+    return { label, lines };
+  });
+
+  const contentH = wrapped.reduce(
+    (acc, r) => acc + Math.max(1, r.lines.length) * (rowH - 1.5) + 1.5,
+    0
+  );
+  let cardH = 22 + contentH + 2;
+  if (options?.maxCardHeight != null) {
+    cardH = Math.min(cardH, options.maxCardHeight);
+  }
+
+  doc.setFillColor(...C.bgLight);
+  doc.rect(cardX, top, cardW, cardH, "F");
+  doc.setDrawColor(...C.borderLight);
+  doc.setLineWidth(0.4);
+  doc.rect(cardX, top, cardW, cardH, "S");
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(titleFontSize);
+  doc.setTextColor(...accent);
+  doc.text(title, cardX + cardW / 2, top + 10, { align: "center" });
+  doc.setDrawColor(...C.borderLight);
+  doc.setLineWidth(0.3);
+  doc.line(cardX + 6, top + 14, cardX + cardW - 6, top + 14);
+
+  let cy = top + 22;
+  doc.setFontSize(bodyFontSize);
+  for (const row of wrapped) {
+    if (cy > top + cardH - 4) break;
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(...accent);
+    doc.text(row.label, lx, cy);
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(...C.textDark);
+    const availableLines = Math.max(
+      1,
+      Math.floor((top + cardH - 3 - cy) / Math.max(1, rowH - 1.5))
+    );
+    const lines = row.lines.slice(0, availableLines);
+    doc.text(lines, vx, cy, { lineHeightFactor: 1.15 });
+    cy += Math.max(1, lines.length) * (rowH - 1.5) + 1.5;
+  }
+
+  return top + cardH;
+}
+
+/** Resume nomes longos: lista curta ou "N itens". */
+export function summarizeReportScopeNames(
+  names: Array<string | null | undefined>,
+  singular: string,
+  plural: string,
+  maxNames = 3
+): string {
+  const list = names.map((n) => String(n ?? "").trim()).filter(Boolean);
+  if (list.length === 0) return "—";
+  if (list.length <= maxNames) {
+    if (list.length === 1) return list[0];
+    if (list.length === 2) return `${list[0]} e ${list[1]}`;
+    return `${list.slice(0, -1).join(", ")} e ${list[list.length - 1]}`;
+  }
+  return `${list.length} ${list.length === 1 ? singular : plural}`;
+}
+
 export type StandardCoverParams = {
   title: string;
   subtitle?: string;
@@ -46,7 +186,7 @@ export type StandardCoverParams = {
   branding: StandardPdfBranding;
 };
 
-/** Capa padrão dos relatórios (faixa roxa + logo + card de resumo), igual ao relatório de usuários. */
+/** Capa padrão dos relatórios (faixa roxa + logo + card de escopo). */
 export function drawStandardReportCover(doc: jsPDF, params: StandardCoverParams): void {
   const C = STANDARD_PDF_COLORS;
   const pageW = doc.internal.pageSize.getWidth();
@@ -116,62 +256,22 @@ export function drawStandardReportCover(doc: jsPDF, params: StandardCoverParams)
 
   const cardW = pageW - 40;
   const cardX = (pageW - cardW) / 2;
-  const accentW = 4;
-  const rowH = 7;
-  const lx = cardX + accentW + 10;
-  const labelW = 62;
-  const vx = lx + labelW + 4;
-  const valueMaxW = cardX + cardW - vx - 6;
-
-  const drawCard = (heading: string, rows: Array<[string, string]>, top: number): number => {
-    doc.setFontSize(10.5);
-    const maxLines = 2;
-    const wrapped = rows.map(([label, value]) => {
-      const all = doc.splitTextToSize(value || "—", valueMaxW) as string[];
-      const lines = all.slice(0, maxLines);
-      if (all.length > maxLines) lines[maxLines - 1] = `${lines[maxLines - 1].replace(/.{0,3}$/, "")}...`;
-      return { label, lines };
-    });
-    const contentH = wrapped.reduce((acc, r) => acc + Math.max(1, r.lines.length) * (rowH - 1.5) + 1.5, 0);
-    const cardH = 22 + contentH + 2;
-
-    doc.setFillColor(...C.bgLight);
-    doc.rect(cardX, top, cardW, cardH, "F");
-    doc.setFillColor(...C.primary);
-    doc.rect(cardX, top, accentW, cardH, "F");
-    doc.setDrawColor(...C.borderLight);
-    doc.setLineWidth(0.4);
-    doc.rect(cardX, top, cardW, cardH, "S");
-
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(11);
-    doc.setTextColor(...C.primary);
-    doc.text(heading, cardX + accentW + (cardW - accentW) / 2, top + 10, { align: "center" });
-    doc.setDrawColor(...C.borderLight);
-    doc.setLineWidth(0.3);
-    doc.line(cardX + accentW + 4, top + 14, cardX + cardW - 4, top + 14);
-
-    let cy = top + 22;
-    doc.setFontSize(10.5);
-    for (const row of wrapped) {
-      doc.setFont("helvetica", "bold");
-      doc.setTextColor(...C.primary);
-      doc.text(row.label, lx, cy);
-      doc.setFont("helvetica", "normal");
-      doc.setTextColor(...C.textDark);
-      doc.text(row.lines, vx, cy, { lineHeightFactor: 1.15 });
-      cy += Math.max(1, row.lines.length) * (rowH - 1.5) + 1.5;
-    }
-    return top + cardH;
-  };
 
   let y = bandH + 10;
   if (params.summaryRows && params.summaryRows.length > 0) {
-    y = drawCard("RESUMO", params.summaryRows, y);
+    y = drawReportInfoCard(doc, y, params.summaryRows, {
+      title: "RESUMO",
+      cardWidth: cardW,
+      cardX,
+    });
     y += 8;
   }
   if (params.filterRows && params.filterRows.length > 0) {
-    y = drawCard("FILTROS APLICADOS", params.filterRows, y);
+    y = drawReportInfoCard(doc, y, params.filterRows, {
+      title: REPORT_INFO_CARD_TITLE,
+      cardWidth: cardW,
+      cardX,
+    });
   }
 
   if (params.note) {
