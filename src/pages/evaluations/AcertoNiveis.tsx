@@ -13,9 +13,10 @@ import {
   type ResultadosAlunosFiltro,
 } from "@/constants/resultadosAlunosFiltro";
 import {
-  drawReportInfoCard,
-  REPORT_INFO_CARD_TITLE,
-} from "@/services/reports/standardReportPdfLayout";
+  buildCoverIdentificationRows,
+  drawCoverIdentificationBlock,
+  measureCoverIdentificationBlock,
+} from "@/services/reports/coverIdentificationBlock";
 import { useToast } from "@/hooks/use-toast";
 import { FileText, Filter, Loader2 } from "lucide-react";
 import { useAuth } from "@/context/authContext";
@@ -1674,6 +1675,9 @@ export default function AcertoNiveis({ hidePageHeading = false }: { hidePageHead
       /** Espaço horizontal entre o fim da coluna de rótulos e o texto do valor (ex.: ESCOLA: ···· Nome) */
       const pdfLabelValueGapMm = 4;
       const pdfCardRowH = PDF_CARD_BODY_PT * 0.43;
+      /** Altura reservada ao bloco título + linha + margem até os campos (coerente com o desenho abaixo) */
+      const pdfCardTitleBlockH =
+        9 + PDF_CARD_TITLE_PT * 0.48 + 1 + 4 + PDF_CARD_BODY_PT * 0.32;
       const pdfTituloNorm = (evaluationInfo.titulo || "")
         .normalize("NFD")
         .replace(/[\u0300-\u036f]/g, "")
@@ -1682,7 +1686,9 @@ export default function AcertoNiveis({ hidePageHeading = false }: { hidePageHead
         pdfTituloNorm.includes("CARTAO RESPOSTA") ||
         (pdfTituloNorm.includes("CARTAO") && pdfTituloNorm.includes("RESPOSTA")) ||
         pdfTituloNorm.includes("ANSWER SHEET");
-      const pdfLabelPrimeiroItem = pdfEhCartaoResposta ? "CARTÃO" : "AVALIAÇÃO";
+      const pdfTituloBlocoInformacoes = pdfEhCartaoResposta
+        ? "INFORMAÇÕES DO CARTÃO RESPOSTA"
+        : "INFORMAÇÕES DA AVALIAÇÃO";
 
       // Função para adicionar capa inicial
       const addInitialCover = () => {
@@ -1735,50 +1741,97 @@ export default function AcertoNiveis({ hidePageHeading = false }: { hidePageHead
         doc.text('SECRETARIA MUNICIPAL DE EDUCAÇÃO', centerX, y, { align: 'center' });
         y += 13;
 
+        // Card de identificação — altura medida, sem cortar texto
         const pwCover = doc.internal.pageSize.getWidth();
         const cardWidth = pwCover - 72;
         const cardX = (pwCover - cardWidth) / 2;
-        const fieldRows: Array<{ label: string; value: string }> = [
-          { label: pdfLabelPrimeiroItem, value: evaluationInfo.titulo || 'N/A' },
-          { label: 'MUNICÍPIO', value: evaluationInfo.municipio || 'N/A' },
-          { label: 'ESCOLA', value: getPdfEscolaDisplayText().toUpperCase() },
-          { label: 'SÉRIE', value: resolveSerieDisplayForPdf(studentsToUse) },
-        ];
-        if (selectedClassId) {
-          const turmaNome = classes.find(c => c.id === selectedClassId)?.nome || selectedClassId;
-          fieldRows.push({ label: 'TURMA', value: turmaNome });
-        }
-        fieldRows.push({ label: 'ALUNOS', value: labelResultadosAlunosFiltro(selectedAlunos) });
-        const dataAplicacaoPdf = formatApplicationDateForPdf(evaluationInfo.data_aplicacao);
-        if (dataAplicacaoPdf) {
-          fieldRows.push({ label: 'DATA', value: dataAplicacaoPdf });
-        }
-        if (selectedPeriod && selectedPeriod !== 'all') {
-          fieldRows.push({ label: 'PERÍODO', value: selectedPeriod });
-        }
+        const ACCENT_W = 4;
+        const inset = 11;
+        const labelWidth = 52;
+        const vMaxW = cardWidth - ACCENT_W - inset * 2 - labelWidth - pdfLabelValueGapMm;
+
+        const escolaNome = selectedSchoolId
+          ? schools.find((s) => s.id === selectedSchoolId)?.nome || "Escola Selecionada"
+          : undefined;
+        const serieNome = selectedGradeId
+          ? grades.find((g) => g.id === selectedGradeId)?.nome || resolveSerieDisplayForPdf(studentsToUse)
+          : resolveSerieDisplayForPdf(studentsToUse);
+        const turmaNome = selectedClassId
+          ? classes.find((c) => c.id === selectedClassId)?.nome || selectedClassId
+          : undefined;
+
         const turmasMapInitial = new Map<string, StudentResult[]>();
-        studentsToUse.forEach(s => {
-          const turma = s.turma || 'Sem Turma';
+        studentsToUse.forEach((s) => {
+          const turma = s.turma || "Sem Turma";
           if (!turmasMapInitial.has(turma)) turmasMapInitial.set(turma, []);
           turmasMapInitial.get(turma)!.push(s);
         });
-        fieldRows.push({ label: 'TOTAL DE TURMAS', value: `${turmasMapInitial.size}` });
 
-        const estimatedCardH = 22 + fieldRows.length * Math.max(pdfCardRowH, 6) + 8;
+        const extraRows: Array<[string, string]> = [];
+        const dataAplicacaoPdf = formatApplicationDateForPdf(evaluationInfo.data_aplicacao);
+        if (dataAplicacaoPdf) extraRows.push(["Data", dataAplicacaoPdf]);
+        if (selectedPeriod && selectedPeriod !== "all") {
+          extraRows.push(["Período", selectedPeriod]);
+        }
+        extraRows.push(["Total de turmas", String(turmasMapInitial.size)]);
+
+        const idRows = buildCoverIdentificationRows({
+          municipio: evaluationInfo.municipio || undefined,
+          escolas: escolaNome ? [escolaNome] : "all",
+          series: serieNome && serieNome !== "N/A" ? [serieNome] : selectedGradeId ? undefined : "all",
+          turmas: turmaNome ? [turmaNome] : "all",
+          avaliacoes: evaluationInfo.titulo ? [evaluationInfo.titulo] : undefined,
+          avaliacaoLabel: pdfEhCartaoResposta ? "Cartão resposta" : "Avaliação",
+          alunos: labelResultadosAlunosFiltro(selectedAlunos),
+          extraRows,
+        });
+
+        const CARD_TITLE_H = pdfCardTitleBlockH;
         const phCover = doc.internal.pageSize.getHeight();
-        let yCard = y + Math.max(0, (phCover - y - 14 - estimatedCardH) / 2);
-        if (yCard + estimatedCardH > phCover - 12) yCard = phCover - 12 - estimatedCardH;
+        const maxContentH = Math.max(36, phCover - y - CARD_TITLE_H - 28);
+        const measured = measureCoverIdentificationBlock({
+          doc,
+          valueMaxWidth: vMaxW,
+          rows: idRows,
+          fontSize: PDF_CARD_BODY_PT,
+          minFontSize: 7,
+          maxHeight: maxContentH,
+        });
+        const cardHeight = CARD_TITLE_H + measured.contentHeight + 8;
+        const yCardTop = y + Math.max(0, (phCover - y - 14 - cardHeight) / 2);
+        let yCard = yCardTop;
+        if (yCard + cardHeight > phCover - 12) yCard = phCover - 12 - cardHeight;
         if (yCard < y) yCard = y;
 
-        drawReportInfoCard(doc, yCard, fieldRows, {
-          title: REPORT_INFO_CARD_TITLE,
-          cardWidth,
-          cardX,
-          labelWidth: 52,
-          bodyFontSize: PDF_CARD_BODY_PT,
-          titleFontSize: PDF_CARD_TITLE_PT,
-          rowH: pdfCardRowH,
-          maxValueLines: 0,
+        doc.setFillColor(...COLORS.bgLight);
+        doc.rect(cardX, yCard, cardWidth, cardHeight, "F");
+        doc.setFillColor(...COLORS.primary);
+        doc.rect(cardX, yCard, ACCENT_W, cardHeight, "F");
+        doc.setDrawColor(...COLORS.borderLight);
+        doc.setLineWidth(0.4);
+        doc.rect(cardX, yCard, cardWidth, cardHeight, "S");
+
+        let cardY = yCard + 9;
+        const cardContentCenterX = cardX + ACCENT_W + (cardWidth - ACCENT_W) / 2;
+        doc.setFontSize(PDF_CARD_TITLE_PT);
+        doc.setTextColor(...COLORS.primary);
+        doc.setFont("helvetica", "bold");
+        doc.text(pdfTituloBlocoInformacoes, cardContentCenterX, cardY, { align: "center" });
+        cardY += PDF_CARD_TITLE_PT * 0.48;
+        doc.setDrawColor(...COLORS.borderLight);
+        doc.setLineWidth(0.3);
+        doc.line(cardX + ACCENT_W + 4, cardY, cardX + cardWidth - 4, cardY);
+        cardY += 4;
+
+        const lx = cardX + ACCENT_W + inset;
+        drawCoverIdentificationBlock({
+          doc,
+          labelX: lx,
+          valueX: lx + labelWidth + pdfLabelValueGapMm,
+          startY: cardY,
+          measured,
+          labelColor: COLORS.primary,
+          valueColor: COLORS.textDark,
         });
       };
 

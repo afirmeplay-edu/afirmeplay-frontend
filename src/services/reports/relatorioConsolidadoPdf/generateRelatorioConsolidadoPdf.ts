@@ -28,6 +28,8 @@ export type GenerateRelatorioConsolidadoPdfOptions = {
   scopeLabel: string;
   /** Título customizado da avaliação fornecido pelo usuário. */
   tituloAvaliacao: string;
+  /** Label do filtro Alunos (somente quando o relatório tiver o filtro). */
+  alunosLabel?: string;
   /** Séries e turmas de cada professor no recorte do relatório. */
   professores?: ProfessorResponsavel[];
   professoresAviso?: string | null;
@@ -94,6 +96,7 @@ export async function generateRelatorioConsolidadoPdf(
     scope: buildCoverScopeData(opts.report, {
       scopeLabel: opts.scopeLabel,
       tituloAvaliacao: opts.tituloAvaliacao,
+      alunosLabel: opts.alunosLabel,
     }),
   };
 

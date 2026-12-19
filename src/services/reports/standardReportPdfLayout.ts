@@ -263,6 +263,7 @@ export function drawStandardReportCover(doc: jsPDF, params: StandardCoverParams)
       title: "RESUMO",
       cardWidth: cardW,
       cardX,
+      maxValueLines: 0,
     });
     y += 8;
   }
@@ -271,6 +272,7 @@ export function drawStandardReportCover(doc: jsPDF, params: StandardCoverParams)
       title: REPORT_INFO_CARD_TITLE,
       cardWidth: cardW,
       cardX,
+      maxValueLines: 0,
     });
   }
 
