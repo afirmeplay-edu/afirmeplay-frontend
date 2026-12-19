@@ -1,15 +1,26 @@
 import React, { useState, useEffect, useMemo, useCallback } from "react";
-import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { BookOpen, Search, Target, List, Grid, ArrowLeft, Filter, Plus, Trash2 } from "lucide-react";
+import { BookOpen, Search, Target, List, Grid, Filter, Plus, Trash2 } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/utils";
 import { api } from "@/lib/api";
 import { useSkillsStore } from "@/stores/useSkillsStore";
+import {
+  buildSkillsListParams,
+  isSkillMatrizAll,
+  readSkillMatrizes,
+  SKILL_MATRIZ_ALL,
+  type SkillMatrizOption,
+  type SkillMatrizRef,
+} from "@/lib/skillMatriz";
+import { useSkillMatrizes } from "@/hooks/useSkillMatrizes";
+import CreateMatrizModal from "@/components/evaluations/questions/CreateMatrizModal";
+import LinkMatrizSkillsModal from "@/components/evaluations/questions/LinkMatrizSkillsModal";
+import SkillMatrizesEditor from "@/components/evaluations/questions/SkillMatrizesEditor";
 import { useAuth } from "@/context/authContext";
 import { useToast } from "@/hooks/use-toast";
 import CategoryPickerModal from "@/components/evaluations/questions/CategoryPickerModal";
@@ -36,6 +47,8 @@ interface Skill {
   code: string;
   description: string;
   name: string;
+  matriz: string | null;
+  matrizes: SkillMatrizRef[];
 }
 
 interface Subject {
@@ -49,7 +62,6 @@ interface Grade {
 }
 
 const HabilidadesPage = () => {
-  const navigate = useNavigate();
   const { user } = useAuth();
   const { toast } = useToast();
   const canManageSkills = user?.role && ALLOWED_SKILL_ROLES.includes(user.role);
@@ -62,6 +74,11 @@ const HabilidadesPage = () => {
   const [loading, setLoading] = useState(true);
   const [subjectId, setSubjectId] = useState<string>("all");
   const [gradeId, setGradeId] = useState<string>("all");
+  const [matrizFilter, setMatrizFilter] = useState<string>(SKILL_MATRIZ_ALL);
+  const [createMatrizOpen, setCreateMatrizOpen] = useState(false);
+  const [linkMatrizOpen, setLinkMatrizOpen] = useState(false);
+  const [pendingDeleteMatriz, setPendingDeleteMatriz] = useState<SkillMatrizOption | null>(null);
+  const { matrizes, reloadMatrizes } = useSkillMatrizes();
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
   const [viewMode, setViewMode] = useState<"list" | "grid">("list");
@@ -72,8 +89,6 @@ const HabilidadesPage = () => {
   const [pendingDeleteIds, setPendingDeleteIds] = useState<string[] | null>(null);
   const [skillSortBy, setSkillSortBy] = useState<"code-asc" | "code-desc" | "desc-asc" | "desc-desc">("code-asc");
 
-  const fetchSkills = useSkillsStore((s) => s.fetchSkills);
-  const fetchSkillsByGrade = useSkillsStore((s) => s.fetchSkillsByGrade);
   const invalidateCache = useSkillsStore((s) => s.invalidateCache);
 
   // Carregar subjects e grades
@@ -96,57 +111,89 @@ const HabilidadesPage = () => {
   const loadSkills = useCallback(async () => {
     setLoading(true);
     try {
-      if (subjectId !== "all" && gradeId !== "all") {
-        const result = await fetchSkills(subjectId, gradeId);
-        setSkills(result);
-      } else if (subjectId !== "all") {
-        const result = await fetchSkills(subjectId);
-        setSkills(result);
-      } else if (gradeId !== "all") {
-        const result = await fetchSkillsByGrade(gradeId);
-        setSkills(result);
-      } else {
-        const subjectsRes = await api.get("/subjects");
-        const allSubjects = Array.isArray(subjectsRes.data) ? subjectsRes.data : [];
-        const skillsMap = new Map<string, Skill>();
-
-        for (const subject of allSubjects) {
-          try {
-            const res = await api.get(`/skills/subject/${subject.id}`);
-            const list: Skill[] = Array.isArray(res.data)
-              ? res.data.map((s: { id: string; code: string; description: string }) => ({
-                  id: s.id,
-                  code: s.code,
-                  description: s.description,
-                  name: `${s.code} - ${s.description}`,
-                }))
-              : [];
-            list.forEach((s) => {
-              if (!skillsMap.has(s.code)) skillsMap.set(s.code, s);
-            });
-          } catch {
-            /* ignorar */
-          }
-        }
-        setSkills(Array.from(skillsMap.values()));
-      }
+      const res = await api.get("/skills", {
+        params: buildSkillsListParams({
+          subjectId,
+          gradeId,
+          matriz: matrizFilter,
+        }),
+      });
+      const list: Skill[] = Array.isArray(res.data)
+        ? res.data.map((s: {
+            id: string;
+            code: string;
+            description: string;
+            matriz?: string | null;
+            matrizes?: SkillMatrizRef[];
+            matriz_ids?: string[];
+          }) => {
+            const skillMatrizes = readSkillMatrizes(s);
+            return {
+              id: s.id,
+              code: s.code,
+              description: s.description,
+              name: `${s.code} - ${s.description}`,
+              matriz: skillMatrizes[0]?.name ?? s.matriz ?? null,
+              matrizes: skillMatrizes,
+            };
+          })
+        : [];
+      setSkills(list);
     } catch (error) {
       console.error("Erro ao carregar habilidades:", error);
       setSkills([]);
+      toast({
+        title: "Não foi possível carregar as habilidades.",
+        variant: "destructive",
+      });
     } finally {
       setLoading(false);
     }
-  }, [subjectId, gradeId, fetchSkills, fetchSkillsByGrade]);
+  }, [subjectId, gradeId, matrizFilter, toast]);
 
   useEffect(() => {
     loadSkills();
   }, [loadSkills]);
 
-  const handleSkillAdded = useCallback((count = 1) => {
+  const selectedMatriz = matrizes.find((matriz) => matriz.id === matrizFilter) ?? null;
+
+  const handleSkillMatrizesSaved = useCallback((skillId: string, next: SkillMatrizRef[]) => {
+    invalidateCache();
+    setSkills((prev) => {
+      const updated = prev.map((skill) =>
+        skill.id === skillId
+          ? { ...skill, matrizes: next, matriz: next[0]?.name ?? null }
+          : skill
+      );
+      if (!isSkillMatrizAll(matrizFilter) && !next.some((item) => item.id === matrizFilter || item.name === matrizFilter)) {
+        return updated.filter((skill) => skill.id !== skillId);
+      }
+      return updated;
+    });
+    toast({ title: "Matrizes da habilidade atualizadas." });
+  }, [invalidateCache, matrizFilter, toast]);
+
+  const handleDeleteMatriz = useCallback(async () => {
+    if (!pendingDeleteMatriz || pendingDeleteMatriz.system) return;
+    try {
+      await api.delete(`/matrizes/${pendingDeleteMatriz.id}`);
+      if (matrizFilter === pendingDeleteMatriz.id) setMatrizFilter(SKILL_MATRIZ_ALL);
+      await reloadMatrizes();
+      await loadSkills();
+      toast({ title: "Matriz removida." });
+    } catch (error) {
+      console.error("Erro ao remover matriz:", error);
+      toast({ title: "Não foi possível remover a matriz.", variant: "destructive" });
+    } finally {
+      setPendingDeleteMatriz(null);
+    }
+  }, [pendingDeleteMatriz, matrizFilter, reloadMatrizes, loadSkills, toast]);
+
+  const handleSkillAdded = useCallback((count = 1, message?: string) => {
     invalidateCache();
     loadSkills();
     toast({
-      title: count > 1 ? `${count} habilidades adicionadas com sucesso.` : "Habilidade adicionada com sucesso.",
+      title: message || (count > 1 ? `${count} habilidades adicionadas com sucesso.` : "Habilidade adicionada com sucesso."),
     });
   }, [invalidateCache, loadSkills, toast]);
 
@@ -252,24 +299,14 @@ const HabilidadesPage = () => {
     <div className="container mx-auto py-4 px-2 sm:px-4 space-y-4">
       {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-3">
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => navigate("/app/cadastros/questao")}
-            className="shrink-0"
-          >
-            <ArrowLeft className="h-4 w-4" />
-          </Button>
-          <div className="space-y-1.5">
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight flex flex-wrap items-center gap-2 sm:gap-3">
-              <BookOpen className="w-7 h-7 sm:w-8 sm:h-8 text-primary shrink-0" />
-              Banco de Habilidades BNCC
-            </h1>
-            <p className="text-muted-foreground text-sm sm:text-base">
-              Consulte todas as habilidades da Base Nacional Comum Curricular
-            </p>
-          </div>
+        <div className="space-y-1.5">
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight flex flex-wrap items-center gap-2 sm:gap-3">
+            <BookOpen className="w-7 h-7 sm:w-8 sm:h-8 text-primary shrink-0" />
+            Habilidades
+          </h1>
+          <p className="text-muted-foreground text-sm sm:text-base">
+            Cadastre e consulte habilidades por disciplina, série e matriz
+          </p>
         </div>
         {canManageSkills && (
           <div className="flex flex-wrap justify-center gap-2 w-full sm:w-auto sm:justify-end">
@@ -283,6 +320,10 @@ const HabilidadesPage = () => {
                 Adicionar em lote
               </Button>
             )}
+            <Button variant="outline" onClick={() => setCreateMatrizOpen(true)}>
+              <Plus className="h-4 w-4 mr-2" />
+              Nova matriz
+            </Button>
           </div>
         )}
       </div>
@@ -318,7 +359,34 @@ const HabilidadesPage = () => {
               </SelectContent>
             </Select>
           </div>
+          <div className="flex-1">
+            <label className="text-sm font-medium mb-1 block">Matriz</label>
+            <Select value={matrizFilter} onValueChange={setMatrizFilter}>
+              <SelectTrigger>
+                <SelectValue placeholder="Todas" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={SKILL_MATRIZ_ALL}>Todas</SelectItem>
+                {matrizes.map((matriz) => (
+                  <SelectItem key={matriz.id} value={matriz.id}>{matriz.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
         </div>
+        {canManageSkills && selectedMatriz && (
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" size="sm" onClick={() => setLinkMatrizOpen(true)}>
+              Vincular habilidades a {selectedMatriz.name}
+            </Button>
+            {!selectedMatriz.system && (
+              <Button variant="outline" size="sm" onClick={() => setPendingDeleteMatriz(selectedMatriz)}>
+                <Trash2 className="h-4 w-4 mr-1" />
+                Excluir matriz
+              </Button>
+            )}
+          </div>
+        )}
         <div className="relative">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
@@ -410,6 +478,7 @@ const HabilidadesPage = () => {
           grades={grades}
           defaultSubjectId={subjectId !== "all" ? subjectId : undefined}
           defaultGradeId={gradeId !== "all" ? gradeId : undefined}
+          matrizes={matrizes}
         />
 
         <AddSkillsBatchModal
@@ -420,7 +489,46 @@ const HabilidadesPage = () => {
           grades={grades}
           defaultSubjectId={subjectId !== "all" ? subjectId : undefined}
           defaultGradeId={gradeId !== "all" ? gradeId : undefined}
+          matrizes={matrizes}
         />
+
+        <CreateMatrizModal
+          open={createMatrizOpen}
+          onOpenChange={setCreateMatrizOpen}
+          onCreated={async (matriz) => {
+            await reloadMatrizes();
+            setMatrizFilter(matriz.id);
+            toast({ title: `Matriz ${matriz.name} criada.` });
+          }}
+        />
+
+        <LinkMatrizSkillsModal
+          open={linkMatrizOpen}
+          onOpenChange={setLinkMatrizOpen}
+          matriz={selectedMatriz}
+          onSaved={() => {
+            invalidateCache();
+            loadSkills();
+            toast({ title: "Habilidades vinculadas à matriz." });
+          }}
+        />
+
+        <AlertDialog open={!!pendingDeleteMatriz} onOpenChange={(open) => !open && setPendingDeleteMatriz(null)}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Excluir matriz</AlertDialogTitle>
+              <AlertDialogDescription>
+                A matriz {pendingDeleteMatriz?.name} será removida. As habilidades continuam cadastradas.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancelar</AlertDialogCancel>
+              <AlertDialogAction onClick={handleDeleteMatriz} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+                Excluir
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
 
         <AlertDialog open={!!pendingDeleteIds?.length} onOpenChange={(o) => !o && setPendingDeleteIds(null)}>
           <AlertDialogContent>
@@ -533,7 +641,7 @@ const HabilidadesPage = () => {
                   </p>
                   <p className="text-sm text-muted-foreground">
                     {skills.length === 0
-                      ? "Selecione uma disciplina ou série para visualizar as habilidades."
+                      ? "Nenhuma habilidade cadastrada para estes filtros."
                       : "Tente ajustar os filtros de busca."}
                   </p>
                 </div>
@@ -596,6 +704,21 @@ const HabilidadesPage = () => {
                                 )}
                               >
                                 {skill.description}
+                              </div>
+                              <div className={cn("mt-2 flex flex-wrap gap-1", viewMode === "grid" && "justify-center")}>
+                                {canManageSkills ? (
+                                  <SkillMatrizesEditor
+                                    skillId={skill.id}
+                                    selected={skill.matrizes}
+                                    matrizes={matrizes}
+                                    onSaved={(next) => handleSkillMatrizesSaved(skill.id, next)}
+                                    onError={(message) => toast({ title: message, variant: "destructive" })}
+                                  />
+                                ) : skill.matrizes.length > 0 ? (
+                                  skill.matrizes.map((matriz) => (
+                                    <Badge key={matriz.id} variant="outline" className="text-xs">{matriz.name}</Badge>
+                                  ))
+                                ) : null}
                               </div>
                             </div>
                             {canDeleteSkills && (

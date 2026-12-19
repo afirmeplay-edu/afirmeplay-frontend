@@ -18,7 +18,8 @@ import { useToast } from "@/hooks/use-toast";
 import { Checkbox } from "@/components/ui/checkbox";
 import { getDifficultyColor } from "@/lib/utils";
 import { useSkillsStore } from "@/stores/useSkillsStore";
-import { buildSkillsListParams, isSkillMatrizAll, SKILL_MATRIZ_ALL, SKILL_MATRIZES } from "@/lib/skillMatriz";
+import { buildSkillsListParams, isSkillMatrizAll, SKILL_MATRIZ_ALL } from "@/lib/skillMatriz";
+import { useSkillMatrizes } from "@/hooks/useSkillMatrizes";
 
 
 // Estilos customizados para skeleton mais fluído
@@ -228,6 +229,7 @@ const QuestionsPage = () => {
   const [questions, setQuestions] = useState<Question[]>([]);
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [grades, setGrades] = useState<Grade[]>([]);
+  const { matrizes } = useSkillMatrizes();
   const [loading, setLoading] = useState(true);
   const [questionsCache, setQuestionsCache] = useState<Record<string, Question[]>>({});
   const [error, setError] = useState<string | null>(null);
@@ -1433,9 +1435,9 @@ const QuestionsPage = () => {
           </SelectTrigger>
           <SelectContent>
             <SelectItem value={SKILL_MATRIZ_ALL}>Todas</SelectItem>
-            {SKILL_MATRIZES.map((matriz) => (
-              <SelectItem key={matriz} value={matriz}>
-                {matriz}
+            {matrizes.map((matriz) => (
+              <SelectItem key={matriz.id} value={matriz.id}>
+                {matriz.name}
               </SelectItem>
             ))}
           </SelectContent>

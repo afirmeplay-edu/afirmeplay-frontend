@@ -53,7 +53,8 @@ import {
 import { mapApiQuestionTypeToForm, type FormQuestionType } from "@/utils/questionTypeMapping";
 import SubjectiveTypePicker from "./SubjectiveTypePicker";
 import SubjectiveInteractionEditor from "./SubjectiveInteractionEditor";
-import { buildSkillsListParams, SKILL_MATRIZ_ALL, SKILL_MATRIZES } from "@/lib/skillMatriz";
+import { buildSkillsListParams, SKILL_MATRIZ_ALL } from "@/lib/skillMatriz";
+import { useSkillMatrizes } from "@/hooks/useSkillMatrizes";
 
 const FORM_QUESTION_TYPES = ["multipleChoice", ...SUBJECTIVE_INTERACTION_TYPES] as [string, ...string[]];
 
@@ -161,6 +162,7 @@ const QuestionForm = ({
   const [grades, setGrades] = useState<Option[]>([]);
   const [skills, setSkills] = useState<SkillOption[]>([]);
   const [matrizFilter, setMatrizFilter] = useState(SKILL_MATRIZ_ALL);
+  const { matrizes } = useSkillMatrizes();
   const [isLoadingSkills, setIsLoadingSkills] = useState(false);
   const skillsRequestRef = useRef(0);
   const appliedSkillsFilterRef = useRef<string | null>(null);
@@ -1071,9 +1073,9 @@ const QuestionForm = ({
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value={SKILL_MATRIZ_ALL}>Todas</SelectItem>
-                      {SKILL_MATRIZES.map((matriz) => (
-                        <SelectItem key={matriz} value={matriz}>
-                          {matriz}
+                      {matrizes.map((matriz) => (
+                        <SelectItem key={matriz.id} value={matriz.id}>
+                          {matriz.name}
                         </SelectItem>
                       ))}
                     </SelectContent>

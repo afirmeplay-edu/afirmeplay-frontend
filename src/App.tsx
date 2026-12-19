@@ -486,7 +486,7 @@ const App = () => {
               <Route path="/app/cadastros/questao/criar" element={<PrivateRoute><CreateQuestionPage /></PrivateRoute>} />
               <Route path="/app/cadastros/questao/importar" element={<PrivateRoute><ImportQuestionsPage /></PrivateRoute>} />
               <Route path="/app/cadastros/questao/editar/:id" element={<PrivateRoute><EditQuestionPage /></PrivateRoute>} />
-              <Route path="/app/cadastros/habilidades" element={<PrivateRoute><HabilidadesPage /></PrivateRoute>} />
+              <Route path="/app/cadastros/habilidades" element={<PrivateRoute><RoleRoute allowed={["admin", "professor", "coordenador", "diretor", "tecadm"]}><HabilidadesPage /></RoleRoute></PrivateRoute>} />
 
               <Route path="/app/cadastros/turma" element={<Navigate to="/app/cadastros/gestao?tab=turmas" replace />} />
               {/* Rotas de gestão escolar (turmas, usuários e instituições) */}

@@ -302,6 +302,12 @@ export default function Sidebar({ onMobileMenuClose, isMobileOpen = false }: Sid
           role: ["professor", "diretor", "coordenador"]
         },
         {
+          icon: BookMarked,
+          label: "Habilidades",
+          href: "/app/cadastros/habilidades",
+          role: ["professor", "diretor", "coordenador"]
+        },
+        {
           icon: Building,
           label: "Gestão Escolar",
           href: "/app/cadastros/gestao",
@@ -315,6 +321,7 @@ export default function Sidebar({ onMobileMenuClose, isMobileOpen = false }: Sid
             { icon: FileCheck, label: "Avaliações", href: "/app/avaliacoes", role: ["admin", "tecadm"] },
             { icon: MapPin, label: "Municípios", href: "/app/city", role: ["admin", "tecadm"] },
             { icon: HelpCircle, label: "Questão", href: "/app/cadastros/questao", role: ["admin", "tecadm"] },
+            { icon: BookMarked, label: "Habilidades", href: "/app/cadastros/habilidades", role: ["admin", "tecadm"] },
           ]
         },
         {
