@@ -6,6 +6,10 @@
 import { jsPDF } from 'jspdf';
 import type { UserOptions } from 'jspdf-autotable';
 import { loadCityBrandingForReportPdf } from '@/utils/pdfCityBranding';
+import {
+  drawReportInfoCard,
+  REPORT_INFO_CARD_TITLE,
+} from '@/services/reports/standardReportPdfLayout';
 import type {
   ClassPeerRankingResponse,
   ConsolidatedGeneralRankingResponse,
@@ -790,49 +794,24 @@ export async function addRankingCoverPage(
 
   const cardW = pageW - 72;
   const cardX = (pageW - cardW) / 2;
-  const rowH = 7;
-  let cardEstimateH = 28;
-  for (const { value } of cardLines) {
-    const wrapped = doc.splitTextToSize(value, cardW - 74) as string[];
-    cardEstimateH += Math.max(rowH, wrapped.length * 4.8);
-  }
-  const cardH = Math.max(cardEstimateH, 72);
-
-  doc.setFillColor(...C.bgLight);
-  doc.rect(cardX, y, cardW, cardH, 'F');
-  const ACCENT_W = 5;
-  doc.setFillColor(...C.primary);
-  doc.rect(cardX, y, ACCENT_W, cardH, 'F');
-  doc.setDrawColor(...C.borderLight);
-  doc.setLineWidth(0.45);
-  doc.rect(cardX, y, cardW, cardH, 'S');
-
-  let cy = y + 14;
-  doc.setFontSize(10.5);
-  doc.setFont('helvetica', 'bold');
-  doc.setTextColor(...C.primary);
-  const cardContentCenterX = cardX + ACCENT_W + (cardW - ACCENT_W) / 2;
-  doc.text('INFORMAÇÕES DO RELATÓRIO', cardContentCenterX, cy, { align: 'center' });
-  cy += 7;
-  doc.setDrawColor(...C.borderLight);
-  doc.setLineWidth(0.25);
-  doc.line(cardX + ACCENT_W + 6, cy, cardX + cardW - 6, cy);
-  cy += 11;
-
-  const labelX = cardX + ACCENT_W + 14;
-  const valueX = cardX + 72;
-  const maxValueW = cardW - 78;
-  doc.setFontSize(8.8);
-  for (const { label, value } of cardLines) {
-    doc.setFont('helvetica', 'bold');
-    doc.setTextColor(...C.primary);
-    doc.text(`${label}:`, labelX, cy);
-    doc.setFont('helvetica', 'normal');
-    doc.setTextColor(...C.textDark);
-    const vLines = doc.splitTextToSize(formatCoverInfoValue(value), maxValueW) as string[];
-    doc.text(vLines, valueX, cy);
-    cy += Math.max(rowH, vLines.length * 4.9);
-  }
+  drawReportInfoCard(
+    doc,
+    y,
+    cardLines.map(({ label, value }) => ({
+      label,
+      value: formatCoverInfoValue(value),
+    })),
+    {
+      title: REPORT_INFO_CARD_TITLE,
+      cardWidth: cardW,
+      cardX,
+      labelWidth: 48,
+      bodyFontSize: 8.8,
+      titleFontSize: 10.5,
+      rowH: 7,
+      maxValueLines: 0,
+    }
+  );
 }
 
 export type RankingPdfContext = 'avaliacoes' | 'cartao-resposta';
@@ -963,10 +942,11 @@ export async function generateRankingPdf(opts: {
   cardLines.push(
     { label: 'ESTADO', value: filters.estado },
     { label: 'MUNICÍPIO', value: filters.municipio },
-    { label: 'ESCOLA', value: filters.escola }
+    { label: 'ESCOLA', value: filters.escola },
+    { label: 'SÉRIE', value: filters.serie }
   );
   if (!isAllSchoolsRankingReport(filters.escola)) {
-    cardLines.push({ label: 'SÉRIE', value: filters.serie }, { label: 'TURMA', value: filters.turma });
+    cardLines.push({ label: 'TURMA', value: filters.turma });
     if (filters.turno?.trim() && filters.turma !== 'Todas') {
       cardLines.push({ label: 'TURNO', value: filters.turno });
     }
@@ -1205,12 +1185,8 @@ export async function generateRankingReportPdf(opts: RankingApiPdfOptions): Prom
       { label: 'ESTADO', value: estadoLabel },
       { label: 'MUNICÍPIO', value: municipioLabel },
       { label: 'ESCOLA', value: escolaLabel },
-      ...(!allSchoolsReport
-        ? [
-            { label: 'SÉRIE', value: serieLabel },
-            { label: 'TURMA', value: turmaLabel },
-          ]
-        : []),
+      { label: 'SÉRIE', value: serieLabel },
+      ...(!allSchoolsReport ? [{ label: 'TURMA', value: turmaLabel }] : []),
       { label: 'DISCIPLINA', value: section.disciplineLabel },
     ];
     if (multiVolume) {
@@ -1997,13 +1973,10 @@ export async function generateClassPeerRankingPdf(opts: {
     { label: 'ESTADO', value: estadoLabel },
     { label: 'MUNICÍPIO', value: municipioLabel },
     { label: 'ESCOLA', value: escolaLabel },
+    { label: 'SÉRIE', value: serieLabel },
   ];
   if (!allSchoolsReport) {
-    cardLines.push(
-      { label: 'SÉRIE', value: serieLabel },
-      { label: 'TURMA', value: turmaLabel },
-      { label: 'TURNO', value: turnoLabel }
-    );
+    cardLines.push({ label: 'TURMA', value: turmaLabel }, { label: 'TURNO', value: turnoLabel });
   }
 
   await addRankingCoverPage(

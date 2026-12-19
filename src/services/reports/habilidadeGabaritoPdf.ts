@@ -117,10 +117,11 @@ export async function generateHabilidadeGabaritoPdf(args: {
       ['SEM GABARITO:', String(semGabarito)],
     ],
     filterRows: [
-      ['TIPO:', scope.tipo || '—'],
-      ['AVALIAÇÕES:', coverCount(avaliacoes, 'avaliações')],
+      ['MUNICÍPIO:', scope.municipio || '—'],
       ['ESCOLAS:', coverCount(escolas, 'escolas')],
       ['SÉRIES:', coverCount(series, 'séries')],
+      ['AVALIAÇÕES:', coverCount(avaliacoes, 'avaliações')],
+      ['TIPO:', scope.tipo || '—'],
       ['TURMAS:', coverCount(turmas, 'turmas')],
     ],
     note:

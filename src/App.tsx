@@ -39,7 +39,7 @@ const LegacyScanRedirect = () => {
 };
 const PhotoCorrectionPage = React.lazy(() => import("@/pages/evaluations/PhotoCorrectionPage"));
 const CoverTemplatePage = React.lazy(() => import("@/pages/evaluations/CoverTemplatePage"));
-const SkillsHeatMapPage = React.lazy(() => import("@/pages/evaluations/SkillsHeatMapPage"));
+const RelatoriosMapaHabilidadesHub = React.lazy(() => import("@/pages/reports/RelatoriosMapaHabilidadesHub"));
 const SubjectiveEvaluations = React.lazy(() => import("@/pages/evaluations/subjective/SubjectiveEvaluations"));
 const CreateSubjectiveEvaluation = React.lazy(() => import("@/pages/evaluations/subjective/CreateSubjectiveEvaluation"));
 const ViewSubjectiveEvaluation = React.lazy(() => import("@/pages/evaluations/subjective/ViewSubjectiveEvaluation"));
@@ -61,7 +61,7 @@ const RelatoriosRelatorioEscolarHub = React.lazy(() => import("@/pages/reports/R
 const RelatoriosRelatorioTurmaHub = React.lazy(() => import("@/pages/reports/RelatoriosRelatorioTurmaHub"));
 const RelatoriosRelatorioGeralHub = React.lazy(() => import("@/pages/reports/RelatoriosRelatorioGeralHub"));
 const RelatoriosResultadosHub = React.lazy(() => import("@/pages/reports/RelatoriosResultadosHub"));
-const RankingHub = React.lazy(() => import("@/pages/reports/RankingHub"));
+const RelatoriosRankingHub = React.lazy(() => import("@/pages/reports/RelatoriosRankingHub"));
 const RankingGeral = React.lazy(() => import("@/pages/reports/RankingGeral"));
 const RankingMunicipal = React.lazy(() => import("@/pages/reports/RankingMunicipal"));
 const RelatoriosParticipacaoHub = React.lazy(() => import("@/pages/reports/RelatoriosParticipacaoHub"));
@@ -80,7 +80,7 @@ const FormRespostasReport = React.lazy(() => import("@/pages/reports/FormRespost
 const StudentResult = React.lazy(() => import("@/pages/reports/StudentResult"));
 const StudentResultsPage = React.lazy(() => import("@/pages/reports/StudentResultsPage"));
 const RelatoriosEvolucaoHub = React.lazy(() => import("@/pages/reports/RelatoriosEvolucaoHub"));
-const NiveisProficienciaPage = React.lazy(() => import("@/pages/reports/niveis-proficiencia/NiveisProficienciaPage"));
+const RelatoriosNiveisProficienciaHub = React.lazy(() => import("@/pages/reports/RelatoriosNiveisProficienciaHub"));
 const MonitoramentoPage = React.lazy(() => import("@/pages/monitoramento/MonitoramentoPage"));
 
 // questions
@@ -334,7 +334,8 @@ const App = () => {
               <Route path="/app/monitoramento" element={<PrivateRoute><MonitoramentoPage /></PrivateRoute>} />
               <Route path="/app/mapa-habilidades" element={<Navigate to="/app/relatorios/mapa-habilidades" replace />} />
               <Route path="/app/evolucao" element={<PrivateRoute><RelatoriosEvolucaoHub /></PrivateRoute>} />
-              <Route path="/app/niveis-proficiencia" element={<PrivateRoute><NiveisProficienciaPage /></PrivateRoute>} />
+              <Route path="/app/niveis-proficiencia" element={<Navigate to="/app/relatorios/niveis-proficiencia" replace />} />
+              <Route path="/app/relatorios/niveis-proficiencia" element={<PrivateRoute><RelatoriosNiveisProficienciaHub /></PrivateRoute>} />
               <Route path="/app/avaliacao/:id/resultados" element={<PrivateRoute><EvaluationResults /></PrivateRoute>} />
               <Route path="/app/avaliacao/:id/resultados-detalhados" element={<PrivateRoute><DetailedResultsView onBack={() => window.history.back()} /></PrivateRoute>} />
               <Route path="/app/avaliacao/:id/aluno/:studentId/resultados" element={<PrivateRoute><StudentDetailedResults onBack={() => window.history.back()} /></PrivateRoute>} />
@@ -485,7 +486,7 @@ const App = () => {
               <Route path="/app/cadastros/questao/criar" element={<PrivateRoute><CreateQuestionPage /></PrivateRoute>} />
               <Route path="/app/cadastros/questao/importar" element={<PrivateRoute><ImportQuestionsPage /></PrivateRoute>} />
               <Route path="/app/cadastros/questao/editar/:id" element={<PrivateRoute><EditQuestionPage /></PrivateRoute>} />
-              <Route path="/app/cadastros/habilidades" element={<PrivateRoute><HabilidadesPage /></PrivateRoute>} />
+              <Route path="/app/cadastros/habilidades" element={<PrivateRoute><RoleRoute allowed={["admin", "professor", "coordenador", "diretor", "tecadm"]}><HabilidadesPage /></RoleRoute></PrivateRoute>} />
 
               <Route path="/app/cadastros/turma" element={<Navigate to="/app/cadastros/gestao?tab=turmas" replace />} />
               {/* Rotas de gestão escolar (turmas, usuários e instituições) */}
@@ -517,7 +518,7 @@ const App = () => {
                   </PrivateRoute>
                 }
               />
-              <Route path="/app/relatorios/mapa-habilidades" element={<PrivateRoute><SkillsHeatMapPage /></PrivateRoute>} />
+              <Route path="/app/relatorios/mapa-habilidades" element={<PrivateRoute><RelatoriosMapaHabilidadesHub /></PrivateRoute>} />
               <Route path="/app/relatorios/mapa-questoes" element={<PrivateRoute><RelatoriosMapaQuestoesHub /></PrivateRoute>} />
               <Route path="/app/relatorios/habilidade-gabarito" element={<PrivateRoute><RelatoriosHabilidadeGabaritoHub /></PrivateRoute>} />
               <Route path="/app/relatorios/boletim-aluno" element={<PrivateRoute><RelatoriosBoletimAlunoHub /></PrivateRoute>} />
@@ -542,7 +543,7 @@ const App = () => {
                   </PrivateRoute>
                 }
               />
-              <Route path="/app/relatorios/ranking" element={<PrivateRoute><RankingHub /></PrivateRoute>} />
+              <Route path="/app/relatorios/ranking" element={<PrivateRoute><RelatoriosRankingHub /></PrivateRoute>} />
               <Route path="/app/relatorios/ranking-geral" element={<PrivateRoute><RankingGeral /></PrivateRoute>} />
               <Route
                 path="/app/relatorios/ranking-municipal"

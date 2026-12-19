@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   Dialog,
   DialogContent,
@@ -10,8 +10,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Checkbox } from "@/components/ui/checkbox";
 import { api } from "@/lib/api";
-import { SKILL_MATRIZES } from "@/lib/skillMatriz";
+import type { SkillMatrizOption } from "@/lib/skillMatriz";
 
 export interface AddSkillModalProps {
   open: boolean;
@@ -21,6 +22,7 @@ export interface AddSkillModalProps {
   grades: Array<{ id: string; name: string }>;
   defaultSubjectId?: string;
   defaultGradeId?: string;
+  matrizes?: SkillMatrizOption[];
 }
 
 const AddSkillModal = ({
@@ -31,12 +33,13 @@ const AddSkillModal = ({
   grades,
   defaultSubjectId,
   defaultGradeId,
+  matrizes = [],
 }: AddSkillModalProps) => {
   const [code, setCode] = useState("");
   const [description, setDescription] = useState("");
   const [subjectId, setSubjectId] = useState<string>(defaultSubjectId || "");
   const [gradeId, setGradeId] = useState<string>(defaultGradeId || "");
-  const [matriz, setMatriz] = useState<string>("");
+  const [matrizIds, setMatrizIds] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -45,9 +48,16 @@ const AddSkillModal = ({
     setDescription("");
     setSubjectId(defaultSubjectId || "");
     setGradeId(defaultGradeId || "");
-    setMatriz("");
+    setMatrizIds([]);
     setError(null);
   };
+
+  useEffect(() => {
+    if (open) {
+      setSubjectId(defaultSubjectId || "");
+      setGradeId(defaultGradeId || "");
+    }
+  }, [open, defaultSubjectId, defaultGradeId]);
 
   const handleClose = (isOpen: boolean) => {
     if (!isOpen) resetForm();
@@ -67,13 +77,13 @@ const AddSkillModal = ({
 
     setLoading(true);
     try {
-      const payload: Record<string, string> = {
+      const payload: Record<string, string | string[]> = {
         code: trimmedCode,
         description: trimmedDesc,
       };
       if (subjectId) payload.subject_id = subjectId;
       if (gradeId) payload.grade_id = gradeId;
-      if (matriz) payload.matriz = matriz;
+      if (matrizIds.length > 0) payload.matriz_ids = matrizIds;
 
       await api.post("/skills", payload);
       resetForm();
@@ -147,19 +157,27 @@ const AddSkillModal = ({
               </SelectContent>
             </Select>
           </div>
-          <div>
-            <Label>Matriz (opcional)</Label>
-            <Select value={matriz || "none"} onValueChange={(v) => setMatriz(v === "none" ? "" : v)}>
-              <SelectTrigger>
-                <SelectValue placeholder="Nenhuma" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="none">Nenhuma</SelectItem>
-                {SKILL_MATRIZES.map((item) => (
-                  <SelectItem key={item} value={item}>{item}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+          <div className="space-y-2">
+            <Label>Matrizes (opcional)</Label>
+            <div className="max-h-40 space-y-2 overflow-y-auto rounded-md border p-2">
+              {matrizes.length === 0 ? (
+                <p className="text-sm text-muted-foreground">Nenhuma matriz disponível.</p>
+              ) : (
+                matrizes.map((item) => (
+                  <label key={item.id} className="flex items-center gap-2 text-sm">
+                    <Checkbox
+                      checked={matrizIds.includes(item.id)}
+                      onCheckedChange={(checked) =>
+                        setMatrizIds((prev) =>
+                          checked === true ? Array.from(new Set([...prev, item.id])) : prev.filter((id) => id !== item.id)
+                        )
+                      }
+                    />
+                    <span>{item.name}</span>
+                  </label>
+                ))
+              )}
+            </div>
           </div>
           {error && (
             <p className="text-sm text-destructive">{error}</p>

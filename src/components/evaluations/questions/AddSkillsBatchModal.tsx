@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import {
   Dialog,
   DialogContent,
@@ -10,9 +10,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Plus, Trash2 } from "lucide-react";
+import { Download, Plus, Trash2, Upload } from "lucide-react";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { api } from "@/lib/api";
-import { SKILL_MATRIZES } from "@/lib/skillMatriz";
+import type { SkillMatrizOption } from "@/lib/skillMatriz";
 
 interface SkillRow {
   id: string;
@@ -20,17 +22,50 @@ interface SkillRow {
   description: string;
   subjectId: string;
   gradeId: string;
-  matriz: string;
+  matrizIds: string[];
+}
+
+interface BatchError {
+  index?: number;
+  row?: number;
+  error: string;
+}
+
+interface BatchWarning {
+  row: number;
+  warning: string;
+}
+
+interface BatchResponse {
+  created?: unknown[];
+  updated?: unknown[];
+  count?: number;
+  updated_count?: number;
+  errors?: BatchError[];
+  warnings?: BatchWarning[];
+  error?: string;
 }
 
 export interface AddSkillsBatchModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onSuccess: (count?: number) => void;
+  onSuccess: (count?: number, message?: string) => void;
   subjects: Array<{ id: string; name: string }>;
   grades: Array<{ id: string; name: string }>;
   defaultSubjectId?: string;
   defaultGradeId?: string;
+  matrizes?: SkillMatrizOption[];
+}
+
+async function readBlobError(data: unknown): Promise<string | null> {
+  if (!(data instanceof Blob)) return null;
+  try {
+    const text = await data.text();
+    const parsed = JSON.parse(text) as { error?: string; message?: string };
+    return parsed.error || parsed.message || null;
+  } catch {
+    return null;
+  }
 }
 
 const AddSkillsBatchModal = ({
@@ -41,20 +76,32 @@ const AddSkillsBatchModal = ({
   grades,
   defaultSubjectId,
   defaultGradeId,
+  matrizes = [],
 }: AddSkillsBatchModalProps) => {
-  const [rows, setRows] = useState<SkillRow[]>(() => [
-    { id: crypto.randomUUID(), code: "", description: "", subjectId: defaultSubjectId || "", gradeId: defaultGradeId || "", matriz: "" },
-  ]);
+  const emptyRow = (): SkillRow => ({
+    id: crypto.randomUUID(),
+    code: "",
+    description: "",
+    subjectId: defaultSubjectId || "",
+    gradeId: defaultGradeId || "",
+    matrizIds: [],
+  });
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [rows, setRows] = useState<SkillRow[]>(() => [emptyRow()]);
+  const [file, setFile] = useState<File | null>(null);
   const [loading, setLoading] = useState(false);
+  const [downloading, setDownloading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [batchErrors, setBatchErrors] = useState<Array<{ index: number; error: string }>>([]);
+  const [batchErrors, setBatchErrors] = useState<BatchError[]>([]);
+  const [batchWarnings, setBatchWarnings] = useState<BatchWarning[]>([]);
 
   const resetForm = () => {
-    setRows([
-      { id: crypto.randomUUID(), code: "", description: "", subjectId: defaultSubjectId || "", gradeId: defaultGradeId || "", matriz: "" },
-    ]);
+    setRows([emptyRow()]);
+    setFile(null);
+    if (fileInputRef.current) fileInputRef.current.value = "";
     setError(null);
     setBatchErrors([]);
+    setBatchWarnings([]);
   };
 
   const handleClose = (isOpen: boolean) => {
@@ -65,7 +112,7 @@ const AddSkillsBatchModal = ({
   const addRow = () => {
     setRows((prev) => [
       ...prev,
-      { id: crypto.randomUUID(), code: "", description: "", subjectId: defaultSubjectId || "", gradeId: defaultGradeId || "", matriz: "" },
+      emptyRow(),
     ]);
   };
 
@@ -73,16 +120,102 @@ const AddSkillsBatchModal = ({
     setRows((prev) => (prev.length > 1 ? prev.filter((r) => r.id !== id) : prev));
   };
 
-  const updateRow = (id: string, field: keyof SkillRow, value: string) => {
+  const updateRow = (id: string, field: keyof SkillRow, value: string | string[]) => {
     setRows((prev) =>
       prev.map((r) => (r.id === id ? { ...r, [field]: value } : r))
     );
+  };
+
+  const downloadTemplate = async () => {
+    setDownloading(true);
+    setError(null);
+    try {
+      const response = await api.get("/skills/batch/template", { responseType: "blob" });
+      const blob = response.data as Blob;
+      if (blob.type.includes("application/json")) {
+        const message = await readBlobError(blob);
+        setError(message || "Não foi possível baixar o modelo.");
+        return;
+      }
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "modelo_habilidades.xlsx";
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch (err: unknown) {
+      const axiosErr = err as { response?: { data?: unknown } };
+      const message = await readBlobError(axiosErr.response?.data);
+      setError(message || "Não foi possível baixar o modelo.");
+    } finally {
+      setDownloading(false);
+    }
+  };
+
+  const applySheetResult = (data: BatchResponse, closeOnCleanSuccess: boolean) => {
+    const created = data.count ?? data.created?.length ?? 0;
+    const updated = data.updated_count ?? data.updated?.length ?? 0;
+    const errs = data.errors ?? [];
+    const warnings = data.warnings ?? [];
+    setBatchErrors(errs);
+    setBatchWarnings(warnings);
+
+    if (created > 0 || updated > 0) {
+      const parts = [];
+      if (created > 0) parts.push(`${created} criada${created === 1 ? "" : "s"}`);
+      if (updated > 0) parts.push(`${updated} atualizada${updated === 1 ? "" : "s"}`);
+      onSuccess(created + updated, `Habilidades: ${parts.join(" e ")}.`);
+      if (closeOnCleanSuccess && errs.length === 0 && warnings.length === 0) {
+        resetForm();
+        handleClose(false);
+        return;
+      }
+      setError(`${parts.join(" e ")}. Confira os avisos e erros abaixo.`);
+      return;
+    }
+
+    setError(data.error || "Nenhuma habilidade foi gravada.");
+  };
+
+  const handleSheetUpload = async () => {
+    if (!file) {
+      setError("Escolha a planilha .xlsx preenchida.");
+      return;
+    }
+    if (!file.name.toLowerCase().endsWith(".xlsx")) {
+      setError("Envie um arquivo .xlsx.");
+      return;
+    }
+
+    setLoading(true);
+    setError(null);
+    setBatchErrors([]);
+    setBatchWarnings([]);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const { data } = await api.post<BatchResponse>("/skills/batch", formData, {
+        headers: { "Content-Type": "multipart/form-data" },
+      });
+      applySheetResult(data, true);
+    } catch (err: unknown) {
+      const axiosErr = err as { response?: { data?: BatchResponse } };
+      const data = axiosErr.response?.data;
+      if (data) {
+        applySheetResult(data, false);
+      } else {
+        setError("Erro ao enviar a planilha.");
+      }
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     setBatchErrors([]);
+    setBatchWarnings([]);
 
     const skills = rows
       .map((r) => ({
@@ -90,7 +223,7 @@ const AddSkillsBatchModal = ({
         description: r.description.trim(),
         subject_id: r.subjectId || undefined,
         grade_id: r.gradeId || undefined,
-        matriz: r.matriz || undefined,
+        matriz_ids: r.matrizIds,
       }))
       .filter((s) => s.code || s.description);
 
@@ -102,43 +235,25 @@ const AddSkillsBatchModal = ({
 
     setLoading(true);
     try {
-      const payload = validSkills.map(({ code, description, subject_id, grade_id, matriz }) => {
-        const item: Record<string, string> = { code, description };
+      const payload = validSkills.map(({ code, description, subject_id, grade_id, matriz_ids }) => {
+        const item: Record<string, string | string[]> = { code, description };
         if (subject_id) item.subject_id = subject_id;
         if (grade_id) item.grade_id = grade_id;
-        if (matriz) item.matriz = matriz;
+        if (matriz_ids.length > 0) item.matriz_ids = matriz_ids;
         return item;
       });
 
-      const { data } = await api.post<{
-        created?: unknown[];
-        count?: number;
-        errors?: Array<{ index: number; error: string }>;
-      }>("/skills/batch", { skills: payload });
-
-      const created = data?.count ?? 0;
-      const errs = data?.errors ?? [];
-      setBatchErrors(errs);
-
-      if (created > 0) {
-        onSuccess(created);
-        if (errs.length === 0) {
-          resetForm();
-          handleClose(false);
-        } else {
-          setError(`${created} habilidade(s) criada(s). ${errs.length} item(ns) com erro.`);
-        }
-      } else {
-        setError("Nenhum item válido para criar.");
-      }
+      const { data } = await api.post<BatchResponse>("/skills/batch", { skills: payload });
+      applySheetResult(data, true);
     } catch (err: unknown) {
-      const axiosErr = err as { response?: { data?: { error?: string; message?: string }; status?: number } };
+      const axiosErr = err as { response?: { data?: BatchResponse; status?: number } };
+      const data = axiosErr.response?.data;
       const msg =
-        axiosErr.response?.data?.error ||
-        axiosErr.response?.data?.message ||
+        data?.error ||
         (axiosErr.response?.status === 400
           ? "Nenhum item válido para criar."
           : "Erro ao adicionar habilidades em lote.");
+      setBatchErrors(data?.errors ?? []);
       setError(msg);
     } finally {
       setLoading(false);
@@ -153,7 +268,37 @@ const AddSkillsBatchModal = ({
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0">
-          <div className="px-4 overflow-y-auto flex-1">
+          <div className="px-4 overflow-y-auto flex-1 space-y-4">
+            <div className="rounded-lg border p-3 space-y-3">
+              <div>
+                <p className="text-sm font-medium">Planilha</p>
+                <p className="text-xs text-muted-foreground">
+                  Baixe o modelo, preencha a aba habilidades e envie o arquivo .xlsx. Várias séries ou matrizes na mesma célula ficam separadas por vírgula.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button type="button" variant="outline" size="sm" onClick={downloadTemplate} disabled={downloading || loading}>
+                  <Download className="h-4 w-4 mr-2" />
+                  {downloading ? "Baixando..." : "Baixar modelo"}
+                </Button>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                  className="hidden"
+                  onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+                />
+                <Button type="button" variant="outline" size="sm" onClick={() => fileInputRef.current?.click()} disabled={loading}>
+                  <Upload className="h-4 w-4 mr-2" />
+                  Escolher planilha
+                </Button>
+                <Button type="button" size="sm" onClick={handleSheetUpload} disabled={loading || !file}>
+                  {loading ? "Enviando..." : "Enviar planilha"}
+                </Button>
+                {file && <span className="text-xs text-muted-foreground truncate max-w-[220px]">{file.name}</span>}
+              </div>
+            </div>
+
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <Label>Código * / Descrição * / Disciplina / Série / Matriz</Label>
@@ -163,7 +308,7 @@ const AddSkillsBatchModal = ({
                 </Button>
               </div>
               <div className="space-y-2 max-h-[300px] overflow-y-auto pr-2">
-                {rows.map((row, idx) => (
+                {rows.map((row) => (
                   <div key={row.id} className="flex gap-2 items-start">
                     <Input
                       placeholder="Código"
@@ -205,20 +350,39 @@ const AddSkillsBatchModal = ({
                         ))}
                       </SelectContent>
                     </Select>
-                    <Select
-                      value={row.matriz || "none"}
-                      onValueChange={(v) => updateRow(row.id, "matriz", v === "none" ? "" : v)}
-                    >
-                      <SelectTrigger className="w-[130px] shrink-0">
-                        <SelectValue placeholder="Matriz" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="none">—</SelectItem>
-                        {SKILL_MATRIZES.map((item) => (
-                          <SelectItem key={item} value={item}>{item}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                    <Popover>
+                      <PopoverTrigger asChild>
+                        <Button type="button" variant="outline" className="w-[150px] shrink-0 justify-start truncate text-xs">
+                          {row.matrizIds.length === 0
+                            ? "Matrizes"
+                            : matrizes
+                                .filter((item) => row.matrizIds.includes(item.id))
+                                .map((item) => item.name)
+                                .join(", ")}
+                        </Button>
+                      </PopoverTrigger>
+                      <PopoverContent className="w-56 p-2" align="start">
+                        <div className="max-h-48 space-y-2 overflow-y-auto">
+                          {matrizes.map((item) => (
+                            <label key={item.id} className="flex items-center gap-2 text-sm">
+                              <Checkbox
+                                checked={row.matrizIds.includes(item.id)}
+                                onCheckedChange={(checked) =>
+                                  updateRow(
+                                    row.id,
+                                    "matrizIds",
+                                    checked === true
+                                      ? Array.from(new Set([...row.matrizIds, item.id]))
+                                      : row.matrizIds.filter((id) => id !== item.id)
+                                  )
+                                }
+                              />
+                              <span>{item.name}</span>
+                            </label>
+                          ))}
+                        </div>
+                      </PopoverContent>
+                    </Popover>
                     <Button
                       type="button"
                       variant="ghost"
@@ -235,20 +399,33 @@ const AddSkillsBatchModal = ({
             </div>
 
             {batchErrors.length > 0 && (
-              <div className="mt-3 p-3 rounded-md bg-destructive/10 border border-destructive/20">
-                <p className="text-sm font-medium text-destructive mb-1">Erros por linha:</p>
+              <div className="p-3 rounded-md bg-destructive/10 border border-destructive/20">
+                <p className="text-sm font-medium text-destructive mb-1">Erros:</p>
                 <ul className="text-xs text-muted-foreground space-y-0.5">
-                  {batchErrors.map((e, i) => (
+                  {batchErrors.map((item, i) => (
                     <li key={i}>
-                      Linha {e.index + 1}: {e.error}
+                      {item.row ? `Linha ${item.row}` : `Item ${(item.index ?? i) + 1}`}: {item.error}
                     </li>
                   ))}
                 </ul>
               </div>
             )}
 
-            {error && !batchErrors.length && (
-              <p className="mt-3 text-sm text-destructive">{error}</p>
+            {batchWarnings.length > 0 && (
+              <div className="p-3 rounded-md bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800">
+                <p className="text-sm font-medium text-amber-800 dark:text-amber-300 mb-1">Avisos:</p>
+                <ul className="text-xs text-muted-foreground space-y-0.5">
+                  {batchWarnings.map((item, i) => (
+                    <li key={i}>
+                      Linha {item.row}: {item.warning}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {error && (
+              <p className="text-sm text-destructive">{error}</p>
             )}
           </div>
 

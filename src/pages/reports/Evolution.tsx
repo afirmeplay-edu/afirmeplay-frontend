@@ -26,7 +26,10 @@ import { generateEvolutionPDFFromHTML } from '@/utils/evolution/evolutionPdfServ
 import { AREA_TYPE_FILTER_OPTIONS, areaTypeFilterLabel, canFilterByAreaType } from '@/lib/schoolAreaType';
 import { EvolutionScopeMetaLines } from '@/components/evolution/EvolutionEvaluationsScopeList';
 import { AlunosFiltroSelect } from '@/components/filters/AlunosFiltroSelect';
-import { RESULTADOS_ALUNOS_FILTRO_PADRAO } from '@/constants/resultadosAlunosFiltro';
+import {
+  RESULTADOS_ALUNOS_FILTRO_PADRAO,
+  labelResultadosAlunosFiltro,
+} from '@/constants/resultadosAlunosFiltro';
 import { InstrumentPickerModal } from '@/components/filters/InstrumentPickerModal';
 import { buildPickerContextLines, toInstrumentPickerItems } from '@/components/filters/instrumentPickerHelpers';
 import { formatTurmasFromRefs } from '@/utils/evolution/formatTurmasAgrupadas';
@@ -1231,6 +1234,7 @@ export default function Evolution({ hidePageHeading = false, includeGroupsTab = 
                       periodStart: periodStart || undefined,
                       periodEnd: periodEnd || undefined,
                       groupsReport: includeGroupsTab,
+                      alunos: labelResultadosAlunosFiltro(selectedAlunos),
                     };
 
                     if (isCartaoMode && cartaoGroupsData) {

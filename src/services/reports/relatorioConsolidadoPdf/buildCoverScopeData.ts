@@ -26,11 +26,18 @@ function uniqueNonEmpty(values: Array<string | null | undefined>): string[] {
  */
 export function buildCoverScopeData(
   report: RelatorioConsolidado,
-  opts: { scopeLabel: string; tituloAvaliacao?: string }
+  opts: {
+    scopeLabel: string;
+    tituloAvaliacao?: string;
+    /** Label do filtro Alunos (só online). Omitir se não existir. */
+    alunosLabel?: string;
+  }
 ): RelatorioConsolidadoCoverScope {
   const isEscopoRede = isEscopoRedeFiltro(report.filtros.escola);
   const escolaFiltroId = isEscopoRede ? 'all' : String(report.filtros.escola ?? '');
   const escolas = escolasDoRelatorio(report, escolaFiltroId, opts.scopeLabel).map((e) => e.nome);
+
+  const alunosRaw = (report.filtros as { alunos?: string }).alunos;
 
   return {
     tituloAvaliacao: opts.tituloAvaliacao?.trim() || undefined,
@@ -39,5 +46,9 @@ export function buildCoverScopeData(
     isEscopoRede,
     escolas,
     series: uniqueNonEmpty(report.series_colunas?.map((s) => s.serie_nome)),
+    /** Relatório Geral não filtra turma — escopo implícito. */
+    turmas: 'all',
+    alunos: typeof alunosRaw === 'string' && alunosRaw.trim() ? alunosRaw.trim() : undefined,
+    alunosLabel: opts.alunosLabel?.trim() || undefined,
   };
 }

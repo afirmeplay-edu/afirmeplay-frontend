@@ -260,7 +260,7 @@ export default function RelatorioTurma({
   const { user } = useAuth();
 
   const isCartao = flow === 'cartao';
-  const instrumentLabel = isCartao ? 'Cartões-resposta' : 'Avaliações';
+  const instrumentLabel = isCartao ? 'Cartões resposta' : 'Avaliações';
   const instrumentSingular = isCartao ? 'cartão-resposta' : 'avaliação';
   const instrumentPluralLower = isCartao ? 'cartões-resposta' : 'avaliações';
   const reportEntityType = reportEntityTypeForFlow(flow);

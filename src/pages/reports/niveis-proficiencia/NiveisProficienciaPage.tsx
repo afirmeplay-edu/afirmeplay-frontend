@@ -104,10 +104,20 @@ const initialBranch = (): BranchState => ({
   turmas: [],
 });
 
-export default function NiveisProficienciaPage() {
+export type NiveisProficienciaFlow = 'digital' | 'cartao';
+
+type NiveisProficienciaPageProps = {
+  flow?: NiveisProficienciaFlow;
+  hidePageHeading?: boolean;
+};
+
+export default function NiveisProficienciaPage({
+  flow = 'digital',
+  hidePageHeading = false,
+}: NiveisProficienciaPageProps = {}) {
   const { toast } = useToast();
   const { user } = useAuth();
-  const [fonte, setFonte] = useState<FonteTab>('online');
+  const fonte: FonteTab = flow === 'cartao' ? 'cartao' : 'online';
   const [selectedPeriod, setSelectedPeriod] = useState('all');
   const periodoYm = useMemo(() => {
     if (selectedPeriod === 'all') return undefined;
@@ -115,10 +125,7 @@ export default function NiveisProficienciaPage() {
     return n === 'all' ? undefined : n;
   }, [selectedPeriod]);
 
-  const [online, setOnline] = useState<BranchState>(initialBranch);
-  const [cartao, setCartao] = useState<BranchState>(initialBranch);
-  const branch = fonte === 'online' ? online : cartao;
-  const setBranch = fonte === 'online' ? setOnline : setCartao;
+  const [branch, setBranch] = useState<BranchState>(initialBranch);
 
   const [loadingFilters, setLoadingFilters] = useState(false);
   const [loadingReport, setLoadingReport] = useState(false);
@@ -134,41 +141,33 @@ export default function NiveisProficienciaPage() {
     branch.municipio !== 'all' &&
     branch.instrumento !== 'all';
 
-  const patchBranch = useCallback(
-    (patch: Partial<BranchState>) => {
-      setBranch((prev) => ({ ...prev, ...patch }));
-    },
-    [setBranch]
-  );
+  const patchBranch = useCallback((patch: Partial<BranchState>) => {
+    setBranch((prev) => ({ ...prev, ...patch }));
+  }, []);
 
   // Reset downstream when period changes
   useEffect(() => {
-    setOnline((prev) => ({
+    setBranch((prev) => ({
       ...initialBranch(),
       estados: prev.estados,
-      alunos: prev.alunos,
-    }));
-    setCartao((prev) => ({
-      ...initialBranch(),
-      estados: prev.estados,
+      ...(fonte === 'online' ? { alunos: prev.alunos } : {}),
     }));
     setDisciplinas([]);
     setReport(null);
-  }, [selectedPeriod]);
+  }, [selectedPeriod, fonte]);
 
-  // Load estados (both branches)
+  // Load estados for the active flow
   useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
         setLoadingFilters(true);
-        const [oData, cData] = await Promise.all([
-          fetchEvaluationFilterOptions({ ...(periodoYm ? { periodo: periodoYm } : {}) }),
-          fetchAnswerSheetFilterOptions({ ...(periodoYm ? { periodo: periodoYm } : {}) }),
-        ]);
+        const data =
+          fonte === 'online'
+            ? await fetchEvaluationFilterOptions({ ...(periodoYm ? { periodo: periodoYm } : {}) })
+            : await fetchAnswerSheetFilterOptions({ ...(periodoYm ? { periodo: periodoYm } : {}) });
         if (cancelled) return;
-        setOnline((prev) => ({ ...prev, estados: normEntities(oData.estados) }));
-        setCartao((prev) => ({ ...prev, estados: normEntities(cData.estados) }));
+        setBranch((prev) => ({ ...prev, estados: normEntities(data.estados) }));
       } catch {
         if (!cancelled) {
           toast({
@@ -184,7 +183,7 @@ export default function NiveisProficienciaPage() {
     return () => {
       cancelled = true;
     };
-  }, [periodoYm, toast]);
+  }, [periodoYm, toast, fonte]);
 
   // Cascade: municipio
   useEffect(() => {
@@ -426,22 +425,24 @@ export default function NiveisProficienciaPage() {
   }, [report, fonteLabel, branch.municipio, maxPerHomogeneousClass, toast]);
 
   return (
-    <main className="mx-auto max-w-[1400px] px-4 py-6 sm:px-6 lg:px-8">
+    <main
+      className={
+        hidePageHeading
+          ? 'w-full min-w-0 space-y-0'
+          : 'mx-auto max-w-[1400px] px-4 py-6 sm:px-6 lg:px-8'
+      }
+    >
       <ReportHeader
         meta={report?.meta}
         fonteLabel={fonteLabel}
         canDownloadPdf={Boolean(report)}
         downloadingPdf={downloadingPdf}
         onDownloadPdf={() => void handleDownloadPdf()}
+        hidePageHeading={hidePageHeading}
       />
 
       <FiltrosPainel
         fonte={fonte}
-        onFonteChange={(f) => {
-          setFonte(f);
-          setDisciplinas([]);
-          setReport(null);
-        }}
         selectedPeriod={selectedPeriod}
         onPeriodChange={setSelectedPeriod}
         periodoYm={periodoYm}

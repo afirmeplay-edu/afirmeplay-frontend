@@ -10,6 +10,7 @@ type ReportHeaderProps = {
   onDownloadPdf?: () => void;
   downloadingPdf?: boolean;
   canDownloadPdf?: boolean;
+  hidePageHeading?: boolean;
 };
 
 export function ReportHeader({
@@ -18,6 +19,7 @@ export function ReportHeader({
   onDownloadPdf,
   downloadingPdf = false,
   canDownloadPdf = false,
+  hidePageHeading = false,
 }: ReportHeaderProps) {
   const titulo = meta?.titulo?.trim() || 'Níveis de Proficiência';
   const linha1 = [titulo, meta?.municipio].filter(Boolean).join(' · ');
@@ -30,12 +32,20 @@ export function ReportHeader({
       <div className="h-1 w-full bg-primary" aria-hidden />
       <CardContent className="flex flex-col gap-4 p-5 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0 space-y-1.5">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-primary">
-            Afirme Play · {fonteLabel}
-          </p>
-          <h1 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
-            Níveis de Proficiência
-          </h1>
+          {!hidePageHeading ? (
+            <>
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-primary">
+                Afirme Play · {fonteLabel}
+              </p>
+              <h1 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
+                Níveis de Proficiência
+              </h1>
+            </>
+          ) : (
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-primary">
+              Afirme Play · {fonteLabel}
+            </p>
+          )}
           <p className="text-sm text-muted-foreground">{linha1 || '—'}</p>
           {linha2 ? <p className="text-sm text-muted-foreground">{linha2}</p> : null}
           {meta?.rede ? (

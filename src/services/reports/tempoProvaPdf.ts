@@ -77,11 +77,12 @@ export async function generateTempoProvaPdf(args: {
       ['MOBILE (ESTIMADO):', formatTempoProvaNumber(m.sessoes_mobile_estimadas)],
     ],
     filterRows: [
-      ['AVALIAÇÕES:', filterLabels.avaliacoes],
+      ['MUNICÍPIO:', filterLabels.municipio || '—'],
       ['ESCOLAS:', filterLabels.escolas],
       ['SÉRIES:', filterLabels.series],
-      ['TURMAS:', filterLabels.turmas],
       ['ALUNOS:', filterLabels.alunos],
+      ['AVALIAÇÕES:', filterLabels.avaliacoes],
+      ['TURMAS:', filterLabels.turmas],
     ],
     note:
       'Observação: tempo por questão = tempo da sessão (ou estimativa mobile) ÷ número de questões da prova. ' +

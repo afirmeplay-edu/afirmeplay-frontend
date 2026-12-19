@@ -12,6 +12,11 @@ import {
 } from "@/utils/pdfCityBranding";
 import { formatDecimal1PtBr, formatPercent1PtBr } from "@/utils/numberFormat";
 import { getClassShiftLabel } from "@/lib/classShift";
+import {
+  drawReportInfoCard,
+  REPORT_INFO_CARD_TITLE,
+} from "@/services/reports/standardReportPdfLayout";
+import { labelResultadosAlunosFiltro } from "@/constants/resultadosAlunosFiltro";
 
 type UnknownRecord = Record<string, unknown>;
 
@@ -167,7 +172,7 @@ function nTurmasCover(data: RelatorioCompleto): string {
 }
 
 /**
- * Capa no mesmo padrão visual de `AcertoNiveis.tsx` (faixa roxa, card com acento lateral), em A4 retrato.
+ * Capa no mesmo padrão visual de `AcertoNiveis.tsx` (faixa roxa + card de escopo), em A4 retrato.
  * Conteúdo preenchido com os dados deste relatório.
  */
 function drawCoverLikeAcertoNiveis(
@@ -186,6 +191,7 @@ function drawCoverLikeAcertoNiveis(
     disciplinasLine: string;
     dataGeracao: string;
     coverLetterhead?: PdfImageAsset | null;
+    alunosLabel?: string;
   }
 ): void {
   const {
@@ -199,6 +205,7 @@ function drawCoverLikeAcertoNiveis(
     disciplinasLine,
     dataGeracao,
     coverLetterhead,
+    alunosLabel,
   } = params;
   const centerX = pageWidth / 2;
   const BAND_H = 58;
@@ -252,66 +259,40 @@ function drawCoverLikeAcertoNiveis(
   const cardInset = 24;
   const cardWidth = pageWidth - 2 * cardInset;
   const cardX = cardInset;
-  const ACCENT_W = 4;
-  const inset = 10;
-  const labelWidth = 38;
-  const vMaxW = cardWidth - ACCENT_W - inset * 2 - labelWidth;
-  const ROW_H = 5.5;
-  doc.setFontSize(8);
-  const avaliacaoLines = doc.splitTextToSize(tituloAvaliacao || "N/A", vMaxW);
-  const escolaLines = doc.splitTextToSize(escolaLabelForCover(data).toUpperCase(), vMaxW);
-  const discLines = disciplinasLine
-    ? doc.splitTextToSize(disciplinasLine, vMaxW)
-    : ["—"];
-
-  const fieldRows: Array<{ label: string; lines: string[] }> = [
-    { label: "AVALIAÇÃO:", lines: avaliacaoLines },
-    { label: "MUNICÍPIO:", lines: [municipio] },
-    { label: "ESCOLA:", lines: escolaLines },
-    { label: "SÉRIE:", lines: [seriesLine] },
-    { label: "DISCIPLINAS:", lines: discLines },
-    { label: "DATA DE GERAÇÃO:", lines: [dataGeracao] },
-    { label: "TOTAL DE TURMAS:", lines: [nTurmasCover(data)] },
+  const fieldRows: Array<{ label: string; value: string }> = [
+    { label: "AVALIAÇÃO", value: tituloAvaliacao || "N/A" },
+    { label: "MUNICÍPIO", value: municipio },
+    { label: "ESCOLA", value: escolaLabelForCover(data).toUpperCase() },
+    { label: "SÉRIE", value: seriesLine },
   ];
-
-  const CARD_TITLE_H = 14;
-  const cardContentH = fieldRows.reduce((sum, f) => sum + Math.max(ROW_H, f.lines.length * (ROW_H - 0.5)), 0);
-  const cardHeight = CARD_TITLE_H + cardContentH + 10;
-  const maxCardY = pageHeight - cardHeight - 12;
-  if (y > maxCardY) y = maxCardY;
-
-  doc.setFillColor(...COLORS.bgLight);
-  doc.rect(cardX, y, cardWidth, cardHeight, "F");
-  doc.setFillColor(...COLORS.primary);
-  doc.rect(cardX, y, ACCENT_W, cardHeight, "F");
-  doc.setDrawColor(...COLORS.borderLight);
-  doc.setLineWidth(0.4);
-  doc.rect(cardX, y, cardWidth, cardHeight, "S");
-
-  let cardY = y + 8;
-  const cardContentCenterX = cardX + ACCENT_W + (cardWidth - ACCENT_W) / 2;
-  doc.setFontSize(10);
-  doc.setTextColor(...COLORS.primary);
-  doc.setFont("helvetica", "bold");
-  doc.text("INFORMAÇÕES DA AVALIAÇÃO", cardContentCenterX, cardY, { align: "center" });
-  cardY += 6;
-  doc.setDrawColor(...COLORS.borderLight);
-  doc.setLineWidth(0.3);
-  doc.line(cardX + ACCENT_W + 4, cardY, cardX + cardWidth - 4, cardY);
-  cardY += 4;
-
-  doc.setFontSize(8);
-  const lx = cardX + ACCENT_W + inset;
-  const vx = lx + labelWidth;
-  for (const field of fieldRows) {
-    doc.setFont("helvetica", "bold");
-    doc.setTextColor(...COLORS.primary);
-    doc.text(field.label, lx, cardY);
-    doc.setFont("helvetica", "normal");
-    doc.setTextColor(...COLORS.textDark);
-    doc.text(field.lines, vx, cardY);
-    cardY += Math.max(ROW_H, field.lines.length * (ROW_H - 0.5));
+  const alunosFromData =
+    alunosLabel?.trim() ||
+    data.filtros_aplicados?.alunos ||
+    data.metadados?.alunos ||
+    "";
+  if (alunosFromData) {
+    fieldRows.push({
+      label: "ALUNOS",
+      value: labelResultadosAlunosFiltro(String(alunosFromData)),
+    });
   }
+  fieldRows.push(
+    { label: "DISCIPLINAS", value: disciplinasLine || "—" },
+    { label: "DATA DE GERAÇÃO", value: dataGeracao },
+    { label: "TOTAL DE TURMAS", value: nTurmasCover(data) }
+  );
+
+  drawReportInfoCard(doc, y, fieldRows, {
+    title: REPORT_INFO_CARD_TITLE,
+    cardWidth,
+    cardX,
+    labelWidth: 38,
+    bodyFontSize: 8,
+    titleFontSize: 10,
+    rowH: 5.5,
+    maxValueLines: 0,
+    maxCardHeight: pageHeight - y - 12,
+  });
 }
 
 /** Remove blocos iniciais repetidos "PARECER TÉCNICO DE PARTICIPAÇÃO: …" vindos do HTML (mantém só o §4 como título). */
@@ -1576,7 +1557,10 @@ function formatPctRelatorio(v: unknown): string {
  * Gera PDF do relatório organizado (layout próximo à análise Acertos/Níveis) a partir do JSON
  * já normalizado (`normalizeRelatorioCompletoForAnaliseUI`).
  */
-export async function generateRelatorioOrganizadoPdf(data: RelatorioCompleto): Promise<void> {
+export async function generateRelatorioOrganizadoPdf(
+  data: RelatorioCompleto,
+  options?: { alunosLabel?: string }
+): Promise<void> {
   const ext = data as RelatorioCompleto & UnknownRecord;
   const meta = (ext.metadados || {}) as UnknownRecord;
   const analiseIa = (ext.analise_ia || {}) as UnknownRecord;
@@ -1632,6 +1616,7 @@ export async function generateRelatorioOrganizadoPdf(data: RelatorioCompleto): P
     disciplinasLine,
     dataGeracao,
     coverLetterhead,
+    alunosLabel: options?.alunosLabel,
   });
 
   doc.addPage();

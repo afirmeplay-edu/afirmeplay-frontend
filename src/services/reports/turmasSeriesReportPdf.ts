@@ -21,6 +21,7 @@ export type TurmasSeriesReportPdfFilterLabels = {
   escola: string;
   turno: string;
   curso: string;
+  municipio?: string;
 };
 
 function str(value: unknown): string {
@@ -66,7 +67,18 @@ export async function generateTurmasSeriesReportPdf(args: {
       ["ALUNOS:", String(totalAlunos)],
     ],
     filterRows: [
+      ...(args.filterLabels.municipio
+        ? ([["MUNICÍPIO:", args.filterLabels.municipio]] as Array<[string, string]>)
+        : []),
       ["ESCOLA:", args.filterLabels.escola],
+      [
+        "SÉRIES:",
+        bySerie.length === 0
+          ? "—"
+          : bySerie.length <= 4
+            ? bySerie.map((r) => r.name).join(", ")
+            : `${bySerie.length} séries`,
+      ],
       ["TURNO:", args.filterLabels.turno],
       ["CURSO:", args.filterLabels.curso],
     ],

@@ -4,6 +4,10 @@ import {
   urlToPngAsset,
 } from '@/utils/pdfCityBranding';
 import {
+  drawReportInfoCard,
+  REPORT_INFO_CARD_TITLE,
+} from '@/services/reports/standardReportPdfLayout';
+import {
   buildQuestionNumberMap,
   getOrderedProfileKeys,
   parseQuestionNumberFromId,
@@ -177,53 +181,28 @@ export async function generateFormReportsProfilesPdf(input: FormReportsPdfInput)
 
     const cardWidth = pageWidth - 80;
     const cardX = (pageWidth - cardWidth) / 2;
-    const cardHeight = 98;
-    const ACCENT_W = 4;
-    doc.setFillColor(250, 250, 250);
-    doc.rect(cardX, coverY, cardWidth, cardHeight, 'F');
-    doc.setFillColor(...primaryRgb);
-    doc.rect(cardX, coverY, ACCENT_W, cardHeight, 'F');
-    doc.setDrawColor(229, 231, 235);
-    doc.setLineWidth(0.4);
-    doc.rect(cardX, coverY, cardWidth, cardHeight, 'S');
-
-    let cardY = coverY + 12;
-    const cardContentCenterX = cardX + ACCENT_W + (cardWidth - ACCENT_W) / 2;
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(13);
-    doc.setTextColor(...primaryRgb);
-    doc.text('INFORMAÇÕES DO RELATÓRIO', cardContentCenterX, cardY, { align: 'center' });
-    cardY += 6;
-    doc.setDrawColor(229, 231, 235);
-    doc.setLineWidth(0.3);
-    doc.line(cardX + ACCENT_W + 4, cardY, cardX + cardWidth - 4, cardY);
-    cardY += 8;
-
     const rows: Array<{ label: string; value: string }> = [
-      { label: 'MUNICÍPIO:', value: input.municipalityName || 'N/A' },
-      { label: 'ESCOLA(S):', value: input.schoolNames || '—' },
-      { label: 'FORMULÁRIO:', value: input.formTitle || 'N/A' },
-      { label: 'SÉRIE(S):', value: input.gradeNames || '—' },
-      { label: 'TURMA(S):', value: input.classNames || '—' },
-      {
-        label: 'TOTAL RESPOSTAS:',
-        value: input.totalRespostas != null ? formatCount(input.totalRespostas) : '—',
-      },
+      { label: 'MUNICÍPIO', value: input.municipalityName || 'N/A' },
+      { label: 'ESCOLA(S)', value: input.schoolNames || '—' },
+      { label: 'FORMULÁRIO', value: input.formTitle || 'N/A' },
     ];
-    const leftColX = cardX + ACCENT_W + 15;
-    const labelWidth = 54;
-    const valueMaxWidth = cardWidth - labelWidth - 30;
-    doc.setFontSize(9);
-    for (const row of rows) {
-      doc.setFont('helvetica', 'bold');
-      doc.setTextColor(...primaryRgb);
-      doc.text(row.label, leftColX, cardY);
-      doc.setFont('helvetica', 'normal');
-      doc.setTextColor(...textDark);
-      const lines = doc.splitTextToSize(row.value, valueMaxWidth);
-      doc.text(lines, leftColX + labelWidth, cardY);
-      cardY += Math.max(7, lines.length * 5);
+    if (input.gradeNames) rows.push({ label: 'SÉRIE(S)', value: input.gradeNames });
+    if (input.classNames) rows.push({ label: 'TURMA(S)', value: input.classNames });
+    if (input.totalRespostas != null) {
+      rows.push({ label: 'TOTAL RESPOSTAS', value: formatCount(input.totalRespostas) });
     }
+
+    drawReportInfoCard(doc, coverY, rows, {
+      title: REPORT_INFO_CARD_TITLE,
+      cardWidth,
+      cardX,
+      labelWidth: 54,
+      bodyFontSize: 9,
+      titleFontSize: 13,
+      rowH: 7,
+      maxValueLines: 0,
+      accentColor: primaryRgb,
+    });
   };
 
   const drawInternalHeader = (title: string): number => {
