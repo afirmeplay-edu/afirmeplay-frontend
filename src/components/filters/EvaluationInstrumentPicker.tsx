@@ -12,6 +12,7 @@ import {
   toInstrumentPickerItems,
   toInstrumentPickerSeries,
 } from "./instrumentPickerHelpers";
+import { useSchoolYear } from "@/hooks/useSchoolYear";
 
 type EvaluationItem = FilterEvaluationItem;
 
@@ -62,6 +63,7 @@ export function EvaluationInstrumentPicker({
   periodoLabel,
   multiple = false,
 }: EvaluationInstrumentPickerProps) {
+  const [schoolYear] = useSchoolYear();
   const isAnswerSheet = reportEntityType === REPORT_ENTITY_TYPE_ANSWER_SHEET;
   const [fieldItems, setFieldItems] = useState<EvaluationItem[]>([]);
   const [modalItems, setModalItems] = useState<EvaluationItem[]>([]);
@@ -142,6 +144,7 @@ export function EvaluationInstrumentPicker({
     onChange,
     allowAll,
     multiple,
+    schoolYear,
   ]);
 
   const loadModalItems = useCallback(
@@ -175,7 +178,7 @@ export function EvaluationInstrumentPicker({
         if (requestId === modalRequestIdRef.current) setModalLoading(false);
       }
     },
-    [geoReady, estado, municipio, reportEntityType, cityId, periodo]
+    [geoReady, estado, municipio, reportEntityType, cityId, periodo, schoolYear]
   );
 
   useEffect(() => {

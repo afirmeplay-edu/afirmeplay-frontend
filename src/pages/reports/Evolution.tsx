@@ -26,6 +26,9 @@ import { generateEvolutionPDFFromHTML } from '@/utils/evolution/evolutionPdfServ
 import { AREA_TYPE_FILTER_OPTIONS, areaTypeFilterLabel, canFilterByAreaType } from '@/lib/schoolAreaType';
 import { EvolutionScopeMetaLines } from '@/components/evolution/EvolutionEvaluationsScopeList';
 import { AlunosFiltroSelect } from '@/components/filters/AlunosFiltroSelect';
+import { SchoolYearSelect } from '@/components/filters/SchoolYearSelect';
+import { formatCycleTitle } from '@/lib/applicationCycle';
+import { useSchoolYear } from '@/hooks/useSchoolYear';
 import {
   RESULTADOS_ALUNOS_FILTRO_PADRAO,
   labelResultadosAlunosFiltro,
@@ -72,6 +75,7 @@ interface EvaluationTurma {
 
 interface Evaluation {
   id: string;
+  testId?: string;
   titulo: string;
   disciplina: string;
   disciplinas: string[];
@@ -101,6 +105,22 @@ interface EvolutionPoint {
   members: Evaluation[];
   /** Nome digitado pelo usuário; vazio usa o nome automático. */
   name?: string;
+}
+
+function compareIdOf(item: Evaluation): string {
+  return String(item.testId || item.id || "").trim();
+}
+
+function pointCompareIds(point: EvolutionPoint): string[] {
+  if (point.members.length > 0) {
+    return point.members.map(compareIdOf).filter(Boolean);
+  }
+  return point.ids;
+}
+
+function pointMatchesRemoteId(point: EvolutionPoint, remoteId: string): boolean {
+  if (point.ids.includes(remoteId)) return true;
+  return point.members.some((member) => member.testId === remoteId || member.id === remoteId);
 }
 
 function pointTitle(point: EvolutionPoint): string {
@@ -144,6 +164,7 @@ type EvolutionProps = {
 export default function Evolution({ hidePageHeading = false, includeGroupsTab = false }: EvolutionProps) {
   const { autoLogin, user } = useAuth();
   const { toast } = useToast();
+  const [schoolYear] = useSchoolYear();
 
   const [sourceMode, setSourceMode] = useState<SourceMode>('avaliacao');
   const isCartaoMode = includeGroupsTab && sourceMode === 'cartao';
@@ -451,6 +472,17 @@ export default function Evolution({ hidePageHeading = false, includeGroupsTab = 
     }
   }, [selectedGrade]);
 
+  const prevSchoolYearRef = useRef(schoolYear);
+  useEffect(() => {
+    if (prevSchoolYearRef.current === schoolYear) return;
+    prevSchoolYearRef.current = schoolYear;
+    setComparisonPoints([]);
+    setInvalidEvaluationIds(new Set());
+    setComparisonData(null);
+    setProcessedData(null);
+    lastComparisonIdsRef.current = '';
+  }, [schoolYear]);
+
   // Carregar avaliações (online) ou gabaritos (cartão-resposta)
   useEffect(() => {
     const loadEvaluations = async () => {
@@ -516,7 +548,8 @@ export default function Evolution({ hidePageHeading = false, includeGroupsTab = 
               }
               return {
                 id: String(g.id),
-                titulo: (g.titulo ?? 'Sem título').toString(),
+                testId: String(g.id),
+                titulo: formatCycleTitle((g.titulo ?? 'Sem título').toString(), schoolYear),
                 disciplina: disciplinas[0] ?? '',
                 disciplinas,
                 status: 'concluida',
@@ -573,6 +606,7 @@ export default function Evolution({ hidePageHeading = false, includeGroupsTab = 
         const rawList = detalhes.length > 0 ? detalhes : opcoes.length > 0 ? opcoes : raiz;
         type Item = {
           id?: string; titulo?: string; title?: string; test_id?: string; avaliacao_id?: string;
+          application_id?: string; year?: number;
           data_aplicacao?: string | null; data?: string | null; applied_at?: string | null;
           created_at?: string | null; createdAt?: string | null;
           disciplina?: string; disciplinas?: string[];
@@ -602,7 +636,7 @@ export default function Evolution({ hidePageHeading = false, includeGroupsTab = 
         const seen = new Set<string>();
         const list: Evaluation[] = (rawList as Item[])
           .filter((a) => {
-            const id = a?.test_id ?? a?.avaliacao_id ?? a?.id;
+            const id = a?.id ?? a?.application_id ?? a?.test_id ?? a?.avaliacao_id;
             if (id == null) return false;
             const key = String(id).trim();
             if (seen.has(key)) return false;
@@ -623,8 +657,9 @@ export default function Evolution({ hidePageHeading = false, includeGroupsTab = 
             const serieId = String(a.serie_id ?? a.grade_id ?? '').trim() || null;
             const serieNome = String(a.serie_nome ?? a.grade_nome ?? '').trim() || null;
             return {
-              id: String(a.test_id ?? a.avaliacao_id ?? a.id ?? ''),
-              titulo: (a.titulo ?? a.title ?? 'Sem título').toString(),
+              id: String(a.id ?? a.application_id ?? a.test_id ?? a.avaliacao_id ?? ''),
+              testId: String(a.test_id ?? a.avaliacao_id ?? a.id ?? ''),
+              titulo: formatCycleTitle((a.titulo ?? a.title ?? 'Sem título').toString(), a.year ?? schoolYear),
               disciplina,
               disciplinas: disciplinas.length > 0 ? disciplinas : disciplina ? [disciplina] : [],
               status: 'concluida',
@@ -654,7 +689,7 @@ export default function Evolution({ hidePageHeading = false, includeGroupsTab = 
     };
 
     loadEvaluations();
-  }, [isCartaoMode, selectedState, selectedMunicipality, selectedSchool, selectedAreaType, selectedGrade, selectedClass, periodStart, periodEnd, evaluationSearch, toast]);
+  }, [isCartaoMode, selectedState, selectedMunicipality, selectedSchool, selectedAreaType, selectedGrade, selectedClass, periodStart, periodEnd, evaluationSearch, toast, schoolYear]);
 
   // Carregar escolas via opcoes-filtros conforme a origem ativa
   useEffect(() => {
@@ -779,8 +814,8 @@ export default function Evolution({ hidePageHeading = false, includeGroupsTab = 
       setComparisonError(null);
 
       // Remover duplicatas usando Set para garantir IDs únicos
-      const evaluationIds = comparisonPoints.flatMap((point) => point.ids);
-      const grupos = comparisonPoints.map((point) => point.ids);
+      const evaluationIds = comparisonPoints.flatMap((point) => pointCompareIds(point));
+      const grupos = comparisonPoints.map((point) => pointCompareIds(point));
       const nomes = comparisonPoints.map((point) => point.name?.trim() || null);
 
       const comparison = await EvaluationComparisonApiService.compareEvaluations(
@@ -921,8 +956,8 @@ export default function Evolution({ hidePageHeading = false, includeGroupsTab = 
       setComparisonError(null);
 
       try {
-        const evaluationIds = comparisonPoints.flatMap((point) => point.ids);
-        const grupos = comparisonPoints.map((point) => point.ids);
+        const evaluationIds = comparisonPoints.flatMap((point) => pointCompareIds(point));
+        const grupos = comparisonPoints.map((point) => pointCompareIds(point));
         const nomes = comparisonPoints.map((point) => point.name?.trim() || null);
         const comparison = await EvaluationComparisonApiService.compareEvaluations(
           evaluationIds,
@@ -1118,12 +1153,16 @@ export default function Evolution({ hidePageHeading = false, includeGroupsTab = 
 
   const geoReady = selectedState !== 'all' && selectedMunicipality !== 'all';
   const groupTestIds = useMemo(
-    () => (includeGroupsTab ? comparisonPoints.flatMap((point) => point.ids) : undefined),
-    [includeGroupsTab, comparisonPoints]
+    () => (includeGroupsTab
+      ? comparisonPoints.flatMap((point) => (isCartaoMode ? point.ids : pointCompareIds(point)))
+      : undefined),
+    [includeGroupsTab, comparisonPoints, isCartaoMode]
   );
   const groupPoints = useMemo(
-    () => (includeGroupsTab ? comparisonPoints.map((point) => point.ids) : undefined),
-    [includeGroupsTab, comparisonPoints]
+    () => (includeGroupsTab
+      ? comparisonPoints.map((point) => (isCartaoMode ? point.ids : pointCompareIds(point)))
+      : undefined),
+    [includeGroupsTab, comparisonPoints, isCartaoMode]
   );
   const teachersByClassId = useMemo(
     () => (includeGroupsTab ? buildTeachersByClassId(comparisonData) : undefined),
@@ -1252,7 +1291,7 @@ export default function Evolution({ hidePageHeading = false, includeGroupsTab = 
                         mediaGeral: comparisonData?.media_geral ?? null,
                         evaluations: comparisonPoints.map((point, index) => {
                           const member = point.members[0];
-                          const remote = comparisonData?.evaluations?.find((item) => point.ids.includes(item.id));
+                          const remote = comparisonData?.evaluations?.find((item) => pointMatchesRemoteId(point, item.id));
                           const classesList = remote?.classes?.length ? remote.classes : pointClasses(point);
                           return {
                             id: member?.id ?? point.ids[0] ?? String(index + 1),
@@ -1286,10 +1325,10 @@ export default function Evolution({ hidePageHeading = false, includeGroupsTab = 
                     if (includeGroupsTab && comparisonPoints.length >= 2) {
                       try {
                         groupsData = await EvaluationComparisonApiService.compareEvaluationsByGroups(
-                          comparisonPoints.flatMap((point) => point.ids),
+                          comparisonPoints.flatMap((point) => pointCompareIds(point)),
                           'turma',
                           scopeFilters,
-                          comparisonPoints.map((point) => point.ids)
+                          comparisonPoints.map((point) => pointCompareIds(point))
                         );
                       } catch (groupsError) {
                         console.error('Erro ao carregar grupos para o PDF:', groupsError);
@@ -1377,8 +1416,8 @@ export default function Evolution({ hidePageHeading = false, includeGroupsTab = 
                     } else {
                       // Preparar payload com os IDs das avaliações selecionadas
                       // Remover duplicatas usando Set para garantir IDs únicos
-                      const uniqueTestIds = comparisonPoints.flatMap((point) => point.ids);
-                      const grupos = comparisonPoints.map((point) => point.ids);
+                      const uniqueTestIds = comparisonPoints.flatMap((point) => pointCompareIds(point));
+                      const grupos = comparisonPoints.map((point) => pointCompareIds(point));
                       const nomes = comparisonPoints.map((point) => point.name?.trim() || null);
                       
                       const payload = {
@@ -1515,6 +1554,7 @@ export default function Evolution({ hidePageHeading = false, includeGroupsTab = 
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
             {/* Estado */}
+            <SchoolYearSelect disabled={isLoadingFilters} />
             <div className="space-y-2">
               <label className="text-sm font-medium">Estado</label>
               <Select
@@ -1807,8 +1847,8 @@ export default function Evolution({ hidePageHeading = false, includeGroupsTab = 
               </p>
               {comparisonPoints.map((point, index) => {
                 const scopeMeta =
-                  comparisonData?.evaluations?.find((item) => item.id === point.ids.join(",")) ??
-                  comparisonData?.evaluations?.find((item) => point.ids.includes(item.id));
+                  comparisonData?.evaluations?.find((item) => item.id === pointCompareIds(point).join(",")) ??
+                  comparisonData?.evaluations?.find((item) => pointMatchesRemoteId(point, item.id));
                 const localScope = {
                   title: pointTitle(point),
                   order: index + 1,

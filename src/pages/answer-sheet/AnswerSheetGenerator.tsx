@@ -48,6 +48,8 @@ import { MultiSelect } from '@/components/ui/multi-select';
 import { AnswerSheetConfig, StudentAnswerSheet, School as SchoolType, Serie, Turma, Estado, Municipio, Gabarito, GabaritosResponse } from '@/types/answer-sheet';
 import SkillsSelector from '@/components/evaluations/questions/SkillsSelector';
 import { useSkillsStore } from '@/stores/useSkillsStore';
+import { SchoolYearSelect } from '@/components/filters/SchoolYearSelect';
+import { useSchoolYear } from '@/hooks/useSchoolYear';
 
 type Step = 1 | 2;
 
@@ -57,6 +59,7 @@ export default function AnswerSheetGenerator() {
   const [currentStep, setCurrentStep] = useState<Step>(1);
   const { toast } = useToast();
   const navigate = useNavigate();
+  const [schoolYear] = useSchoolYear();
 
   // Estados da Etapa 1: Configuração
   // Filtros hierárquicos (cascata dinâmica)
@@ -1549,6 +1552,12 @@ export default function AnswerSheetGenerator() {
 
         {/* Tab: Gerar Cartões */}
         <TabsContent value="generate" className="space-y-6">
+      <div className="max-w-xs">
+        <SchoolYearSelect />
+        <p className="mt-2 text-xs text-muted-foreground">
+          A geração e o download usam o ciclo de {schoolYear}.
+        </p>
+      </div>
 
       {/* Stepper */}
       <div className="flex items-center justify-center gap-4 mb-8">
@@ -3065,11 +3074,11 @@ export default function AnswerSheetGenerator() {
                 <DialogDescription>
                   {deleteMode === 'single' ? (
                     <>
-                      Tem certeza que deseja excluir este gabarito? Esta ação não pode ser desfeita.
+                      Tem certeza que deseja excluir este gabarito e todos os ciclos anuais? Esta ação não pode ser desfeita.
                     </>
                   ) : (
                     <>
-                      Tem certeza que deseja excluir {selectedGabaritos.size} gabarito(s) selecionado(s)? 
+                      Tem certeza que deseja excluir {selectedGabaritos.size} gabarito(s) e todos os ciclos anuais? 
                       Esta ação não pode ser desfeita.
                     </>
                   )}

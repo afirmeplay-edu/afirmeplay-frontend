@@ -7,6 +7,8 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { SchoolYearSelect } from "@/components/filters/SchoolYearSelect";
+import { useSchoolYear } from "@/hooks/useSchoolYear";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -510,6 +512,7 @@ export function PhysicalTestWorkspace({
   const navigate = useNavigate();
   const { toast } = useToast();
   const { user } = useAuth();
+  const [schoolYear] = useSchoolYear();
 
   // Estados principais
   const [isLoading, setIsLoading] = useState(true);
@@ -755,7 +758,7 @@ export function PhysicalTestWorkspace({
       loadTestData();
       checkPendingGeneration();
     }
-  }, [id]);
+  }, [id, schoolYear]);
 
   // Cleanup do polling interval ao desmontar componente
   useEffect(() => {
@@ -1602,6 +1605,9 @@ export function PhysicalTestWorkspace({
         <div>
           <h1 className="text-3xl font-bold">{testStatus.test_title || "Prova Física"}</h1>
           <p className="text-muted-foreground">Gerenciamento de Prova Física</p>
+          <div className="mt-3 max-w-xs">
+            <SchoolYearSelect />
+          </div>
         </div>
         {!embed && (
           <Button onClick={() => navigate(-1)} variant="outline">

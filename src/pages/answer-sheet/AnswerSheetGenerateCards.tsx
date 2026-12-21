@@ -12,6 +12,9 @@ import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
+import { SchoolYearSelect } from '@/components/filters/SchoolYearSelect';
+import { useSchoolYear } from '@/hooks/useSchoolYear';
+import { formatCycleTitle } from '@/lib/applicationCycle';
 import { UI_MSG } from '@/constants/uiMessages';
 import { toUserFacingErrorMessage } from '@/utils/userFacingError';
 import { MultiSelect } from '@/components/ui/multi-select';
@@ -265,6 +268,7 @@ function normalizeOptions(raw: unknown): FilterOption[] {
 export default function AnswerSheetGenerateCards() {
   const { toast } = useToast();
   const { user } = useAuth();
+  const [schoolYear] = useSchoolYear();
   const canControlAvailability = canControlMunicipalityAvailability(user?.role);
   const pollingRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const recalcPollingRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -2209,7 +2213,11 @@ export default function AnswerSheetGenerateCards() {
                 </div>
               </div>
             </CardHeader>
-            <CardContent>
+            <CardContent className="space-y-4">
+              <SchoolYearSelect />
+              <p className="text-xs text-muted-foreground">
+                A geração e o download usam o ciclo de {schoolYear}.
+              </p>
               {isLoadingGabaritos ? (
                 <Skeleton className="h-12 w-full rounded-lg" />
               ) : gabaritos.length === 0 ? (
@@ -2228,7 +2236,7 @@ export default function AnswerSheetGenerateCards() {
                     {gabaritos.map((g) => (
                       <SelectItem key={g.id} value={g.id}>
                         <div className="flex flex-col items-start gap-0.5">
-                          <span className="font-medium">{g.title}</span>
+                          <span className="font-medium">{formatCycleTitle(g.title, schoolYear)}</span>
                           <span className="text-xs text-muted-foreground">
                             {g.num_questions ?? 0} questões
                             {formatGabaritoGradesLabel(g) ? ` · ${formatGabaritoGradesLabel(g)}` : ''}
@@ -2834,7 +2842,7 @@ export default function AnswerSheetGenerateCards() {
                             />
                             <div className="space-y-3 flex-1 min-w-0">
                             <div className="flex flex-wrap items-baseline gap-2">
-                              <h3 className="text-lg font-semibold truncate">{gabarito.title}</h3>
+                              <h3 className="text-lg font-semibold truncate">{formatCycleTitle(gabarito.title, schoolYear)}</h3>
                               {hasGenerationsList && (
                                 <Badge variant="outline" className="text-xs font-normal shrink-0">
                                   {gabarito.generations_count ?? generationsSorted.length} geração(ões)
@@ -3073,10 +3081,10 @@ export default function AnswerSheetGenerateCards() {
                 </DialogTitle>
                 <DialogDescription>
                   {deleteMode === 'single' ? (
-                    'Tem certeza que deseja excluir este gabarito? Esta ação não pode ser desfeita.'
+                    'Tem certeza que deseja excluir este gabarito e todos os ciclos anuais? Esta ação não pode ser desfeita.'
                   ) : (
                     <>
-                      Tem certeza que deseja excluir {selectedGabaritos.size} gabarito(s) selecionado(s)? Esta ação não pode ser desfeita.
+                      Tem certeza que deseja excluir {selectedGabaritos.size} gabarito(s) e todos os ciclos anuais? Esta ação não pode ser desfeita.
                     </>
                   )}
                 </DialogDescription>
@@ -3169,7 +3177,7 @@ export default function AnswerSheetGenerateCards() {
                         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
                           <div className="space-y-3 flex-1 min-w-0">
                             <div className="flex flex-wrap items-baseline gap-2">
-                              <h3 className="text-lg font-semibold">{gabarito.title}</h3>
+                              <h3 className="text-lg font-semibold">{formatCycleTitle(gabarito.title, schoolYear)}</h3>
                               <Badge variant="outline" className="text-xs">
                                 {gabarito.num_questions ?? 0} questões
                               </Badge>

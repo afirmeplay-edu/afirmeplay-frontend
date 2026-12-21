@@ -15,6 +15,8 @@ import type {
   InstrumentPickerItem,
   InstrumentPickerSeriesOption,
 } from "@/components/filters/InstrumentPickerModal";
+import { formatCycleTitle } from "@/lib/applicationCycle";
+import { useSchoolYear } from "@/hooks/useSchoolYear";
 
 export interface ReportFilterState {
   id: string;
@@ -138,6 +140,7 @@ export function useReportHierarchyFilters({
   selectedAreaType = "all",
 }: UseReportHierarchyFiltersParams): UseReportHierarchyFiltersResult {
   const { toast } = useToast();
+  const [schoolYear] = useSchoolYear();
 
   const periodoForApi = useMemo(() => {
     if (selectedPeriod === "all") return undefined;
@@ -300,7 +303,7 @@ export function useReportHierarchyFilters({
     void loadMunicipalities();
     // selectedMunicipality lido via closure para validar pré-seleção; não re-dispara o load.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- espelha FilterComponentAnalise
-  }, [selectedState, canSelectMunicipality, reportEntityType, adminCityIdQuery, periodoForApi, onLoadingChange]);
+  }, [selectedState, canSelectMunicipality, reportEntityType, adminCityIdQuery, periodoForApi, onLoadingChange, schoolYear]);
 
   useEffect(() => {
     if (!loadSchoolsAfterEvaluation) return;
@@ -413,6 +416,7 @@ export function useReportHierarchyFilters({
     onLoadingChange,
     selectedAreaType,
     showAreaTypeFilter,
+    schoolYear,
   ]);
 
   useEffect(() => {
@@ -525,6 +529,7 @@ export function useReportHierarchyFilters({
     onLoadingChange,
     selectedAreaType,
     showAreaTypeFilter,
+    schoolYear,
   ]);
 
   const mapEvaluationsResponse = useCallback(
@@ -534,17 +539,18 @@ export function useReportHierarchyFilters({
         titulo: string;
         disciplina?: string;
         disciplinas?: string[];
+        year?: number;
       }>
     ) =>
       evaluationsData.map((evaluation) => ({
         id: evaluation.id,
-        titulo: evaluation.titulo,
+        titulo: formatCycleTitle(evaluation.titulo, evaluation.year ?? schoolYear),
         disciplina: evaluation.disciplina ?? "",
         disciplinas: evaluation.disciplinas,
         status: "concluida",
         data_aplicacao: new Date().toISOString(),
       })),
-    []
+    [schoolYear]
   );
 
   const fetchEvaluations = useCallback(
@@ -620,6 +626,7 @@ export function useReportHierarchyFilters({
       mapEvaluationsResponse,
       selectedEvaluation,
       onLoadingChange,
+      schoolYear,
     ]
   );
 

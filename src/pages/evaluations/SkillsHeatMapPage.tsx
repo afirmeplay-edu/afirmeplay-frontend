@@ -55,6 +55,9 @@ import {
   type SkillsHeatMapPdfMeta,
 } from '@/utils/report/skillsHeatMapPdf';
 import { UI_MSG } from '@/constants/uiMessages';
+import { SchoolYearSelect } from '@/components/filters/SchoolYearSelect';
+import { useSchoolYear } from '@/hooks/useSchoolYear';
+import { formatCycleTitle } from '@/lib/applicationCycle';
 
 const FAIXA_ORDER = [
   'abaixo_do_basico',
@@ -131,7 +134,7 @@ function filterEvaluationsForDropdown(
     })
     .map((e) => ({
       id: String(e.id ?? ''),
-      nome: e.titulo ?? e.title ?? 'Sem título',
+      nome: formatCycleTitle(e.titulo ?? e.title ?? 'Sem título'),
     }));
 }
 
@@ -820,6 +823,7 @@ export default function SkillsHeatMapPage({
 }: SkillsHeatMapPageProps = {}) {
   const { toast } = useToast();
   const tab: 'online' | 'cartao' = flow === 'cartao' ? 'cartao' : 'online';
+  const [schoolYear] = useSchoolYear();
 
   const [selectedPeriod, setSelectedPeriod] = useState('all');
   const periodoYm = useMemo(() => {
@@ -1025,6 +1029,26 @@ export default function SkillsHeatMapPage({
     setIaCartaoSlice(null);
   }, [selectedPeriod]);
 
+  const yearChangeRef = useRef(false);
+  useEffect(() => {
+    if (!yearChangeRef.current) {
+      yearChangeRef.current = true;
+      return;
+    }
+    setOAvaliacao('all');
+    setOEscola('all');
+    setOSerie('all');
+    setOTurma('all');
+    setODisciplina('all');
+    setMapOnline(null);
+    setCGabarito('all');
+    setCEscola('all');
+    setCSerie('all');
+    setCTurma('all');
+    setCDisciplina('all');
+    setMapCartao(null);
+  }, [schoolYear]);
+
   const loadOnlineEstados = useCallback(async () => {
     try {
       setLoadingFilters(true);
@@ -1037,7 +1061,7 @@ export default function SkillsHeatMapPage({
     } finally {
       setLoadingFilters(false);
     }
-  }, [toast, periodoYm]);
+  }, [toast, periodoYm, schoolYear]);
 
   useEffect(() => {
     if (tab !== 'online') return;
@@ -1064,7 +1088,7 @@ export default function SkillsHeatMapPage({
         setLoadingFilters(false);
       }
     })();
-  }, [oEstado, periodoYm, tab]);
+  }, [oEstado, periodoYm, tab, schoolYear]);
 
   useEffect(() => {
     if (tab !== 'online') return;
@@ -1087,7 +1111,7 @@ export default function SkillsHeatMapPage({
         setLoadingFilters(false);
       }
     })();
-  }, [oEstado, oMunicipio, periodoYm, tab]);
+  }, [oEstado, oMunicipio, periodoYm, tab, schoolYear]);
 
   useEffect(() => {
     if (tab !== 'online') return;
@@ -1111,7 +1135,7 @@ export default function SkillsHeatMapPage({
         setLoadingFilters(false);
       }
     })();
-  }, [oEstado, oMunicipio, oAvaliacao, periodoYm, tab]);
+  }, [oEstado, oMunicipio, oAvaliacao, periodoYm, tab, schoolYear]);
 
   useEffect(() => {
     if (tab !== 'online') return;
@@ -1136,7 +1160,7 @@ export default function SkillsHeatMapPage({
         setLoadingFilters(false);
       }
     })();
-  }, [oEstado, oMunicipio, oAvaliacao, oEscola, periodoYm, tab]);
+  }, [oEstado, oMunicipio, oAvaliacao, oEscola, periodoYm, tab, schoolYear]);
 
   useEffect(() => {
     if (tab !== 'online') return;
@@ -1162,7 +1186,7 @@ export default function SkillsHeatMapPage({
         setLoadingFilters(false);
       }
     })();
-  }, [oEstado, oMunicipio, oAvaliacao, oEscola, oSerie, periodoYm, tab]);
+  }, [oEstado, oMunicipio, oAvaliacao, oEscola, oSerie, periodoYm, tab, schoolYear]);
 
   const loadCartaoEstados = useCallback(async () => {
     try {
@@ -1176,7 +1200,7 @@ export default function SkillsHeatMapPage({
     } finally {
       setLoadingFilters(false);
     }
-  }, [toast, periodoYm]);
+  }, [toast, periodoYm, schoolYear]);
 
   useEffect(() => {
     if (tab !== 'cartao') return;
@@ -1203,7 +1227,7 @@ export default function SkillsHeatMapPage({
         setLoadingFilters(false);
       }
     })();
-  }, [cEstado, periodoYm, tab]);
+  }, [cEstado, periodoYm, tab, schoolYear]);
 
   useEffect(() => {
     if (tab !== 'cartao') return;
@@ -1226,7 +1250,7 @@ export default function SkillsHeatMapPage({
         setLoadingFilters(false);
       }
     })();
-  }, [cEstado, cMunicipio, periodoYm, tab]);
+  }, [cEstado, cMunicipio, periodoYm, tab, schoolYear]);
 
   useEffect(() => {
     if (tab !== 'cartao') return;
@@ -1250,7 +1274,7 @@ export default function SkillsHeatMapPage({
         setLoadingFilters(false);
       }
     })();
-  }, [cEstado, cMunicipio, cGabarito, periodoYm, tab]);
+  }, [cEstado, cMunicipio, cGabarito, periodoYm, tab, schoolYear]);
 
   useEffect(() => {
     if (tab !== 'cartao') return;
@@ -1275,7 +1299,7 @@ export default function SkillsHeatMapPage({
         setLoadingFilters(false);
       }
     })();
-  }, [cEstado, cMunicipio, cGabarito, cEscola, periodoYm, tab]);
+  }, [cEstado, cMunicipio, cGabarito, cEscola, periodoYm, tab, schoolYear]);
 
   useEffect(() => {
     if (tab !== 'cartao') return;
@@ -1301,7 +1325,7 @@ export default function SkillsHeatMapPage({
         setLoadingFilters(false);
       }
     })();
-  }, [cEstado, cMunicipio, cGabarito, cEscola, cSerie, periodoYm, tab]);
+  }, [cEstado, cMunicipio, cGabarito, cEscola, cSerie, periodoYm, tab, schoolYear]);
 
   const canLoadOnlineMap =
     oEstado !== 'all' &&
@@ -1361,6 +1385,7 @@ export default function SkillsHeatMapPage({
     periodoYm,
     toast,
     clearMapIaOnlineTimer,
+    schoolYear,
   ]);
 
   const loadCartaoMap = useCallback(async () => {
@@ -1411,6 +1436,7 @@ export default function SkillsHeatMapPage({
     periodoYm,
     toast,
     clearMapIaCartaoTimer,
+    schoolYear,
   ]);
 
   useEffect(() => {
@@ -1795,6 +1821,7 @@ export default function SkillsHeatMapPage({
               <CardTitle className="text-base">Filtros</CardTitle>
             </CardHeader>
             <CardContent className="grid gap-3 md:grid-cols-2 lg:grid-cols-4">
+              <SchoolYearSelect disabled={loadingFilters} className="space-y-1 [&_label]:text-xs [&_label]:font-medium [&_label]:text-muted-foreground" />
               <div className="space-y-1">
                 <label className="text-xs font-medium text-muted-foreground">Estado</label>
                 <Select value={oEstado} onValueChange={(v) => { setOEstado(v); setOMunicipio('all'); setOAvaliacao('all'); setOEscola('all'); setOSerie('all'); setOTurma('all'); setODisciplina('all'); setMapOnline(null); }}>
@@ -1993,6 +2020,7 @@ export default function SkillsHeatMapPage({
               <CardTitle className="text-base">Filtros</CardTitle>
             </CardHeader>
             <CardContent className="grid gap-3 md:grid-cols-2 lg:grid-cols-4">
+              <SchoolYearSelect disabled={loadingFilters} className="space-y-1 [&_label]:text-xs [&_label]:font-medium [&_label]:text-muted-foreground" />
               <div className="space-y-1">
                 <label className="text-xs font-medium text-muted-foreground">Estado</label>
                 <Select value={cEstado} onValueChange={(v) => { setCEstado(v); setCMunicipio('all'); setCGabarito('all'); setCEscola('all'); setCSerie('all'); setCTurma('all'); setCDisciplina('all'); setMapCartao(null); }}>

@@ -121,6 +121,7 @@ export interface SessionStatusResponse {
 export interface SubmitTestRequest {
     session_id: string;
     test_id?: string; // ✅ Incluir test_id para o backend identificar o tipo (OLIMPIADA vs AVALIACAO)
+    application_id?: string;
     answers: {
         question_id: string;
         answer: string;

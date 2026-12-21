@@ -1,6 +1,7 @@
 import axios from 'axios'
 import { toast } from 'react-toastify'
 import { getStoredReferenceCityId } from '@/lib/planReferenceStorage'
+import { applyApplicationCycleToRequest } from '@/lib/applicationCycle'
 import { notifyRosterChanged, requestAffectsRoster } from '@/lib/rosterEvents'
 import { isPlanInsufficientError } from '@/types/entitlements'
 
@@ -66,6 +67,8 @@ api.interceptors.request.use((config) => {
     }
     const cfg = config as typeof config & { meta?: unknown }
     if (cfg.meta !== undefined) delete cfg.meta
+
+    applyApplicationCycleToRequest(config)
 
     return config;
 }, (error) => {

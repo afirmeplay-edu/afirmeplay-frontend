@@ -5,6 +5,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { EvaluationInstrumentPicker } from "@/components/filters";
+import { SchoolYearSelect } from "@/components/filters/SchoolYearSelect";
+import { useSchoolYear } from "@/hooks/useSchoolYear";
 import { AlunosFiltroSelect } from "@/components/filters/AlunosFiltroSelect";
 import {
   isResultadosAlunosFiltro,
@@ -527,6 +529,7 @@ function normalizeOpcoesProximosFiltrosShape(
 export default function AcertoNiveis({ hidePageHeading = false }: { hidePageHeading?: boolean } = {}) {
   const { user } = useAuth();
   const { toast } = useToast();
+  const [schoolYear] = useSchoolYear();
 
   const [isLoading, setIsLoading] = useState(false);
   const [isLoadingSchools, setIsLoadingSchools] = useState(false);
@@ -604,6 +607,29 @@ export default function AcertoNiveis({ hidePageHeading = false }: { hidePageHead
     fetchEvaluationDataCacheRef.current.clear();
     fetchEvaluationDataInFlightRef.current.clear();
   }, [selectedPeriod]);
+
+  const acertoYearResetRef = useRef(false);
+  useEffect(() => {
+    if (!acertoYearResetRef.current) {
+      acertoYearResetRef.current = true;
+      return;
+    }
+    setSelectedEvaluationId("");
+    setSchools([]);
+    setGrades([]);
+    setClasses([]);
+    setSelectedSchoolId("");
+    setSelectedGradeId("");
+    setSelectedClassId("");
+    setEvaluationInfo(null);
+    setStudents([]);
+    setAllStudents([]);
+    setDetailedReport(null);
+    setTabelaDetalhada(null);
+    setAllTabelaDetalhada(null);
+    fetchEvaluationDataCacheRef.current.clear();
+    fetchEvaluationDataInFlightRef.current.clear();
+  }, [schoolYear]);
 
   // Estado para estatísticas gerais (similar ao apiData em Results.tsx)
   type EstatisticasGeraisState = {
@@ -696,7 +722,7 @@ export default function AcertoNiveis({ hidePageHeading = false }: { hidePageHead
       overrides: { schoolId?: string; gradeId?: string; classId?: string; alunos?: ResultadosAlunosFiltro } = {}
     ): Promise<FetchEvaluationDataResult> => {
       const alunosKey = isResultadosAlunosFiltro(overrides.alunos) ? overrides.alunos : selectedAlunos;
-      const cacheKey = `${evaluationId}|${overrides.schoolId ?? ''}|${overrides.gradeId ?? ''}|${overrides.classId ?? ''}|ev|${adminCityIdQuery ?? ''}|${periodoYmRelatorio ?? ''}|${alunosKey}`;
+      const cacheKey = `${evaluationId}|${overrides.schoolId ?? ''}|${overrides.gradeId ?? ''}|${overrides.classId ?? ''}|ev|${adminCityIdQuery ?? ''}|${periodoYmRelatorio ?? ''}|${alunosKey}|${schoolYear}`;
 
       // Reutilizar requisição já em andamento (evita duplicatas)
       const inFlight = fetchEvaluationDataInFlightRef.current.get(cacheKey);
@@ -777,7 +803,7 @@ export default function AcertoNiveis({ hidePageHeading = false }: { hidePageHead
       fetchEvaluationDataInFlightRef.current.set(cacheKey, promise);
       return promise;
     },
-    [buildUnifiedFilters, adminCityIdQuery, periodoYmRelatorio, selectedAlunos]
+    [buildUnifiedFilters, adminCityIdQuery, periodoYmRelatorio, selectedAlunos, schoolYear]
   );
 
   const applyFetchResult = React.useCallback((
@@ -3838,6 +3864,7 @@ export default function AcertoNiveis({ hidePageHeading = false }: { hidePageHead
         <CardContent className="overflow-visible">
           {/* Filtros Principais */}
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6 w-full min-w-0">
+            <SchoolYearSelect disabled={isLoading} />
             <div>
               <div className="text-sm font-medium mb-2 flex items-center gap-2">
                 Estado

@@ -62,7 +62,7 @@ const RelatoriosRelatorioTurmaHub = React.lazy(() => import("@/pages/reports/Rel
 const RelatoriosRelatorioGeralHub = React.lazy(() => import("@/pages/reports/RelatoriosRelatorioGeralHub"));
 const RelatoriosResultadosHub = React.lazy(() => import("@/pages/reports/RelatoriosResultadosHub"));
 const RelatoriosRankingHub = React.lazy(() => import("@/pages/reports/RelatoriosRankingHub"));
-const RankingGeral = React.lazy(() => import("@/pages/reports/RankingGeral"));
+const RelatoriosRankingGeralHub = React.lazy(() => import("@/pages/reports/RelatoriosRankingGeralHub"));
 const RankingMunicipal = React.lazy(() => import("@/pages/reports/RankingMunicipal"));
 const RelatoriosParticipacaoHub = React.lazy(() => import("@/pages/reports/RelatoriosParticipacaoHub"));
 const RelatorioComparativo = React.lazy(() => import("@/pages/reports/RelatorioComparativo"));
@@ -544,7 +544,7 @@ const App = () => {
                 }
               />
               <Route path="/app/relatorios/ranking" element={<PrivateRoute><RelatoriosRankingHub /></PrivateRoute>} />
-              <Route path="/app/relatorios/ranking-geral" element={<PrivateRoute><RankingGeral /></PrivateRoute>} />
+              <Route path="/app/relatorios/ranking-geral" element={<PrivateRoute><RelatoriosRankingGeralHub /></PrivateRoute>} />
               <Route
                 path="/app/relatorios/ranking-municipal"
                 element={

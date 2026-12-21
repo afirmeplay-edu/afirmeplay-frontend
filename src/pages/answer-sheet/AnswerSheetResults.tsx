@@ -78,6 +78,9 @@ import {
 } from '@/utils/resultsPeriod';
 import { getReportProficiencyTagClass } from '@/utils/report/reportTagStyles';
 import { InstrumentPickerField } from '@/components/filters';
+import { SchoolYearSelect } from '@/components/filters/SchoolYearSelect';
+import { formatCycleTitle } from '@/lib/applicationCycle';
+import { useSchoolYear } from '@/hooks/useSchoolYear';
 import {
   buildPickerContextLines,
   toInstrumentPickerItems,
@@ -90,6 +93,7 @@ interface FilterOption {
   nome?: string;
   name?: string;
   titulo?: string;
+  year?: number;
 }
 
 interface OpcoesFiltrosResponse {
@@ -473,6 +477,8 @@ export default function AnswerSheetResults({ hidePageHeading = false }: AnswerSh
   const [serie, setSerie] = useState<string>('all');
   const [turma, setTurma] = useState<string>('all');
   const [alunos, setAlunos] = useState<string>(RESULTADOS_ALUNOS_FILTRO_PADRAO);
+  const [schoolYear] = useSchoolYear();
+  const prevSchoolYearRef = useRef(schoolYear);
 
   // Opções dos filtros (carregadas em cascata)
   const [opcoes, setOpcoes] = useState<OpcoesFiltrosResponse>({});
@@ -701,7 +707,7 @@ export default function AnswerSheetResults({ hidePageHeading = false }: AnswerSh
     } finally {
       setIsLoadingFilters(false);
     }
-  }, [estado, municipio, periodoApi, gabarito, tipoArea, escola, serie, turma, toast]);
+  }, [estado, municipio, periodoApi, gabarito, tipoArea, escola, serie, turma, toast, schoolYear]);
 
   // Lista do modal: apenas estado, município e período (filtros anteriores)
   const fetchPickerGabaritos = useCallback(
@@ -732,7 +738,7 @@ export default function AnswerSheetResults({ hidePageHeading = false }: AnswerSh
         setPickerModalLoading(false);
       }
     },
-    [estado, municipio, periodoApi]
+    [estado, municipio, periodoApi, schoolYear]
   );
 
   useEffect(() => {
@@ -821,11 +827,21 @@ export default function AnswerSheetResults({ hidePageHeading = false }: AnswerSh
     } finally {
       setIsLoadingData(false);
     }
-  }, [estado, municipio, gabarito, periodoApi, tipoArea, escola, serie, turma, alunos, toast, adminCityIdQuery]);
+  }, [estado, municipio, gabarito, periodoApi, tipoArea, escola, serie, turma, alunos, toast, adminCityIdQuery, schoolYear]);
 
   useEffect(() => {
     loadResultadosAgregados();
   }, [loadResultadosAgregados]);
+
+  useEffect(() => {
+    if (prevSchoolYearRef.current === schoolYear) return;
+    prevSchoolYearRef.current = schoolYear;
+    setGabarito('all');
+    setEscola('all');
+    setSerie('all');
+    setTurma('all');
+    setApiData(null);
+  }, [schoolYear]);
 
   // Gabarito gerado só para subturmas ADAP abre com Alunos = ADAP (no padrão "regular" a lista viria vazia).
   // Escolha manual do usuário prevalece; ao voltar para um gabarito regular, desfaz a troca automática.
@@ -1447,7 +1463,7 @@ export default function AnswerSheetResults({ hidePageHeading = false }: AnswerSh
             Filtros
           </CardTitle>
           <CardDescription>
-            Estado, município e cartão resposta são obrigatórios. Opcionalmente restrinja pelo mês da correção. Refine com escola, série e turma.
+            Estado, município e cartão resposta são obrigatórios. O ano letivo define o ciclo. Opcionalmente restrinja pelo mês da correção. Refine com escola, série e turma.
           </CardDescription>
         </CardHeader>
         <CardContent className="overflow-visible">
@@ -1468,6 +1484,7 @@ export default function AnswerSheetResults({ hidePageHeading = false }: AnswerSh
                 </SelectContent>
               </Select>
             </div>
+            <SchoolYearSelect disabled={isLoadingFilters} />
             <div className="space-y-2">
               <label className="text-sm font-medium">Município</label>
               <Select value={municipio} onValueChange={setMunicipioAndReset} disabled={isLoadingFilters || estado === 'all'}>
@@ -1719,7 +1736,10 @@ export default function AnswerSheetResults({ hidePageHeading = false }: AnswerSh
               value={gabarito}
               onChange={setGabaritoAndReset}
               items={toInstrumentPickerItems(
-                pickerGabaritoItems.map((g) => ({ id: g.id, titulo: norm(g) }))
+                pickerGabaritoItems.map((g) => ({
+                  id: g.id,
+                  titulo: formatCycleTitle(norm(g), g.year ?? schoolYear),
+                }))
               )}
               seriesOptions={toInstrumentPickerSeries(
                 pickerSeriesDisponiveis.length > 0
@@ -1740,7 +1760,7 @@ export default function AnswerSheetResults({ hidePageHeading = false }: AnswerSh
             />
             <div className="mt-4 p-3 rounded-lg bg-muted/50 border border-border col-span-full">
               <p className="text-sm text-muted-foreground">
-                <strong>Ordem dos filtros:</strong> Estado → Município → Período (opcional) → Cartão resposta → Escola → Série → Turma → Alunos
+                <strong>Ordem dos filtros:</strong> Estado → Ano letivo → Município → Período (opcional) → Cartão resposta → Escola → Série → Turma → Alunos
               </p>
             </div>
           </div>

@@ -63,6 +63,8 @@ import {
 import { normalizeResultsPeriodYm } from "@/utils/resultsPeriod";
 import { getUserHierarchyContext, getRestrictionMessage, validateReportAccess, UserHierarchyContext, cityIdQueryParamForAdmin } from "@/utils/userHierarchy";
 import { useReportHierarchyFilters } from "@/hooks/useReportHierarchyFilters";
+import { SchoolYearSelect } from "@/components/filters/SchoolYearSelect";
+import { useSchoolYear } from "@/hooks/useSchoolYear";
 import {
   normAggKey,
   filterInstitutionalRankingRowsByRoleAccess,
@@ -1214,6 +1216,7 @@ function RelatorioEscolarDigitalFiltersCard({
       </CardHeader>
       <CardContent className="space-y-4 overflow-visible">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <SchoolYearSelect disabled={isLoadingFilters} />
           <div className="space-y-2">
             <label className="text-sm font-medium flex items-center gap-2">
               Estado
@@ -1469,6 +1472,7 @@ export default function RelatorioEscolar({
   const [selectedAlunos, setSelectedAlunos] = useState<ResultadosAlunosFiltro>(
     () => readResultadosAlunosFiltroSalvo() || RESULTADOS_ALUNOS_FILTRO_PADRAO
   );
+  const [schoolYear] = useSchoolYear();
   const reportEntityTypeParam =
     reportAnswerSheet && !isAnswerSheetAgregados ? REPORT_ENTITY_TYPE_ANSWER_SHEET : undefined;
 
@@ -4796,6 +4800,7 @@ export default function RelatorioEscolar({
     reportEntityTypeParam,
     clearAiPollingTimeout,
     toast,
+    schoolYear,
   ]);
 
   /** Polling da IA apenas em `/evaluation-results/avaliacoes/analise-ia`. */
@@ -5686,6 +5691,7 @@ export default function RelatorioEscolar({
           </CardHeader>
           <CardContent className="space-y-4 overflow-visible">
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              <SchoolYearSelect disabled={isLoadingFilters} />
               <div className="space-y-2">
                 <label className="text-sm font-medium">Estado</label>
                 <Select value={asEstado} onValueChange={setAsEstadoAndReset} disabled={isLoadingFilters}>

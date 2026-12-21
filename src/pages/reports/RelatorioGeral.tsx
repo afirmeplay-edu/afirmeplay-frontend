@@ -9,6 +9,9 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { SchoolYearSelect } from '@/components/filters/SchoolYearSelect';
+import { formatCycleTitle } from '@/lib/applicationCycle';
+import { useSchoolYear } from '@/hooks/useSchoolYear';
 import { Button } from '@/components/ui/button';
 import {
   Select,
@@ -63,6 +66,7 @@ export default function RelatorioGeral({ flow, hidePageHeading = false }: Relato
   const navigate = useNavigate();
   const { toast } = useToast();
   const { user } = useAuth();
+  const [schoolYear] = useSchoolYear();
 
   const isCartao = flow === 'cartao';
   const instrumentLabel = isCartao ? 'Cartões resposta' : 'Avaliações';
@@ -259,7 +263,7 @@ export default function RelatorioGeral({ flow, hidePageHeading = false }: Relato
 
         const options: RelatorioConsolidadoItemOption[] = (raw ?? []).map((item) => ({
           id: item.id,
-          titulo: item.titulo,
+          titulo: formatCycleTitle(item.titulo, schoolYear),
           disciplinas:
             item.disciplinas?.length
               ? item.disciplinas
@@ -279,7 +283,7 @@ export default function RelatorioGeral({ flow, hidePageHeading = false }: Relato
     return () => {
       cancelled = true;
     };
-  }, [flow, isCartao, selectedEstado, selectedMunicipio, selectedEscola, selectedPeriodo]);
+  }, [flow, isCartao, selectedEstado, selectedMunicipio, selectedEscola, selectedPeriodo, schoolYear]);
 
   const handleEstadoChange = useCallback((value: string) => {
     setSelectedEstado(value);
@@ -502,6 +506,7 @@ export default function RelatorioGeral({ flow, hidePageHeading = false }: Relato
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <SchoolYearSelect />
             <div className="space-y-2">
               <label className="text-sm font-medium">Estado</label>
               <Select value={selectedEstado} onValueChange={handleEstadoChange} disabled={loadingEstados}>

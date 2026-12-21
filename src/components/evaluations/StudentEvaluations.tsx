@@ -46,6 +46,7 @@ import { useNavigate, Link } from "react-router-dom";
 import { api } from "@/lib/api";
 import { useToast } from "@/hooks/use-toast";
 import { EvaluationApiService } from "@/services/evaluation/evaluationApi";
+import { rememberStudentApplication } from "@/lib/applicationCycle";
 
 import { ERROR_MESSAGES, SUCCESS_MESSAGES } from "./results/constants";
 
@@ -117,6 +118,7 @@ interface StudentEvaluation {
   detailedResults?: DetailedResults; // Resultados detalhados com respostas
   timeZone?: string;
   applicationTimeZone?: string;
+  application_id?: string;
 }
 
 interface EvaluationTaking {
@@ -158,6 +160,7 @@ interface StudentClass {
 
 interface MyClassTestItem {
   test_id: string;
+  application_id?: string;
   title: string;
   subjects_info?: { id: string; name: string }[];
   subject?: { id: string; name: string };
@@ -166,6 +169,7 @@ interface MyClassTestItem {
     expiration?: string;
     timezone?: string;
     time_zone?: string;
+    application_id?: string;
   };
   duration?: number;
   total_questions?: number;
@@ -369,7 +373,8 @@ function formatDateTimeForDisplay(value?: string, timeZone?: string): string | n
           availability: testData.availability,
           student_status: testData.student_status,
           timeZone: resolvedTimeZone,
-          applicationTimeZone
+          applicationTimeZone,
+          application_id: testData.application_id || testData.application_info?.application_id,
         };
 
         return evaluation;
@@ -498,7 +503,9 @@ function formatDateTimeForDisplay(value?: string, timeZone?: string): string | n
     // Verificar se pode iniciar usando o endpoint can-start
     try {
       // ✅ CORRIGIDO: Usar o endpoint correto para verificar se pode iniciar
-      const response = await api.get(`/student-answers/student/${evaluation.id}/can-start`);
+      const response = await api.get(`/student-answers/student/${evaluation.id}/can-start`, {
+        params: evaluation.application_id ? { application_id: evaluation.application_id } : undefined,
+      });
       const canStartData = response.data;
 
       if (canStartData.can_start) {
@@ -535,7 +542,12 @@ function formatDateTimeForDisplay(value?: string, timeZone?: string): string | n
 
     try {
       const testId = selectedEvaluation.id;
-      const sessionData = await EvaluationApiService.startSession(testId, selectedEvaluation.duration);
+      rememberStudentApplication(testId, selectedEvaluation.application_id);
+      const sessionData = await EvaluationApiService.startSession(
+        testId,
+        selectedEvaluation.duration,
+        selectedEvaluation.application_id
+      );
       const evaluationData = await EvaluationApiService.getTestData(testId);
 
       sessionStorage.setItem("current_evaluation", JSON.stringify(evaluationData));
@@ -562,7 +574,10 @@ function formatDateTimeForDisplay(value?: string, timeZone?: string): string | n
       });
 
       // Redirecionar para tela de avaliação
-      window.location.href = `/app/avaliacao/${testId}/fazer`;
+      const cycleQuery = selectedEvaluation.application_id
+        ? `?application_id=${encodeURIComponent(selectedEvaluation.application_id)}`
+        : "";
+      window.location.href = `/app/avaliacao/${testId}/fazer${cycleQuery}`;
 
     } catch (error: unknown) {
       const apiError = error as { message?: string; response?: { data?: { error?: string; message?: string }; status?: number }; config?: { url?: string; method?: string }; stack?: string };
