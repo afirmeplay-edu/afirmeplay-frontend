@@ -12,6 +12,8 @@ import { ROSTER_CHANGED_EVENT } from '@/lib/rosterEvents';
 import { FormFiltersApiService } from '@/services/formFiltersApi';
 import { EvaluationResultsApiService, REPORT_ENTITY_TYPE_ANSWER_SHEET } from '@/services/evaluation/evaluationResultsApi';
 import { EvaluationInstrumentPicker } from '@/components/filters';
+import { SchoolYearSelect } from '@/components/filters/SchoolYearSelect';
+import { useSchoolYear } from '@/hooks/useSchoolYear';
 import {
   getListaFrequencia,
   getListaFrequenciaPorAvaliacao,
@@ -54,6 +56,7 @@ function formatDisciplinas(names: Array<string | null | undefined>): string {
 
 export default function ListaFrequencia() {
   const { toast } = useToast();
+  const [schoolYear] = useSchoolYear();
   const [estados, setEstados] = useState<{ id: string; name: string }[]>([]);
   const [municipios, setMunicipios] = useState<{ id: string; name: string }[]>([]);
   const [schools, setSchools] = useState<{ id: string; name: string }[]>([]);
@@ -309,7 +312,7 @@ export default function ListaFrequencia() {
     return () => {
       cancelled = true;
     };
-  }, [isModoAplicada, modoLista, selectedEstado, selectedMunicipio, selectedSchool]);
+  }, [isModoAplicada, modoLista, selectedEstado, selectedMunicipio, selectedSchool, schoolYear]);
 
   // Modo avaliação: turmas via GET /test/:id/classes. Modo cartão resposta: turmas via filtros de gabarito (answer_sheet).
   useEffect(() => {
@@ -401,6 +404,7 @@ export default function ListaFrequencia() {
     selectedMunicipio,
     selectedSchool,
     selectedSerie,
+    schoolYear,
   ]);
 
   // Por avaliação online: expiração da prova. Por cartão resposta: P/A já vêm dos resultados — exibir coluna A normalmente.
@@ -446,7 +450,7 @@ export default function ListaFrequencia() {
     setData(null);
     setError(null);
     setIsLoadingLista(false);
-  }, [modoLista, selectedEstado, selectedMunicipio, selectedSchool, selectedSerie, selectedTurma, selectedAvaliacaoId]);
+  }, [modoLista, selectedEstado, selectedMunicipio, selectedSchool, selectedSerie, selectedTurma, selectedAvaliacaoId, schoolYear]);
 
   useEffect(() => {
     disciplinaImpressaoEditadaRef.current = false;
@@ -767,6 +771,9 @@ export default function ListaFrequencia() {
         </CardHeader>
         <CardContent>
           <div className="space-y-4">
+            <div className="space-y-2 max-w-xs">
+              <SchoolYearSelect />
+            </div>
             <div className="space-y-2">
               <label className="text-sm font-medium">Modo</label>
               <Select value={modoLista} onValueChange={(v) => setModoLista(v as 'turma' | 'avaliacao' | 'cartao_resposta')}>

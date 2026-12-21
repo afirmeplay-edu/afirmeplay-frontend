@@ -12,6 +12,7 @@ import { ptBR } from "date-fns/locale";
 import { EvaluationResultsApiService } from "@/services/evaluation/evaluationResultsApi";
 import StudentBulletin, { type DisciplineStatsMap } from "@/components/evaluations/student/StudentBulletin";
 import { saveBulletinStatsToStorage, loadBulletinStatsFromStorage } from "@/components/evaluations/utils/bulletinStorage";
+import { readStudentApplication, rememberStudentApplication } from "@/lib/applicationCycle";
 
 // Interface para resposta da nova API de avaliação
 interface EvaluationGradesResponse {
@@ -92,12 +93,14 @@ interface StudentStatusInfo {
 
 interface MyClassTestItem {
   test_id: string;
+  application_id?: string;
   title: string;
   subjects_info?: { id: string; name: string }[];
   subject?: { id: string; name: string };
   application_info?: {
     application?: string; // início
     expiration?: string; // fim
+    application_id?: string;
   };
   duration?: number;
   total_questions?: number;
@@ -236,8 +239,15 @@ export default function StudentResult() {
   }, [endDate]);
 
   // Função para buscar dados da avaliação via nova API
-  const fetchEvaluationGrades = async (userId: string, evaluationId: string): Promise<EvaluationGradesResponse> => {
-    const response = await api.get(`/students/${userId}/grades/evaluation/${evaluationId}`);
+  const fetchEvaluationGrades = async (
+    userId: string,
+    evaluationId: string,
+    applicationId?: string
+  ): Promise<EvaluationGradesResponse> => {
+    const cycleId = applicationId || readStudentApplication(evaluationId);
+    const response = await api.get(`/students/${userId}/grades/evaluation/${evaluationId}`, {
+      params: cycleId ? { application_id: cycleId } : undefined,
+    });
     return response.data;
   };
 
@@ -322,6 +332,8 @@ export default function StudentResult() {
       }
 
       setTest(found);
+      const cycleId = found.application_id || found.application_info?.application_id;
+      if (cycleId && id) rememberStudentApplication(String(id), cycleId);
 
       const hasCompleted = found.student_status?.has_completed;
       if (!hasCompleted) {
@@ -329,7 +341,7 @@ export default function StudentResult() {
       }
 
       try {
-        const apiData = await fetchEvaluationGrades(String(user!.id), String(id));
+        const apiData = await fetchEvaluationGrades(String(user!.id), String(id), cycleId);
 
         if (apiData.success && apiData.data) {
           setEvaluationData(apiData);

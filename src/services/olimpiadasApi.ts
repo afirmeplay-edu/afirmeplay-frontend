@@ -1,4 +1,5 @@
 import { api } from '@/lib/api';
+import { getSelectedSchoolYear } from '@/lib/applicationCycle';
 import { Olimpiada, OlimpiadaFormData, OlimpiadaResult, OlimpiadaRanking } from '@/types/olimpiada-types';
 import { Evaluation, AppliedClass } from '@/types/evaluation-types';
 import { convertDateTimeLocalToISO, toLocalOffsetISO } from '@/utils/date';
@@ -494,7 +495,8 @@ export class OlimpiadasApiService {
     studentIds: string[],
     startDateTime: string,
     endDateTime: string,
-    timezone?: string
+    timezone?: string,
+    year?: number
   ): Promise<void> {
     try {
       // Obter timezone se não fornecido
@@ -546,7 +548,8 @@ export class OlimpiadasApiService {
             student_id: studentId,
             application: startDateTimeISO,
             expiration: endDateTimeISO,
-            timezone: userTimezone
+            timezone: userTimezone,
+            year: year ?? getSelectedSchoolYear(),
           });
           return response.data;
         })
@@ -571,7 +574,8 @@ export class OlimpiadasApiService {
     classes: string[],
     startDateTime: string,
     endDateTime: string,
-    timezone?: string
+    timezone?: string,
+    year?: number
   ): Promise<void> {
     try {
       // Obter timezone se não fornecido
@@ -660,7 +664,8 @@ export class OlimpiadasApiService {
 
       const response = await api.post(`/test/${id}/apply`, {
         classes: classesPayload,
-        timezone: userTimezone
+        timezone: userTimezone,
+        year: year ?? getSelectedSchoolYear(),
       });
       
       console.log('✅ [olimpiadasApi] Resposta do backend:', {

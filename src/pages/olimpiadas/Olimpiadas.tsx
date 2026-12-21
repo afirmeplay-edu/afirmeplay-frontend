@@ -20,6 +20,8 @@ import { convertDateTimeLocalToISO } from '@/utils/date';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { EvaluationResultsApiService } from '@/services/evaluation/evaluationResultsApi';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { currentSchoolYear, schoolYearOptions } from '@/lib/applicationCycle';
+import { ApplicationCycleApiService } from '@/services/applicationCycleApi';
 
 export default function Olimpiadas() {
   const { toast } = useToast();
@@ -40,6 +42,8 @@ export default function Olimpiadas() {
   const [applyingOlimpiadaId, setApplyingOlimpiadaId] = useState<string | null>(null);
   const [applyStartDateTime, setApplyStartDateTime] = useState('');
   const [applyEndDateTime, setApplyEndDateTime] = useState('');
+  const [applyYear, setApplyYear] = useState(() => currentSchoolYear());
+  const [existingOlympicCycles, setExistingOlympicCycles] = useState<Array<{ year: number }>>([]);
   const [applyingOlimpiada, setApplyingOlimpiada] = useState<OlimpiadaCardData | null>(null);
   const [isApplying, setIsApplying] = useState(false);
   const [showAllResultsModal, setShowAllResultsModal] = useState(false);
@@ -573,6 +577,16 @@ export default function Olimpiadas() {
       setApplyEndDateTime(formatDateTimeLocal(oneHourLater));
     }
 
+    try {
+      const cycles = await ApplicationCycleApiService.listTestApplications(id);
+      const suggested = cycles.suggested_year || currentSchoolYear();
+      setApplyYear(suggested);
+      setExistingOlympicCycles(cycles.applications ?? []);
+    } catch {
+      setApplyYear(currentSchoolYear());
+      setExistingOlympicCycles([]);
+    }
+
     setShowApplyDialog(true);
   };
 
@@ -645,7 +659,9 @@ export default function Olimpiadas() {
           applyingOlimpiadaId,
           studentIds,
           startDateTimeISO,
-          endDateTimeISO
+          endDateTimeISO,
+          undefined,
+          applyYear
         );
 
         const n = studentIds.length;
@@ -801,7 +817,8 @@ export default function Olimpiadas() {
         classIds,
         startDateTimeISO,
         endDateTimeISO,
-        userTimezone
+        userTimezone,
+        applyYear
       );
 
       const turmasCount = classIds.length;
@@ -1215,7 +1232,7 @@ export default function Olimpiadas() {
           <DialogHeader>
             <DialogTitle>Confirmar exclusão</DialogTitle>
             <DialogDescription>
-              Tem certeza que deseja excluir esta olimpíada? Esta ação não pode ser desfeita.
+              Tem certeza que deseja excluir esta olimpíada e todos os ciclos anuais? Esta ação não pode ser desfeita.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -1353,6 +1370,8 @@ export default function Olimpiadas() {
         if (!open) {
           setApplyStartDateTime('');
           setApplyEndDateTime('');
+          setApplyYear(currentSchoolYear());
+          setExistingOlympicCycles([]);
           setApplyingOlimpiada(null);
           setRemovingStudentId(null);
           setStudentNamesMap({});
@@ -1441,6 +1460,27 @@ export default function Olimpiadas() {
                 </ul>
               </div>
             )}
+
+            <div className="space-y-2">
+              <Label className="text-sm font-medium">Ano do ciclo</Label>
+              <Select value={String(applyYear)} onValueChange={(value) => setApplyYear(Number(value))}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Selecione o ano" />
+                </SelectTrigger>
+                <SelectContent>
+                  {schoolYearOptions(applyYear).map((year) => (
+                    <SelectItem key={year} value={String(year)}>
+                      {year}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground">
+                {existingOlympicCycles.some((cycle) => cycle.year === applyYear)
+                  ? `Já existe um ciclo em ${applyYear}. Reaplicar reutiliza esse ano.`
+                  : `A aplicação cria o ciclo de ${applyYear}. Outros anos permanecem disponíveis.`}
+              </p>
+            </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">

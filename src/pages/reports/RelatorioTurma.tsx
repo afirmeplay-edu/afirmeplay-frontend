@@ -60,6 +60,9 @@ import {
   type RelatorioTurmaFetchResult,
 } from '@/utils/reports/buildRelatorioTurmaSecao';
 import { getReportProficiencyTagClass } from '@/utils/report/reportTagStyles';
+import { SchoolYearSelect } from '@/components/filters/SchoolYearSelect';
+import { useSchoolYear } from '@/hooks/useSchoolYear';
+import { formatCycleTitle } from '@/lib/applicationCycle';
 import { toUserFacingErrorMessage } from '@/utils/userFacingError';
 import {
   cityIdQueryParamForAdmin,
@@ -258,6 +261,7 @@ export default function RelatorioTurma({
   const navigate = useNavigate();
   const { toast } = useToast();
   const { user } = useAuth();
+  const [schoolYear] = useSchoolYear();
 
   const isCartao = flow === 'cartao';
   const instrumentLabel = isCartao ? 'Cartões resposta' : 'Avaliações';
@@ -350,6 +354,7 @@ export default function RelatorioTurma({
     selectedAlunos,
     instrumentLabel,
     isCartao,
+    schoolYear,
   ]);
 
   useEffect(() => {
@@ -423,7 +428,7 @@ export default function RelatorioTurma({
     return () => {
       cancelled = true;
     };
-  }, [filtrosEntity]);
+  }, [filtrosEntity, schoolYear]);
 
   useEffect(() => {
     if (selectedEstado === 'all') {
@@ -448,7 +453,7 @@ export default function RelatorioTurma({
     return () => {
       cancelled = true;
     };
-  }, [selectedEstado, filtrosEntity]);
+  }, [selectedEstado, filtrosEntity, schoolYear]);
 
   useEffect(() => {
     if (selectedEstado === 'all' || selectedMunicipio === 'all') {
@@ -467,7 +472,7 @@ export default function RelatorioTurma({
         setAvaliacoesOpcoes(
           (data.avaliacoes ?? []).map((a) => ({
             id: a.id,
-            titulo: a.titulo,
+            titulo: formatCycleTitle(a.titulo, schoolYear),
             disciplinas: a.disciplinas,
           }))
         );
@@ -481,7 +486,7 @@ export default function RelatorioTurma({
     return () => {
       cancelled = true;
     };
-  }, [selectedEstado, selectedMunicipio, filtrosEntity]);
+  }, [selectedEstado, selectedMunicipio, filtrosEntity, schoolYear]);
 
   useEffect(() => {
     if (
@@ -527,6 +532,7 @@ export default function RelatorioTurma({
     roleRequiresSpecificSchool,
     userHierarchyContext?.school?.id,
     filtrosEntity,
+    schoolYear,
   ]);
 
   const handleEstadoChange = useCallback(
@@ -816,6 +822,7 @@ export default function RelatorioTurma({
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <SchoolYearSelect />
             <div className="space-y-2">
               <label className="text-sm font-medium">Estado</label>
               <Select

@@ -33,6 +33,8 @@ import {
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
 import StartEvaluationModal from "@/components/evaluations/StartEvaluationModal";
+import { ApplicationCycleApiService } from "@/services/applicationCycleApi";
+import type { TestApplicationCycle } from "@/lib/applicationCycle";
 import { convertDateTimeLocalToISO, parseISOToDatetimeLocal } from "@/utils/date";
 import { Evaluation, Subject, Grade, Municipality, SchoolInfo, AppliedClass, Author, Question, getEvaluationSubjects, getEvaluationSubjectsCount } from "@/types/evaluation-types";
 import type { QuestionOptionImageApi } from "@/types/question-option";
@@ -95,6 +97,9 @@ export default function ViewEvaluation({
   const [isLoading, setIsLoading] = useState(true);
   const [isDeleting, setIsDeleting] = useState(false);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+  const [applicationCycles, setApplicationCycles] = useState<TestApplicationCycle[]>([]);
+  const [cycleToDelete, setCycleToDelete] = useState<TestApplicationCycle | null>(null);
+  const [isDeletingCycle, setIsDeletingCycle] = useState(false);
   const [showStartEvaluationModal, setShowStartEvaluationModal] = useState(false);
   const [individualStudentNamesMap, setIndividualStudentNamesMap] = useState<Record<string, string>>({});
   const [applicationStudents, setApplicationStudents] = useState<Array<{
@@ -175,6 +180,13 @@ export default function ViewEvaluation({
           setTestClasses(normalized);
         } catch {
           setTestClasses([]);
+        }
+
+        try {
+          const cycles = await ApplicationCycleApiService.listTestApplications(id);
+          setApplicationCycles(cycles.applications ?? []);
+        } catch {
+          setApplicationCycles([]);
         }
 
         // Buscar relatório detalhado uma única vez para status/nomes de alunos
@@ -491,6 +503,32 @@ export default function ViewEvaluation({
     setShowDeleteDialog(true);
   };
 
+  const confirmDeleteCycle = async () => {
+    if (!id || !cycleToDelete) return;
+    try {
+      setIsDeletingCycle(true);
+      await ApplicationCycleApiService.deleteTestApplication(id, cycleToDelete.application_id || cycleToDelete.id);
+      setApplicationCycles((prev) => prev.filter((cycle) => cycle.id !== cycleToDelete.id));
+      toast({
+        title: "Ciclo excluído",
+        description: `O ciclo de ${cycleToDelete.year} foi removido. O instrumento permanece disponível.`,
+      });
+      const classesRes = await api.get(`/test/${id}/classes`);
+      const raw = classesRes.data;
+      setTestClasses(Array.isArray(raw) ? raw : []);
+    } catch (error: unknown) {
+      const apiError = error as { response?: { data?: { error?: string } } };
+      toast({
+        title: "Erro",
+        description: apiError.response?.data?.error || "Não foi possível excluir o ciclo.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsDeletingCycle(false);
+      setCycleToDelete(null);
+    }
+  };
+
   const confirmDelete = async () => {
     if (!id) return;
 
@@ -616,7 +654,7 @@ export default function ViewEvaluation({
     }
   };
 
-  const handleConfirmStartEvaluation = async (startDateTime: string, endDateTime: string, classIds: string[]) => {
+  const handleConfirmStartEvaluation = async (startDateTime: string, endDateTime: string, classIds: string[], year: number) => {
     if (!evaluation) return;
 
     // Capturar timezone do usuário automaticamente
@@ -661,7 +699,8 @@ export default function ViewEvaluation({
 
       const applyResponse = await api.post(`/test/${evaluation.id}/apply`, {
         classes: classesData,
-        timezone: userTimezone
+        timezone: userTimezone,
+        year,
       });
 
       console.log("✅ Resposta da API:", applyResponse.data);
@@ -1233,6 +1272,27 @@ export default function ViewEvaluation({
               )}
             </div>
 
+            {applicationCycles.length > 0 && (
+              <div className="rounded-lg border border-border p-4 space-y-3">
+                <p className="text-sm font-medium">Ciclos anuais</p>
+                <div className="space-y-2">
+                  {applicationCycles.map((cycle) => (
+                    <div key={cycle.id} className="flex items-center justify-between gap-2 rounded-md border px-3 py-2">
+                      <span className="text-sm">{evaluation.title} · {cycle.year}</span>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setCycleToDelete(cycle)}
+                      >
+                        Excluir ciclo
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
             {/* Lista única de alunos da aplicação */}
             <div className="rounded-lg border border-border bg-muted/20 p-4 space-y-3">
               <div className="flex flex-wrap items-center gap-2">
@@ -1548,7 +1608,7 @@ export default function ViewEvaluation({
           <AlertDialogHeader>
             <AlertDialogTitle>Confirmar exclusão</AlertDialogTitle>
             <AlertDialogDescription>
-              Tem certeza que deseja excluir a {entityName} "{evaluation?.title}"?
+              Tem certeza que deseja excluir a {entityName} "{evaluation?.title}" e todos os ciclos anuais?
               Esta ação não pode ser desfeita e todas as questões associadas serão perdidas.
             </AlertDialogDescription>
           </AlertDialogHeader>
@@ -1560,6 +1620,27 @@ export default function ViewEvaluation({
               className="bg-red-600 hover:bg-red-700"
             >
               {isDeleting ? "Excluindo..." : "Excluir"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={Boolean(cycleToDelete)} onOpenChange={(open) => { if (!open) setCycleToDelete(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Excluir ciclo anual</AlertDialogTitle>
+            <AlertDialogDescription>
+              Excluir somente o ciclo de {cycleToDelete?.year}? O instrumento e os demais anos permanecem.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isDeletingCycle}>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => void confirmDeleteCycle()}
+              disabled={isDeletingCycle}
+              className="bg-red-600 hover:bg-red-700"
+            >
+              {isDeletingCycle ? "Excluindo..." : "Excluir ciclo"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

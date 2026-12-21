@@ -1407,7 +1407,7 @@ export function ReadyEvaluations({
     navigate(`/app/avaliacao/${evaluationId}/fisica`);
   };
 
-  const handleConfirmStartEvaluation = async (startDateTime: string, endDateTime: string, classIds: string[]) => {
+  const handleConfirmStartEvaluation = async (startDateTime: string, endDateTime: string, classIds: string[], year: number) => {
     if (!selectedEvaluationToStart) return;
 
     // Capturar timezone do usuário automaticamente
@@ -1439,7 +1439,8 @@ export function ReadyEvaluations({
 
       const response = await api.post(`/test/${selectedEvaluationToStart.id}/apply`, {
         classes: classesData,
-        timezone: userTimezone
+        timezone: userTimezone,
+        year,
       });
 
       // ✅ MELHORADO: Usar função específica para operações CRUD
@@ -1584,8 +1585,8 @@ export function ReadyEvaluations({
                 <AlertDialogTitle>Confirmar exclusão</AlertDialogTitle>
                 <AlertDialogDescription>
                   {evaluationToDelete
-                    ? "Tem certeza que deseja excluir esta avaliação? Esta ação não pode ser desfeita."
-                    : `Tem certeza que deseja excluir ${selectedIds.length} avaliações? Esta ação não pode ser desfeita.`
+                    ? "Tem certeza que deseja excluir esta avaliação e todos os ciclos anuais? Esta ação não pode ser desfeita."
+                    : `Tem certeza que deseja excluir ${selectedIds.length} avaliações e todos os ciclos anuais? Esta ação não pode ser desfeita.`
                   }
                 </AlertDialogDescription>
               </AlertDialogHeader>

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AlunosFiltroSelect } from '@/components/filters/AlunosFiltroSelect';
+import { SchoolYearSelect } from '@/components/filters/SchoolYearSelect';
+import { useSchoolYear } from '@/hooks/useSchoolYear';
 import { api } from '@/lib/api';
 import { gabaritoAdapLevel } from '@/lib/gabarito-list-helpers';
 import {
@@ -179,6 +181,7 @@ export default function RelatorioParticipacao({
   const navigate = useNavigate();
   const { toast } = useToast();
   const { user } = useAuth();
+  const [schoolYear] = useSchoolYear();
 
   const isCartao = flow === 'cartao';
   const instrumentLabel = isCartao ? 'Cartões resposta' : 'Avaliações';
@@ -481,7 +484,7 @@ export default function RelatorioParticipacao({
         setAvaliacoesOpcoes(
           (data.avaliacoes ?? []).map((a) => ({
             id: a.id,
-            titulo: a.titulo,
+            titulo: `${a.titulo} · ${schoolYear}`,
             disciplinas: a.disciplinas,
           }))
         );
@@ -495,7 +498,7 @@ export default function RelatorioParticipacao({
     return () => {
       cancelled = true;
     };
-  }, [selectedEstado, selectedMunicipio, reportEntityType]);
+  }, [selectedEstado, selectedMunicipio, reportEntityType, schoolYear]);
 
   useEffect(() => {
     if (!isCartao || selectedMunicipio === 'all') {
@@ -882,6 +885,7 @@ export default function RelatorioParticipacao({
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <SchoolYearSelect />
             <div className="space-y-2">
               <label className="text-sm font-medium">Estado</label>
               <Select

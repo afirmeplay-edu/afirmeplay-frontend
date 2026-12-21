@@ -47,6 +47,9 @@ import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { LogisticsApiService, getLogisticsApiErrorMessage } from '@/services/logisticsApi';
+import { SchoolYearSelect } from '@/components/filters/SchoolYearSelect';
+import { useSchoolYear } from '@/hooks/useSchoolYear';
+import { formatCycleTitle } from '@/lib/applicationCycle';
 import {
   generateLogisticsGradePdf,
   type LogisticsPdfOrientation,
@@ -174,6 +177,7 @@ export default function LogisticaGrade({
 }: LogisticaGradeProps) {
   const navigate = useNavigate();
   const { toast } = useToast();
+  const [schoolYear] = useSchoolYear();
   const [options, setOptions] = useState<LogisticsGradeOptions | null>(null);
   const [loadingOptions, setLoadingOptions] = useState(false);
   const [filters, setFilters] = useState<GradeFilters>(defaultFilters);
@@ -219,7 +223,7 @@ export default function LogisticaGrade({
     return () => {
       cancelled = true;
     };
-  }, [cityId, toast]);
+  }, [cityId, toast, schoolYear]);
 
   useEffect(() => {
     if (!cityId) {
@@ -270,7 +274,7 @@ export default function LogisticaGrade({
     return () => {
       cancelled = true;
     };
-  }, [cityId, filters, query, page, toast]);
+  }, [cityId, filters, query, page, toast, schoolYear]);
 
   const avaliacoes = options?.avaliacoes ?? [];
 
@@ -518,6 +522,7 @@ export default function LogisticaGrade({
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                <SchoolYearSelect disabled={loadingOptions && !options} />
                 <FilterField icon={ClipboardList} label="Avaliação">
                   <Select
                     value={filters.avaliacao || ALL}
@@ -532,8 +537,8 @@ export default function LogisticaGrade({
                       {avaliacoes.map((item) => (
                         <SelectItem key={item.id} value={item.id}>
                           {labelLogisticsSourceBadge(item.source_badge)
-                            ? `${item.titulo} · ${labelLogisticsSourceBadge(item.source_badge)}`
-                            : item.titulo}
+                            ? `${formatCycleTitle(item.titulo, schoolYear)} · ${labelLogisticsSourceBadge(item.source_badge)}`
+                            : formatCycleTitle(item.titulo, schoolYear)}
                         </SelectItem>
                       ))}
                     </SelectContent>

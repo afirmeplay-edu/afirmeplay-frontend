@@ -1,4 +1,5 @@
 import { api } from '@/lib/api';
+import { readStudentApplication } from '@/lib/applicationCycle';
 import {
     TestData,
     TestSession,
@@ -75,11 +76,14 @@ export class EvaluationApiService {
      * Front usa duration/duration_minutes só do teste (getTestData) para o cronômetro.
      * Verificação backend: resposta deve incluir duration_minutes (e/ou duration) com valor da prova em minutos (ex.: 67).
      */
-    static async getTestSessionInfo(testId: string): Promise<TestSessionInfo> {
+    static async getTestSessionInfo(testId: string, applicationId?: string): Promise<TestSessionInfo> {
         console.log('Buscando informações da sessão do teste:', testId);
 
         try {
-            const response = await api.get(`/test/${testId}/session-info`);
+            const cycleId = applicationId ?? readStudentApplication(testId);
+            const response = await api.get(`/test/${testId}/session-info`, {
+                params: cycleId ? { application_id: cycleId } : undefined,
+            });
             console.log('Resposta da API getTestSessionInfo:', response.data);
             return response.data;
         } catch (error: unknown) {
@@ -156,12 +160,14 @@ export class EvaluationApiService {
      * Front envia duration/duration_minutes do teste (ex.: 67). Não usar janela application/expiration como duração.
      * Verificação backend: resposta deve incluir duration_minutes (e/ou duration) com o mesmo valor (ex.: 67).
      */
-    static async startSession(testId: string, timeLimitMinutes: number = 60): Promise<StartSessionResponse> {
+    static async startSession(testId: string, timeLimitMinutes: number = 60, applicationId?: string): Promise<StartSessionResponse> {
         console.log('Iniciando sessão para teste:', testId, 'com tempo limite:', timeLimitMinutes);
 
         try {
+            const cycleId = applicationId ?? readStudentApplication(testId);
             const response = await api.post(`/test/${testId}/start-session`, {
-                time_limit_minutes: timeLimitMinutes
+                time_limit_minutes: timeLimitMinutes,
+                ...(cycleId ? { application_id: cycleId } : {}),
             });
             console.log('Resposta da API startSession:', response.data);
             
@@ -306,9 +312,11 @@ export class EvaluationApiService {
                 }, timeoutMs);
 
                 // ✅ Montar payload com test_id se disponível
+                const cycleId = data.application_id ?? (data.test_id ? readStudentApplication(data.test_id) : undefined);
                 const payload = {
                     session_id: data.session_id,
                     ...(data.test_id && { test_id: data.test_id }), // Incluir test_id para o backend identificar o tipo
+                    ...(cycleId ? { application_id: cycleId } : {}),
                     answers: data.answers
                 };
 
@@ -396,9 +404,13 @@ export class EvaluationApiService {
      * GET /student-answers/active-session/:test_id/with-answers
      * @returns dados da sessão e respostas, ou null se 404 (sem sessão ativa) / 410 (expirada)
      */
-    static async getActiveSessionWithAnswers(testId: string): Promise<ActiveSessionWithAnswersResponse | null> {
+    static async getActiveSessionWithAnswers(testId: string, applicationId?: string): Promise<ActiveSessionWithAnswersResponse | null> {
         try {
-            const response = await api.get<ActiveSessionWithAnswersResponse>(`/student-answers/active-session/${testId}/with-answers`);
+            const cycleId = applicationId ?? readStudentApplication(testId);
+            const response = await api.get<ActiveSessionWithAnswersResponse>(
+                `/student-answers/active-session/${testId}/with-answers`,
+                { params: cycleId ? { application_id: cycleId } : undefined }
+            );
             return response.data ?? null;
         } catch (error: unknown) {
             const apiError = error as { response?: { status?: number } };

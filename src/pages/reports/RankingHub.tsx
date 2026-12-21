@@ -11,6 +11,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { FormFiltersApiService } from "@/services/formFiltersApi";
 import { EvaluationResultsApiService, REPORT_ENTITY_TYPE_ANSWER_SHEET } from "@/services/evaluation/evaluationResultsApi";
 import { AlunosFiltroSelect } from "@/components/filters/AlunosFiltroSelect";
+import { SchoolYearSelect } from "@/components/filters/SchoolYearSelect";
+import { formatCycleTitle } from "@/lib/applicationCycle";
+import { useSchoolYear } from "@/hooks/useSchoolYear";
 import { ResultsPeriodMonthYearPicker } from "@/components/filters/ResultsPeriodMonthYearPicker";
 import { RESULTADOS_ALUNOS_FILTRO_PADRAO } from "@/constants/resultadosAlunosFiltro";
 import { RelatorioConsolidadoItensPicker } from "@/components/reports/relatorio-geral/RelatorioConsolidadoItensPicker";
@@ -39,7 +42,7 @@ import { UI_MSG } from "@/constants/uiMessages";
 type RankingTab = "visao-geral" | "escola-turma" | "professores";
 type RankingEntityTab = "avaliacao" | "cartao";
 type FilterOption = { id: string; name: string };
-type RankingItemOption = { id: string; label: string };
+type RankingItemOption = { id: string; label: string; testId?: string };
 
 export type RankingHubFlow = "digital" | "cartao";
 
@@ -93,6 +96,7 @@ export default function RankingHub({
   const rankingEntityTab: RankingEntityTab = flow === "cartao" ? "cartao" : "avaliacao";
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const [schoolYear] = useSchoolYear();
   const [estados, setEstados] = useState<FilterOption[]>([]);
   const [municipios, setMunicipios] = useState<FilterOption[]>([]);
   const [schools, setSchools] = useState<FilterOption[]>([]);
@@ -173,8 +177,11 @@ export default function RankingHub({
     }
     // Preferir evaluation_ids (CSV); evaluation_id = primeiro (compat).
     if (selectedEvaluationIds.length > 0) {
-      base.evaluation_id = selectedEvaluationIds[0];
-      base.evaluation_ids = selectedEvaluationIds.join(",");
+      const rankingIds = selectedEvaluationIds.map(
+        (id) => evaluationItems.find((item) => item.id === id)?.testId || id
+      );
+      base.evaluation_id = rankingIds[0];
+      base.evaluation_ids = rankingIds.join(",");
     }
     if (selectedAnswerSheetIds.length > 0) {
       base.answer_sheet_id = selectedAnswerSheetIds[0];
@@ -200,6 +207,7 @@ export default function RankingHub({
     derivedScope,
     selectedEvaluationIds,
     selectedAnswerSheetIds,
+    evaluationItems,
     tab,
     schoolIdForOtherTabs,
     disciplinaForSharedQuery,
@@ -222,6 +230,7 @@ export default function RankingHub({
         requestFilters.scope || "",
         disciplinaForSharedQuery,
         requestFilters.alunos || "",
+        schoolYear,
       ] as const,
     [
       filters.estado,
@@ -236,6 +245,7 @@ export default function RankingHub({
       disciplinaForSharedQuery,
       requestFilters.scope,
       requestFilters.alunos,
+      schoolYear,
     ]
   );
   const normalizedSelectedPeriod = useMemo(
@@ -467,7 +477,11 @@ export default function RankingHub({
     })
       .then((list) => {
         if (cancelled) return;
-        setEvaluationItems((list || []).map((item) => ({ id: item.id, label: item.titulo || item.id })));
+        setEvaluationItems((list || []).map((item) => ({
+          id: item.id,
+          label: formatCycleTitle(item.titulo || item.id, item.year ?? schoolYear),
+          testId: item.test_id,
+        })));
       })
       .finally(() => {
         if (!cancelled) setLoadingFilters((s) => ({ ...s, avaliacao: false }));
@@ -475,7 +489,7 @@ export default function RankingHub({
     return () => {
       cancelled = true;
     };
-  }, [filters.estado, filters.municipio, filters.escola, filters.periodo]);
+  }, [filters.estado, filters.municipio, filters.escola, filters.periodo, schoolYear]);
 
   useEffect(() => {
     if (!filters.estado || !filters.municipio) {
@@ -493,7 +507,7 @@ export default function RankingHub({
     })
       .then((list) => {
         if (cancelled) return;
-        setAnswerSheetItems((list || []).map((item) => ({ id: item.id, label: item.titulo || item.id })));
+        setAnswerSheetItems((list || []).map((item) => ({ id: item.id, label: formatCycleTitle(item.titulo || item.id, item.year ?? schoolYear) })));
       })
       .finally(() => {
         if (!cancelled) setLoadingFilters((s) => ({ ...s, cartao: false }));
@@ -501,7 +515,7 @@ export default function RankingHub({
     return () => {
       cancelled = true;
     };
-  }, [filters.estado, filters.municipio, filters.escola, filters.periodo]);
+  }, [filters.estado, filters.municipio, filters.escola, filters.periodo, schoolYear]);
 
   const rankingQuery = useQuery({
     queryKey: rankingQueryKey,
@@ -847,6 +861,7 @@ export default function RankingHub({
               <span>Carregando opções dos filtros...</span>
             </div>
           ) : null}
+          <SchoolYearSelect disabled={isAnyFilterLoading} />
           <div className="space-y-1.5">
             <Label htmlFor="estado">Estado</Label>
             <Select

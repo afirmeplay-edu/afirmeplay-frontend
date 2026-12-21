@@ -10,6 +10,8 @@ import { FileText, Loader2, Filter, Users, Check } from "lucide-react";
 import { useAuth } from "@/context/authContext";
 import { EvaluationResultsApiService, REPORT_ENTITY_TYPE_ANSWER_SHEET } from "@/services/evaluation/evaluationResultsApi";
 import { EvaluationInstrumentPicker, InstrumentPickerField } from "@/components/filters";
+import { SchoolYearSelect } from "@/components/filters/SchoolYearSelect";
+import { useSchoolYear } from "@/hooks/useSchoolYear";
 import {
   buildPickerContextLines,
   toInstrumentPickerItems,
@@ -688,6 +690,7 @@ export default function AcertoNiveis({
 }: AcertoNiveisProps = {}) {
   const { user } = useAuth();
   const { toast } = useToast();
+  const [schoolYear] = useSchoolYear();
 
   const isAnswerSheetAgregados = answerSheetsResultadosAgregados;
 
@@ -831,6 +834,38 @@ export default function AcertoNiveis({
     agregadosSkillsByGabaritoRef.current = null;
   }, [selectedPeriod, isAnswerSheetAgregados]);
 
+  const cartaoYearResetRef = useRef(false);
+  useEffect(() => {
+    if (!cartaoYearResetRef.current) {
+      cartaoYearResetRef.current = true;
+      return;
+    }
+    if (isAnswerSheetAgregados) {
+      setAsGabarito("all");
+      setAsEscola("all");
+      setAsSerie("all");
+      setAsTurma("all");
+    } else {
+      setSelectedEvaluationId("");
+      setEvaluations([]);
+      setSchools([]);
+      setGrades([]);
+      setClasses([]);
+      setSelectedSchoolId("");
+      setSelectedGradeId("");
+      setSelectedClassId("");
+    }
+    setEvaluationInfo(null);
+    setStudents([]);
+    setAllStudents([]);
+    setDetailedReport(null);
+    setTabelaDetalhada(null);
+    setAllTabelaDetalhada(null);
+    fetchEvaluationDataCacheRef.current.clear();
+    fetchEvaluationDataInFlightRef.current.clear();
+    agregadosSkillsByGabaritoRef.current = null;
+  }, [schoolYear, isAnswerSheetAgregados]);
+
   useEffect(() => {
     if (isAnswerSheetAgregados) return;
     if (!selectedState || !selectedMunicipality) return;
@@ -870,6 +905,7 @@ export default function AcertoNiveis({
     adminCityIdQuery,
     periodoYmRelatorio,
     toast,
+    schoolYear,
   ]);
 
   // Estado para estatísticas gerais (similar ao apiData em Results.tsx)
@@ -1068,7 +1104,7 @@ export default function AcertoNiveis({
         setPickerModalLoading(false);
       }
     },
-    [isAnswerSheetAgregados, asEstado, asMunicipio, periodoYmRelatorio]
+    [isAnswerSheetAgregados, asEstado, asMunicipio, periodoYmRelatorio, schoolYear]
   );
 
   useEffect(() => {
@@ -1281,6 +1317,7 @@ export default function AcertoNiveis({
     toast,
     adminCityIdQuery,
     periodoYmRelatorio,
+    schoolYear,
   ]);
 
   /** UUID em `codigo_habilidade` não é habilidade — antes era aceito pelo padrão [A-Z]{2,}\\d+… e estourava o PDF. */
@@ -1360,7 +1397,7 @@ export default function AcertoNiveis({
         };
       }
 
-      const cacheKey = `${evaluationId}|${overrides.schoolId ?? ''}|${overrides.gradeId ?? ''}|${overrides.classId ?? ''}|${!isAnswerSheetAgregados ? 'as' : 'ev'}|${adminCityIdQuery ?? ''}|${periodoYmRelatorio ?? ''}`;
+      const cacheKey = `${evaluationId}|${overrides.schoolId ?? ''}|${overrides.gradeId ?? ''}|${overrides.classId ?? ''}|${!isAnswerSheetAgregados ? 'as' : 'ev'}|${adminCityIdQuery ?? ''}|${periodoYmRelatorio ?? ''}|${schoolYear}`;
 
       // Reutilizar requisição já em andamento (evita duplicatas)
       const inFlight = fetchEvaluationDataInFlightRef.current.get(cacheKey);
@@ -1441,7 +1478,7 @@ export default function AcertoNiveis({
       fetchEvaluationDataInFlightRef.current.set(cacheKey, promise);
       return promise;
     },
-    [buildUnifiedFilters, isAnswerSheetAgregados, adminCityIdQuery, periodoYmRelatorio]
+    [buildUnifiedFilters, isAnswerSheetAgregados, adminCityIdQuery, periodoYmRelatorio, schoolYear]
   );
 
   type EstatisticasGeraisState = {
@@ -4833,6 +4870,7 @@ export default function AcertoNiveis({
         </CardHeader>
         <CardContent className="overflow-visible">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-4 w-full min-w-0">
+            <SchoolYearSelect disabled={isLoadingFiltersAg || isLoading} />
             <div className="space-y-2">
               <div className="text-sm font-medium flex flex-wrap items-center gap-2">
                 Estado

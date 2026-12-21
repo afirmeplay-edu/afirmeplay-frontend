@@ -10,6 +10,7 @@ import { OlimpiadasApiService } from '@/services/olimpiadasApi';
 import TakeEvaluation from '@/components/evaluations/TakeEvaluation';
 import { TestData } from '@/types/evaluation-types';
 import { api } from '@/lib/api';
+import { rememberStudentApplication } from '@/lib/applicationCycle';
 
 export default function OlimpiadaStudent() {
   const { id } = useParams<{ id: string }>();
@@ -145,6 +146,8 @@ export default function OlimpiadaStudent() {
     try {
       // Buscar dados da olimpíada (inclui informações de timezone)
       const olimpiada = await OlimpiadasApiService.getOlimpiada(id);
+      const cycleId = olimpiada?.application_id || olimpiada?.application_info?.application_id;
+      if (cycleId) rememberStudentApplication(id, cycleId);
       
       // Buscar dados do teste (questões)
       const test = await EvaluationApiService.getTestData(id);
@@ -189,7 +192,9 @@ export default function OlimpiadaStudent() {
       
       // ✅ PADRONIZADO: Verificar se pode iniciar usando endpoint can-start (mesmo padrão de StudentEvaluations)
       try {
-        const response = await api.get(`/student-answers/student/${id}/can-start`);
+        const response = await api.get(`/student-answers/student/${id}/can-start`, {
+          params: cycleId ? { application_id: cycleId } : undefined,
+        });
         const canStartData = response.data;
 
         if (canStartData.can_start) {
@@ -224,7 +229,7 @@ export default function OlimpiadaStudent() {
       
       // Verificar se já completou
       try {
-        const sessionInfo = await EvaluationApiService.getTestSessionInfo(id);
+        const sessionInfo = await EvaluationApiService.getTestSessionInfo(id, cycleId || undefined);
         if (sessionInfo.status === 'finalizada' || sessionInfo.status === 'completed') {
           setHasCompleted(true);
           // Buscar resultados

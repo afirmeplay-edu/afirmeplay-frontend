@@ -10,6 +10,8 @@ import { Badge } from "@/components/ui/badge";
 import { InstrumentPickerField, ResultsPeriodMonthYearPicker } from "@/components/filters";
 import { useAuth } from "@/context/authContext";
 import { useReportHierarchyFilters } from "@/hooks/useReportHierarchyFilters";
+import { SchoolYearSelect } from "@/components/filters/SchoolYearSelect";
+import { useSchoolYear } from "@/hooks/useSchoolYear";
 import {
   EvaluationResultsApiService,
   REPORT_ENTITY_TYPE_ANSWER_SHEET,
@@ -77,6 +79,7 @@ export default function RelatorioApresentacao19Slides() {
   const [selectedMunicipality, setSelectedMunicipality] = useState<string>("all");
   const [selectedSchool, setSelectedSchool] = useState<string>("all");
   const [selectedPeriod, setSelectedPeriod] = useState<string>("all");
+  const [schoolYear] = useSchoolYear();
 
   // filtros específicos por aba (evaluation_id vs gabarito)
   const [selectedEvaluationAnswerSheet, setSelectedEvaluationAnswerSheet] = useState<string>("all");
@@ -407,7 +410,7 @@ export default function RelatorioApresentacao19Slides() {
   useEffect(() => {
     // ao trocar aba, limpamos o deck para forçar recálculo com os dados corretos
     clearDeckAndCache();
-  }, [activeMode, selectedEvaluation, selectedSerie, selectedTurma, selectedSchool, clearDeckAndCache]);
+  }, [activeMode, selectedEvaluation, selectedSerie, selectedTurma, selectedSchool, clearDeckAndCache, schoolYear]);
 
   const getDeckLoadCacheKey = useCallback(() => {
     return JSON.stringify({
@@ -669,6 +672,7 @@ export default function RelatorioApresentacao19Slides() {
     selectedState,
     periodoApi,
     toast,
+    schoolYear,
   ]);
 
   const validateAccess = useCallback(() => {
@@ -859,6 +863,7 @@ export default function RelatorioApresentacao19Slides() {
             </CardHeader>
             <CardContent className="space-y-4 overflow-visible">
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                <SchoolYearSelect disabled={isLoadingFilters} />
                 <div className="space-y-2">
                   <label className="text-sm font-medium flex items-center gap-2">
                     Estado

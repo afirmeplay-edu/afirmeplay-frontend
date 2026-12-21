@@ -18,6 +18,9 @@ import {
   toInstrumentPickerItems,
   toInstrumentPickerSeries,
 } from "./instrumentPickerHelpers";
+import { SchoolYearSelect } from "./SchoolYearSelect";
+import { formatCycleTitle } from "@/lib/applicationCycle";
+import { useSchoolYear } from "@/hooks/useSchoolYear";
 
 // Interfaces para os filtros
 interface State {
@@ -122,6 +125,7 @@ export function FilterComponentAnalise({
   onAreaTypeChange = () => {},
 }: FilterComponentAnaliseProps) {
   const { toast } = useToast();
+  const [schoolYear] = useSchoolYear();
   const periodoForApi = useMemo(() => {
     if (selectedPeriod === "all") return undefined;
     const n = normalizeResultsPeriodYm(selectedPeriod);
@@ -511,13 +515,13 @@ export function FilterComponentAnalise({
     ) =>
       evaluationsData.map((evaluation) => ({
         id: evaluation.id,
-        titulo: evaluation.titulo,
+        titulo: formatCycleTitle(evaluation.titulo, schoolYear),
         disciplina: evaluation.disciplina ?? "",
         disciplinas: evaluation.disciplinas,
         status: "concluida",
         data_aplicacao: new Date().toISOString(),
       })),
-    []
+    [schoolYear]
   );
 
   const fetchEvaluations = useCallback(
@@ -595,6 +599,7 @@ export function FilterComponentAnalise({
       mapEvaluationsResponse,
       selectedEvaluation,
       onLoadingChange,
+      schoolYear,
     ]
   );
 
@@ -705,6 +710,7 @@ export function FilterComponentAnalise({
       </CardHeader>
       <CardContent className="overflow-visible">
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 w-full min-w-0">
+          <SchoolYearSelect disabled={isLoadingFilters} />
           {/* Estado */}
           <div className="space-y-2">
             <label className="text-sm font-medium flex items-center gap-2">

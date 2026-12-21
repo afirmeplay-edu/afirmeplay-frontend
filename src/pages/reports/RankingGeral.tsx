@@ -24,9 +24,11 @@ import { CLASS_SHIFT_OPTIONS } from "@/lib/classShift";
 import { normalizeResultsPeriodYm } from "@/utils/resultsPeriod";
 import { toUserFacingErrorMessage } from "@/utils/userFacingError";
 import { UI_MSG } from "@/constants/uiMessages";
+import { SchoolYearSelect } from "@/components/filters/SchoolYearSelect";
+import { useSchoolYear } from "@/hooks/useSchoolYear";
 
 type FilterOption = { id: string; name: string };
-type RankingItemOption = { id: string; label: string };
+type RankingItemOption = { id: string; label: string; testId?: string };
 
 function normalizeParam(value: string | null): string {
   const v = (value || "").trim();
@@ -54,6 +56,7 @@ function getApiError(error: unknown, fallback: string): string {
 export default function RankingGeral() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { toast } = useToast();
+  const [schoolYear] = useSchoolYear();
   const [estados, setEstados] = useState<FilterOption[]>([]);
   const [municipios, setMunicipios] = useState<FilterOption[]>([]);
   const [schools, setSchools] = useState<FilterOption[]>([]);
@@ -251,7 +254,11 @@ export default function RankingGeral() {
     })
       .then((list) => {
         if (cancelled) return;
-        setEvaluationItems((list || []).map((item) => ({ id: item.id, label: item.titulo || item.id })));
+        setEvaluationItems((list || []).map((item) => ({
+          id: item.id,
+          label: item.titulo || item.id,
+          testId: item.test_id,
+        })));
       })
       .finally(() => {
         if (!cancelled) setLoadingFilters((s) => ({ ...s, avaliacao: false }));
@@ -259,7 +266,7 @@ export default function RankingGeral() {
     return () => {
       cancelled = true;
     };
-  }, [filters.estado, filters.municipio, filters.escola, filters.periodo]);
+  }, [filters.estado, filters.municipio, filters.escola, filters.periodo, schoolYear]);
 
   const turmaNomeFromFilter = useMemo(() => {
     if (!filters.turma) return "";
@@ -270,10 +277,13 @@ export default function RankingGeral() {
     if (selectedEvaluationIds.length === 0 || !filters.municipio) return null;
     const scope = filters.escola ? "escola" : "municipio";
     if (scope === "escola" && !filters.escola) return null;
+    const rankingIds = selectedEvaluationIds.map(
+      (id) => evaluationItems.find((item) => item.id === id)?.testId || id
+    );
     return {
       scope,
-      evaluation_id: selectedEvaluationIds[0],
-      evaluation_ids: selectedEvaluationIds,
+      evaluation_id: rankingIds[0],
+      evaluation_ids: rankingIds,
       municipio: filters.municipio,
       ...(filters.escola ? { escola: filters.escola } : {}),
       ...(filters.serie ? { serie: filters.serie } : {}),
@@ -283,6 +293,7 @@ export default function RankingGeral() {
     };
   }, [
     selectedEvaluationIds,
+    evaluationItems,
     filters.municipio,
     filters.escola,
     filters.serie,
@@ -304,6 +315,7 @@ export default function RankingGeral() {
       requestFilters?.alunos,
       (requestFilters?.evaluation_ids || [requestFilters?.evaluation_id]).filter(Boolean).join(","),
       page,
+      schoolYear,
     ],
     queryFn: () =>
       RankingApiService.getConsolidatedGeneralRanking(requestFilters as ClassPeerRankingFilters, page, 20),
@@ -421,6 +433,7 @@ export default function RankingGeral() {
             </div>
           ) : null}
 
+          <SchoolYearSelect disabled={isAnyFilterLoading} />
           <div className="space-y-1.5">
             <Label htmlFor="rg-estado">Estado</Label>
             <Select

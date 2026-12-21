@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAuth } from '@/context/authContext';
+import { useSchoolYear } from '@/hooks/useSchoolYear';
 import { canFilterByAreaType } from '@/lib/schoolAreaType';
 import { Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
@@ -117,6 +118,7 @@ export default function NiveisProficienciaPage({
 }: NiveisProficienciaPageProps = {}) {
   const { toast } = useToast();
   const { user } = useAuth();
+  const [schoolYear] = useSchoolYear();
   const fonte: FonteTab = flow === 'cartao' ? 'cartao' : 'online';
   const [selectedPeriod, setSelectedPeriod] = useState('all');
   const periodoYm = useMemo(() => {
@@ -154,7 +156,7 @@ export default function NiveisProficienciaPage({
     }));
     setDisciplinas([]);
     setReport(null);
-  }, [selectedPeriod, fonte]);
+  }, [selectedPeriod, fonte, schoolYear]);
 
   // Load estados for the active flow
   useEffect(() => {
@@ -183,7 +185,7 @@ export default function NiveisProficienciaPage({
     return () => {
       cancelled = true;
     };
-  }, [periodoYm, toast, fonte]);
+  }, [periodoYm, toast, fonte, schoolYear]);
 
   // Cascade: municipio
   useEffect(() => {
@@ -216,7 +218,7 @@ export default function NiveisProficienciaPage({
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- cascade only on estado/fonte/periodo
-  }, [branch.estado, fonte, periodoYm]);
+  }, [branch.estado, fonte, periodoYm, schoolYear]);
 
   // Cascade: escolas / series when instrumento set
   useEffect(() => {
@@ -272,7 +274,7 @@ export default function NiveisProficienciaPage({
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [branch.estado, branch.municipio, branch.instrumento, branch.tipoArea, fonte, periodoYm]);
+  }, [branch.estado, branch.municipio, branch.instrumento, branch.tipoArea, fonte, periodoYm, schoolYear]);
 
   // Cascade: turmas when serie/escola change
   useEffect(() => {
@@ -330,6 +332,7 @@ export default function NiveisProficienciaPage({
     branch.serie,
     fonte,
     periodoYm,
+    schoolYear,
   ]);
 
   const loadReport = useCallback(async () => {
@@ -389,6 +392,7 @@ export default function NiveisProficienciaPage({
     fonte,
     periodoYm,
     toast,
+    schoolYear,
   ]);
 
   useEffect(() => {

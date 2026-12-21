@@ -23,6 +23,9 @@ import { useToast } from "@/hooks/use-toast";
 import { toUserFacingErrorMessage } from "@/utils/userFacingError";
 import { UI_MSG } from "@/constants/uiMessages";
 import { RankingLoadingState } from "@/components/ranking/RankingLoadingState";
+import { SchoolYearSelect } from "@/components/filters/SchoolYearSelect";
+import { useSchoolYear } from "@/hooks/useSchoolYear";
+import { formatCycleTitle } from "@/lib/applicationCycle";
 
 const ALUNOS_PADRAO = "regular_adap";
 
@@ -178,7 +181,7 @@ function extractOnlineAvaliacoes(resp: unknown): RawEdition[] {
     const dataAt = parseEditionDate(
       item.data ?? item.data_aplicacao ?? item.created_at ?? item.createdAt ?? null
     );
-    return [{ id, titulo: String(item.titulo ?? item.title ?? id).trim(), disciplinas, dataAt }];
+    return [{ id, titulo: formatCycleTitle(String(item.titulo ?? item.title ?? id).trim()), disciplinas, dataAt }];
   });
 }
 
@@ -204,6 +207,7 @@ function PartLines({
 
 export default function RankingMunicipal() {
   const { toast } = useToast();
+  const [schoolYear] = useSchoolYear();
   const [estados, setEstados] = useState<Opt[]>([]);
   const [municipios, setMunicipios] = useState<Opt[]>([]);
   const [series, setSeries] = useState<Opt[]>([]);
@@ -311,7 +315,7 @@ export default function RankingMunicipal() {
     return () => {
       cancelled = true;
     };
-  }, [estado, municipio, origem]);
+  }, [estado, municipio, origem, schoolYear]);
 
   useEffect(() => {
     setEdicaoInicialKey("");
@@ -338,7 +342,7 @@ export default function RankingMunicipal() {
     return () => {
       cancelled = true;
     };
-  }, [estado, municipio, serie, origem]);
+  }, [estado, municipio, serie, origem, schoolYear]);
 
   const onGerar = async () => {
     if (!canGenerate || !edicaoInicial || !edicaoFinal || loading) return;
@@ -422,6 +426,7 @@ export default function RankingMunicipal() {
           <CardTitle className="text-base">Filtros</CardTitle>
         </CardHeader>
         <CardContent className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          <SchoolYearSelect disabled={loadingFilters} />
           <div className="space-y-2">
             <Label>Estado</Label>
             <Select
