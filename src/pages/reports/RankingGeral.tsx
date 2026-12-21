@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { FormFiltersApiService } from "@/services/formFiltersApi";
-import { EvaluationResultsApiService } from "@/services/evaluation/evaluationResultsApi";
+import { EvaluationResultsApiService, REPORT_ENTITY_TYPE_ANSWER_SHEET } from "@/services/evaluation/evaluationResultsApi";
 import { AlunosFiltroSelect } from "@/components/filters/AlunosFiltroSelect";
 import { ResultsPeriodMonthYearPicker } from "@/components/filters/ResultsPeriodMonthYearPicker";
 import { RESULTADOS_ALUNOS_FILTRO_PADRAO } from "@/constants/resultadosAlunosFiltro";
@@ -27,6 +27,12 @@ import { UI_MSG } from "@/constants/uiMessages";
 
 type FilterOption = { id: string; name: string };
 type RankingItemOption = { id: string; label: string };
+export type RankingGeralFlow = "digital" | "cartao";
+
+type RankingGeralProps = {
+  flow?: RankingGeralFlow;
+  hidePageHeading?: boolean;
+};
 
 function normalizeParam(value: string | null): string {
   const v = (value || "").trim();
@@ -51,7 +57,19 @@ function getApiError(error: unknown, fallback: string): string {
   return maybe?.response?.data?.error || maybe?.response?.data?.details || maybe?.message || fallback;
 }
 
-export default function RankingGeral() {
+const INSTRUMENT_CLEAR_KEYS = [
+  "evaluation_id",
+  "evaluation_ids",
+  "answer_sheet_id",
+  "answer_sheet_ids",
+  "page",
+] as const;
+
+export default function RankingGeral({
+  flow = "digital",
+  hidePageHeading = false,
+}: RankingGeralProps = {}) {
+  const isCartao = flow === "cartao";
   const [searchParams, setSearchParams] = useSearchParams();
   const { toast } = useToast();
   const [estados, setEstados] = useState<FilterOption[]>([]);
@@ -59,7 +77,7 @@ export default function RankingGeral() {
   const [schools, setSchools] = useState<FilterOption[]>([]);
   const [series, setSeries] = useState<FilterOption[]>([]);
   const [turmas, setTurmas] = useState<FilterOption[]>([]);
-  const [evaluationItems, setEvaluationItems] = useState<RankingItemOption[]>([]);
+  const [instrumentItems, setInstrumentItems] = useState<RankingItemOption[]>([]);
   const [selectedAlunos, setSelectedAlunos] = useState(RESULTADOS_ALUNOS_FILTRO_PADRAO);
   const [loadingFilters, setLoadingFilters] = useState({
     estados: false,
@@ -67,7 +85,7 @@ export default function RankingGeral() {
     escolas: false,
     series: false,
     turmas: false,
-    avaliacao: false,
+    instrumento: false,
   });
   const [exporting, setExporting] = useState(false);
 
@@ -80,6 +98,7 @@ export default function RankingGeral() {
       turma: normalizeParam(searchParams.get("turma")),
       periodo: normalizeParam(searchParams.get("periodo")),
       evaluation_id: normalizeParam(searchParams.get("evaluation_id")),
+      answer_sheet_id: normalizeParam(searchParams.get("answer_sheet_id")),
     }),
     [searchParams]
   );
@@ -88,14 +107,47 @@ export default function RankingGeral() {
     if (fromMulti.length > 0) return fromMulti;
     return filters.evaluation_id ? [filters.evaluation_id] : [];
   }, [searchParams, filters.evaluation_id]);
+  const selectedAnswerSheetIds = useMemo(() => {
+    const fromMulti = parseCsvIds(searchParams.get("answer_sheet_ids"));
+    if (fromMulti.length > 0) return fromMulti;
+    return filters.answer_sheet_id ? [filters.answer_sheet_id] : [];
+  }, [searchParams, filters.answer_sheet_id]);
+  const selectedInstrumentIds = isCartao ? selectedAnswerSheetIds : selectedEvaluationIds;
   const turnoFilter = normalizeParam(searchParams.get("turno"));
   const page = Math.max(1, Number(searchParams.get("page") || 1) || 1);
 
   const setFilters = (
     updates: Partial<
-      Record<"estado" | "municipio" | "escola" | "serie" | "turma" | "turno" | "periodo" | "page" | "evaluation_ids" | "evaluation_id", string>
+      Record<
+        | "estado"
+        | "municipio"
+        | "escola"
+        | "serie"
+        | "turma"
+        | "turno"
+        | "periodo"
+        | "page"
+        | "evaluation_ids"
+        | "evaluation_id"
+        | "answer_sheet_ids"
+        | "answer_sheet_id",
+        string
+      >
     >,
-    clearKeys: Array<"estado" | "municipio" | "escola" | "serie" | "turma" | "turno" | "periodo" | "page" | "evaluation_ids" | "evaluation_id"> = []
+    clearKeys: Array<
+      | "estado"
+      | "municipio"
+      | "escola"
+      | "serie"
+      | "turma"
+      | "turno"
+      | "periodo"
+      | "page"
+      | "evaluation_ids"
+      | "evaluation_id"
+      | "answer_sheet_ids"
+      | "answer_sheet_id"
+    > = []
   ) => {
     const next = new URLSearchParams(searchParams);
     Object.entries(updates).forEach(([k, v]) => {
@@ -106,10 +158,18 @@ export default function RankingGeral() {
     setSearchParams(next, { replace: true });
   };
 
-  const setSelectedEvaluationIds = (ids: string[]) => {
+  const setSelectedInstrumentIds = (ids: string[]) => {
     const unique = Array.from(new Set(ids.map((id) => id.trim()).filter(Boolean)));
     const next = new URLSearchParams(searchParams);
-    if (unique.length === 0) {
+    if (isCartao) {
+      if (unique.length === 0) {
+        next.delete("answer_sheet_ids");
+        next.delete("answer_sheet_id");
+      } else {
+        next.set("answer_sheet_ids", unique.join(","));
+        next.set("answer_sheet_id", unique[0]);
+      }
+    } else if (unique.length === 0) {
       next.delete("evaluation_ids");
       next.delete("evaluation_id");
     } else {
@@ -238,28 +298,29 @@ export default function RankingGeral() {
 
   useEffect(() => {
     if (!filters.estado || !filters.municipio) {
-      setEvaluationItems([]);
+      setInstrumentItems([]);
       return;
     }
     let cancelled = false;
-    setLoadingFilters((s) => ({ ...s, avaliacao: true }));
+    setLoadingFilters((s) => ({ ...s, instrumento: true }));
     EvaluationResultsApiService.getFilterEvaluations({
       estado: filters.estado,
       municipio: filters.municipio,
       ...(filters.escola ? { escola: filters.escola } : {}),
+      ...(isCartao ? { report_entity_type: REPORT_ENTITY_TYPE_ANSWER_SHEET } : {}),
       ...(filters.periodo ? { periodo: filters.periodo } : {}),
     })
       .then((list) => {
         if (cancelled) return;
-        setEvaluationItems((list || []).map((item) => ({ id: item.id, label: item.titulo || item.id })));
+        setInstrumentItems((list || []).map((item) => ({ id: item.id, label: item.titulo || item.id })));
       })
       .finally(() => {
-        if (!cancelled) setLoadingFilters((s) => ({ ...s, avaliacao: false }));
+        if (!cancelled) setLoadingFilters((s) => ({ ...s, instrumento: false }));
       });
     return () => {
       cancelled = true;
     };
-  }, [filters.estado, filters.municipio, filters.escola, filters.periodo]);
+  }, [filters.estado, filters.municipio, filters.escola, filters.periodo, isCartao]);
 
   const turmaNomeFromFilter = useMemo(() => {
     if (!filters.turma) return "";
@@ -267,34 +328,43 @@ export default function RankingGeral() {
   }, [filters.turma, turmas]);
 
   const requestFilters = useMemo<ClassPeerRankingFilters | null>(() => {
-    if (selectedEvaluationIds.length === 0 || !filters.municipio) return null;
+    if (selectedInstrumentIds.length === 0 || !filters.municipio) return null;
     const scope = filters.escola ? "escola" : "municipio";
     if (scope === "escola" && !filters.escola) return null;
     return {
       scope,
-      evaluation_id: selectedEvaluationIds[0],
-      evaluation_ids: selectedEvaluationIds,
       municipio: filters.municipio,
+      ...(isCartao
+        ? {
+            answer_sheet_id: selectedInstrumentIds[0],
+            answer_sheet_ids: selectedInstrumentIds,
+          }
+        : {
+            evaluation_id: selectedInstrumentIds[0],
+            evaluation_ids: selectedInstrumentIds,
+          }),
       ...(filters.escola ? { escola: filters.escola } : {}),
       ...(filters.serie ? { serie: filters.serie } : {}),
       ...(turmaNomeFromFilter ? { turma_nome: turmaNomeFromFilter } : {}),
       ...(turnoFilter ? { turno: turnoFilter } : {}),
-      alunos: selectedAlunos,
+      ...(!isCartao ? { alunos: selectedAlunos } : {}),
     };
   }, [
-    selectedEvaluationIds,
+    selectedInstrumentIds,
     filters.municipio,
     filters.escola,
     filters.serie,
     turmaNomeFromFilter,
     turnoFilter,
     selectedAlunos,
+    isCartao,
   ]);
 
   const rankingQuery = useQuery({
     queryKey: [
       "ranking",
       "geral",
+      flow,
       requestFilters?.scope,
       requestFilters?.municipio,
       requestFilters?.escola,
@@ -302,7 +372,7 @@ export default function RankingGeral() {
       requestFilters?.turma_nome,
       requestFilters?.turno,
       requestFilters?.alunos,
-      (requestFilters?.evaluation_ids || [requestFilters?.evaluation_id]).filter(Boolean).join(","),
+      selectedInstrumentIds.join(","),
       page,
     ],
     queryFn: () =>
@@ -326,6 +396,8 @@ export default function RankingGeral() {
   const totalStudents = Number(
     rankingQuery.data?.pagination?.total ?? rankingQuery.data?.totals?.students_count ?? 0
   );
+  const instrumentPlural = isCartao ? "cartões-resposta" : "avaliações";
+  const instrumentSingular = isCartao ? "cartão-resposta" : "avaliação";
 
   const setPage = (nextPage: number) => {
     setFilters(nextPage <= 1 ? { page: "" } : { page: String(nextPage) });
@@ -333,6 +405,8 @@ export default function RankingGeral() {
 
   const clearFilters = () => {
     const next = new URLSearchParams();
+    const aba = searchParams.get("aba");
+    if (aba) next.set("aba", aba);
     setSearchParams(next, { replace: true });
   };
 
@@ -340,15 +414,15 @@ export default function RankingGeral() {
     if (!requestFilters) {
       toast({
         title: "Filtros obrigatórios",
-        description: "Selecione município e ao menos uma avaliação para exportar.",
+        description: `Selecione município e ao menos um ${instrumentSingular} para exportar.`,
         variant: "destructive",
       });
       return;
     }
     try {
       setExporting(true);
-      const entityTitle = selectedEvaluationIds
-        .map((id) => evaluationItems.find((item) => item.id === id)?.label || id)
+      const entityTitle = selectedInstrumentIds
+        .map((id) => instrumentItems.find((item) => item.id === id)?.label || id)
         .join(" · ");
       const data = await RankingApiService.getAllConsolidatedGeneralRanking(requestFilters);
       await generateConsolidatedGeneralRankingPdf({
@@ -366,6 +440,7 @@ export default function RankingGeral() {
         },
         cityId: filters.municipio || null,
         fileNameBase: "ranking-geral",
+        instrumentoCardLabel: isCartao ? "CARTÃO-RESPOSTA" : "AVALIAÇÃO",
       });
       toast({
         title: "PDF gerado",
@@ -382,29 +457,42 @@ export default function RankingGeral() {
     }
   };
 
+  const studentsBadge = (
+    <Badge variant="outline" className="gap-1.5">
+      {rankingInitialLoading ? (
+        <>
+          <Loader2 className="h-3 w-3 animate-spin" aria-hidden />
+          Carregando...
+        </>
+      ) : (
+        `${totalStudents} aluno${totalStudents === 1 ? "" : "s"}`
+      )}
+    </Badge>
+  );
+
   return (
-    <div className="w-full min-w-0 space-y-6 pb-8">
-      <header className="space-y-2">
+    <div className={hidePageHeading ? "w-full min-w-0 space-y-6" : "w-full min-w-0 space-y-6 pb-8"}>
+      {!hidePageHeading ? (
+        <header className="space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight flex flex-wrap items-center gap-2 sm:gap-3">
+              <Medal className="w-7 h-7 sm:w-8 sm:h-8 text-primary shrink-0" aria-hidden />
+              Ranking Geral
+            </h1>
+            {studentsBadge}
+          </div>
+          <p className="text-sm text-muted-foreground">
+            Listagem única de alunos das {instrumentPlural} selecionadas, sem separação por série ou turma.
+          </p>
+        </header>
+      ) : (
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight flex flex-wrap items-center gap-2 sm:gap-3">
-            <Medal className="w-7 h-7 sm:w-8 sm:h-8 text-primary shrink-0" aria-hidden />
-            Ranking Geral
-          </h1>
-          <Badge variant="outline" className="gap-1.5">
-            {rankingInitialLoading ? (
-              <>
-                <Loader2 className="h-3 w-3 animate-spin" aria-hidden />
-                Carregando...
-              </>
-            ) : (
-              `${totalStudents} aluno${totalStudents === 1 ? "" : "s"}`
-            )}
-          </Badge>
+          <p className="text-sm text-muted-foreground">
+            Listagem única de alunos das {instrumentPlural} selecionadas, sem separação por série ou turma.
+          </p>
+          {studentsBadge}
         </div>
-        <p className="text-sm text-muted-foreground">
-          Listagem única de alunos das avaliações selecionadas, sem separação por série ou turma.
-        </p>
-      </header>
+      )}
 
       <Card>
         <CardHeader className="pb-3">
@@ -429,7 +517,7 @@ export default function RankingGeral() {
               onValueChange={(value) =>
                 setFilters(
                   { estado: value === "all" ? "" : value },
-                  ["municipio", "escola", "serie", "turma", "evaluation_id", "evaluation_ids", "page"]
+                  ["municipio", "escola", "serie", "turma", ...INSTRUMENT_CLEAR_KEYS]
                 )
               }
             >
@@ -454,7 +542,7 @@ export default function RankingGeral() {
               onValueChange={(value) =>
                 setFilters(
                   { municipio: value === "all" ? "" : value },
-                  ["escola", "serie", "turma", "evaluation_id", "evaluation_ids", "page"]
+                  ["escola", "serie", "turma", ...INSTRUMENT_CLEAR_KEYS]
                 )
               }
               disabled={!filters.estado || loadingFilters.municipios}
@@ -482,28 +570,36 @@ export default function RankingGeral() {
               onChange={(next) =>
                 setFilters(
                   { periodo: next === "all" ? "" : next },
-                  ["evaluation_id", "evaluation_ids", "page"]
+                  [...INSTRUMENT_CLEAR_KEYS]
                 )
               }
               disabled={!filters.municipio}
             />
           </div>
 
-          <AlunosFiltroSelect value={selectedAlunos} onChange={setSelectedAlunos} />
+          {!isCartao ? (
+            <AlunosFiltroSelect value={selectedAlunos} onChange={setSelectedAlunos} />
+          ) : null}
 
           <RelatorioConsolidadoItensPicker
-            label="Avaliações"
-            items={evaluationItems.map((item) => ({ id: item.id, titulo: item.label }))}
-            selected={selectedEvaluationIds}
-            onChange={setSelectedEvaluationIds}
+            label={isCartao ? "Cartões resposta" : "Avaliações"}
+            items={instrumentItems.map((item) => ({ id: item.id, titulo: item.label }))}
+            selected={selectedInstrumentIds}
+            onChange={setSelectedInstrumentIds}
             disabled={!filters.municipio}
-            loading={loadingFilters.avaliacao}
+            loading={loadingFilters.instrumento}
             placeholder={
-              loadingFilters.avaliacao ? "Carregando avaliações..." : "Selecione uma ou mais avaliações"
+              loadingFilters.instrumento
+                ? isCartao
+                  ? "Carregando cartões..."
+                  : "Carregando avaliações..."
+                : isCartao
+                  ? "Selecione um ou mais cartões-resposta"
+                  : "Selecione uma ou mais avaliações"
             }
-            modalTitle="Selecionar avaliações"
-            entityLabel="avaliações"
-            emptyMessage="Nenhuma avaliação encontrada."
+            modalTitle={isCartao ? "Selecionar cartões-resposta" : "Selecionar avaliações"}
+            entityLabel={isCartao ? "cartões" : "avaliações"}
+            emptyMessage={isCartao ? "Nenhum cartão encontrado." : "Nenhuma avaliação encontrada."}
           />
 
           <div className="space-y-1.5">
@@ -624,7 +720,7 @@ export default function RankingGeral() {
       {!requestFilters ? (
         <Card>
           <CardContent className="py-10 text-center text-sm text-muted-foreground">
-            Selecione o município e ao menos uma avaliação para ver o ranking geral.
+            Selecione o município e ao menos um {instrumentSingular} para ver o ranking geral.
           </CardContent>
         </Card>
       ) : (

@@ -778,6 +778,9 @@ export default function RankingHub({
     const next = new URLSearchParams(searchParams);
     next.delete("tipo");
     next.delete("peer_page");
+    if (!next.get("aba")) {
+      next.set("aba", rankingEntityTab);
+    }
     const qs = next.toString();
     return <Navigate to={`/app/relatorios/ranking-geral${qs ? `?${qs}` : ""}`} replace />;
   }

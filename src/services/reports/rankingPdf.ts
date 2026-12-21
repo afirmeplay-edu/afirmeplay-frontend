@@ -2183,6 +2183,7 @@ export async function generateConsolidatedGeneralRankingPdf(opts: {
   filterLabels?: ClassPeerRankingPdfFilterLabels;
   fileNameBase?: string;
   cityId?: string | null;
+  instrumentoCardLabel?: string;
 }): Promise<void> {
   const { data } = opts;
   const labels = opts.filterLabels || {};
@@ -2198,7 +2199,7 @@ export async function generateConsolidatedGeneralRankingPdf(opts: {
 
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
   const cardLines: Array<{ label: string; value: string }> = [
-    { label: 'AVALIAÇÃO', value: avaliacaoLabel },
+    { label: String(opts.instrumentoCardLabel || 'AVALIAÇÃO'), value: avaliacaoLabel },
     { label: 'TIPO', value: 'Ranking geral consolidado' },
     { label: 'ESCOPO', value: String(data.scope || 'municipio') },
     { label: 'ESTADO', value: estadoLabel },
