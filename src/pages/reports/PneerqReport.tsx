@@ -188,7 +188,6 @@ export default function PneerqReport() {
       selectedState !== 'all' &&
       selectedMunicipality !== 'all' &&
       selectedForm &&
-      selectedForm !== 'all' &&
       selectedAvaliacao &&
       selectedAvaliacao !== 'all'
     ) {
@@ -199,8 +198,12 @@ export default function PneerqReport() {
       InseAvaliacaoFiltersApiService.getFilterOptions({
         estado: selectedState,
         municipio: selectedMunicipality,
-        formulario: selectedForm,
-        customName: forms.find((form) => form.id === selectedForm)?.customName,
+        ...(selectedForm !== 'all'
+          ? {
+              formulario: selectedForm,
+              customName: forms.find((form) => form.id === selectedForm)?.customName,
+            }
+          : {}),
         avaliacao: selectedAvaliacao,
       })
         .then((options) => {
@@ -224,7 +227,6 @@ export default function PneerqReport() {
       selectedState !== 'all' &&
       selectedMunicipality !== 'all' &&
       selectedForm &&
-      selectedForm !== 'all' &&
       selectedAvaliacao &&
       selectedAvaliacao !== 'all' &&
       selectedSchools.length > 0
@@ -237,8 +239,12 @@ export default function PneerqReport() {
           InseAvaliacaoFiltersApiService.getFilterOptions({
             estado: selectedState,
             municipio: selectedMunicipality,
-            formulario: selectedForm,
-            customName: forms.find((form) => form.id === selectedForm)?.customName,
+            ...(selectedForm !== 'all'
+              ? {
+                  formulario: selectedForm,
+                  customName: forms.find((form) => form.id === selectedForm)?.customName,
+                }
+              : {}),
             avaliacao: selectedAvaliacao,
             escola: schoolId,
           })
@@ -269,7 +275,6 @@ export default function PneerqReport() {
       selectedState !== 'all' &&
       selectedMunicipality !== 'all' &&
       selectedForm &&
-      selectedForm !== 'all' &&
       selectedAvaliacao &&
       selectedAvaliacao !== 'all' &&
       selectedSchools.length > 0 &&
@@ -285,8 +290,12 @@ export default function PneerqReport() {
             InseAvaliacaoFiltersApiService.getFilterOptions({
               estado: selectedState,
               municipio: selectedMunicipality,
-              formulario: selectedForm,
-              customName: forms.find((form) => form.id === selectedForm)?.customName,
+              ...(selectedForm !== 'all'
+                ? {
+                    formulario: selectedForm,
+                    customName: forms.find((form) => form.id === selectedForm)?.customName,
+                  }
+                : {}),
               avaliacao: selectedAvaliacao,
               escola: schoolId,
               serie: gradeId,
@@ -331,11 +340,12 @@ export default function PneerqReport() {
   const hasMinimumFilters =
     selectedState !== 'all' &&
     selectedMunicipality !== 'all' &&
-    selectedForm &&
-    selectedForm !== 'all' &&
+    Boolean(selectedForm) &&
     selectedAvaliacao &&
     selectedAvaliacao !== 'all' &&
     selectedSchools.length > 0;
+
+  const useAggregatedReport = reportMode === 'aggregated' || selectedForm === 'all';
 
   const fetchReport = useCallback(async () => {
     if (!hasMinimumFilters) return;
@@ -358,9 +368,9 @@ export default function PneerqReport() {
     };
 
     const getter = () =>
-      reportMode === 'form'
-        ? fetchPneerqByForm(selectedForm, req)
-        : fetchPneerqAggregated(req);
+      useAggregatedReport
+        ? fetchPneerqAggregated(req)
+        : fetchPneerqByForm(selectedForm, req);
 
     setIsLoadingReport(true);
     setIsPolling(false);
@@ -388,10 +398,10 @@ export default function PneerqReport() {
         if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
 
         if (res.status === 200 && !isPneerqProcessingPayload(res.data)) {
-          if (reportMode === 'form') {
-            setFormPayload(res.data as PneerqFormResultBody);
-          } else {
+          if (useAggregatedReport) {
             setAggregatedPayload(res.data as PneerqAggregatedResultBody);
+          } else {
+            setFormPayload(res.data as PneerqFormResultBody);
           }
           return;
         }
@@ -437,6 +447,7 @@ export default function PneerqReport() {
     selectedClasses,
     requestConfigForCity,
     reportMode,
+    useAggregatedReport,
     toast,
   ]);
 
@@ -453,21 +464,23 @@ export default function PneerqReport() {
     };
   }, [hasMinimumFilters, fetchReport]);
 
+  const payloadMode: ReportMode = useAggregatedReport ? 'aggregated' : 'form';
+
   const activePayload =
-    reportMode === 'form' ? formPayload : aggregatedPayload;
+    payloadMode === 'form' ? formPayload : aggregatedPayload;
 
   const eixos = useMemo(
-    () => getPneerqEixos(reportMode, activePayload),
-    [reportMode, activePayload]
+    () => getPneerqEixos(payloadMode, activePayload),
+    [payloadMode, activePayload]
   );
 
   const dashboard = useMemo(
-    () => getPneerqDashboard(reportMode, activePayload),
-    [reportMode, activePayload]
+    () => getPneerqDashboard(payloadMode, activePayload),
+    [payloadMode, activePayload]
   );
 
   const totalRespostas =
-    reportMode === 'form'
+    payloadMode === 'form'
       ? formPayload?.totalRespostas
       : aggregatedPayload?.totalRespostas;
 
@@ -589,6 +602,7 @@ export default function PneerqReport() {
                   />
                 </SelectTrigger>
                 <SelectContent>
+                  <SelectItem value="all">Todos (agregado)</SelectItem>
                   {forms.map((f) => (
                     <SelectItem key={f.id} value={f.id}>
                       {f.customName || f.name}
@@ -903,7 +917,7 @@ export default function PneerqReport() {
             </CardContent>
           </Card>
 
-          {reportMode === 'aggregated' &&
+          {useAggregatedReport &&
             aggregatedPayload?.formularios &&
             aggregatedPayload.formularios.length > 0 && (
               <Card>
