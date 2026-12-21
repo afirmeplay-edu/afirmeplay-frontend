@@ -49,6 +49,8 @@ import { formatDecimal1PtBr, formatPercent1PtBr } from "@/utils/numberFormat";
 import { isDisciplinaGeralAggregateKey } from "@/utils/reports/presentation19/presentation19MunicipalMedia";
 import { UI_MSG } from "@/constants/uiMessages";
 import { useReportHierarchyFilters } from "@/hooks/useReportHierarchyFilters";
+import { SchoolYearSelect } from "@/components/filters/SchoolYearSelect";
+import { useSchoolYear } from "@/hooks/useSchoolYear";
 
 /** Totais oficiais do backend — sem somar por_escola/por_turma no client. */
 function nivelTotalFromApi(
@@ -193,6 +195,7 @@ export default function AnaliseAvaliacoes({
   const [selectedEvaluation, setSelectedEvaluation] = useState<string>('all');
   const [selectedPeriod, setSelectedPeriod] = useState<string>('all');
   const [selectedAlunos, setSelectedAlunos] = useState<ResultadosAlunosFiltro>(RESULTADOS_ALUNOS_FILTRO_PADRAO);
+  const [schoolYear] = useSchoolYear();
 
   // Estados para hierarquia do usuário
   const [userHierarchyContext, setUserHierarchyContext] = useState<UserHierarchyContext | null>(null);
@@ -577,7 +580,7 @@ export default function AnaliseAvaliacoes({
     };
 
     loadData();
-  }, [allRequiredFiltersSelected, selectedState, selectedMunicipality, selectedSchool, selectedEvaluation, selectedPeriod, selectedAlunos, reportAnswerSheet, adminCityIdQuery, toast]);
+  }, [allRequiredFiltersSelected, selectedState, selectedMunicipality, selectedSchool, selectedEvaluation, selectedPeriod, selectedAlunos, reportAnswerSheet, adminCityIdQuery, toast, schoolYear]);
 
   if (isLoading) {
     return (
@@ -628,6 +631,7 @@ export default function AnaliseAvaliacoes({
         </CardHeader>
         <CardContent className="space-y-4 overflow-visible">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <SchoolYearSelect disabled={isLoadingFilters} />
             <div className="space-y-2">
               <label className="text-sm font-medium flex items-center gap-2">
                 Estado

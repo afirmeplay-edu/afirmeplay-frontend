@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
@@ -38,6 +38,9 @@ import {
   type UserHierarchyContext,
 } from '@/utils/userHierarchy';
 import { cn } from '@/lib/utils';
+import { SchoolYearSelect } from '@/components/filters/SchoolYearSelect';
+import { useSchoolYear } from '@/hooks/useSchoolYear';
+import { formatCycleTitle } from '@/lib/applicationCycle';
 import {
   getHabilidadeGabaritoApiErrorMessage,
   HabilidadeGabaritoApiService,
@@ -128,6 +131,7 @@ export default function RelatorioHabilidadeGabarito({
   const navigate = useNavigate();
   const { toast } = useToast();
   const { user } = useAuth();
+  const [schoolYear] = useSchoolYear();
 
   const isCartao = flow === 'cartao';
   const instrumentPlural = isCartao ? 'cartões-resposta' : 'avaliações';
@@ -170,6 +174,18 @@ export default function RelatorioHabilidadeGabarito({
   const lockedSchoolId = roleRequiresSpecificSchool ? userHierarchyContext?.school?.id : undefined;
 
   const avaliacoesKey = selectedAvaliacoes.join(',');
+
+  const habilidadeYearResetRef = useRef(false);
+  useEffect(() => {
+    if (!habilidadeYearResetRef.current) {
+      habilidadeYearResetRef.current = true;
+      return;
+    }
+    setSelectedAvaliacoes([]);
+    setSelectedSerie('all');
+    setSelectedTurma('all');
+    setReport(null);
+  }, [schoolYear]);
 
   useEffect(() => {
     if (user && !['admin', 'professor', 'diretor', 'coordenador', 'tecadm'].includes(user.role)) {
@@ -239,7 +255,7 @@ export default function RelatorioHabilidadeGabarito({
     return () => {
       cancelled = true;
     };
-  }, [reportEntityType]);
+  }, [reportEntityType, schoolYear]);
 
   useEffect(() => {
     if (selectedEstado === 'all') {
@@ -264,7 +280,7 @@ export default function RelatorioHabilidadeGabarito({
     return () => {
       cancelled = true;
     };
-  }, [selectedEstado, reportEntityType]);
+  }, [selectedEstado, reportEntityType, schoolYear]);
 
   useEffect(() => {
     if (selectedEstado === 'all' || selectedMunicipio === 'all') {
@@ -283,7 +299,7 @@ export default function RelatorioHabilidadeGabarito({
         setAvaliacoesOpcoes(
           (data.avaliacoes ?? []).map((item) => ({
             id: item.id,
-            titulo: item.titulo,
+            titulo: formatCycleTitle(item.titulo, schoolYear),
             disciplinas: item.disciplinas,
           }))
         );
@@ -297,7 +313,7 @@ export default function RelatorioHabilidadeGabarito({
     return () => {
       cancelled = true;
     };
-  }, [selectedEstado, selectedMunicipio, reportEntityType]);
+  }, [selectedEstado, selectedMunicipio, reportEntityType, schoolYear]);
 
   useEffect(() => {
     if (selectedEstado === 'all' || selectedMunicipio === 'all' || selectedAvaliacoes.length === 0) {
@@ -340,6 +356,7 @@ export default function RelatorioHabilidadeGabarito({
     selectedAvaliacoes,
     reportEntityType,
     lockedSchoolId,
+    schoolYear,
   ]);
 
   useEffect(() => {
@@ -380,6 +397,7 @@ export default function RelatorioHabilidadeGabarito({
     selectedAvaliacoes,
     selectedEscola,
     reportEntityType,
+    schoolYear,
   ]);
 
   useEffect(() => {
@@ -427,6 +445,7 @@ export default function RelatorioHabilidadeGabarito({
     selectedEscola,
     selectedSerie,
     reportEntityType,
+    schoolYear,
   ]);
 
   const handleEstadoChange = useCallback(
@@ -717,6 +736,7 @@ export default function RelatorioHabilidadeGabarito({
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <SchoolYearSelect />
             <div className="space-y-2">
               <label className="text-sm font-medium">Estado</label>
               <Select

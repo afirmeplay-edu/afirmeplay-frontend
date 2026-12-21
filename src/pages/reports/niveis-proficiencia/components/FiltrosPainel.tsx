@@ -12,6 +12,7 @@ import {
   EvaluationInstrumentPicker,
   ResultsPeriodMonthYearPicker,
 } from '@/components/filters';
+import { SchoolYearSelect } from '@/components/filters/SchoolYearSelect';
 import { REPORT_ENTITY_TYPE_ANSWER_SHEET } from '@/services/evaluation/evaluationResultsApi';
 import {
   isResultadosAlunosFiltro,
@@ -108,6 +109,7 @@ export function FiltrosPainel(props: FiltrosPainelProps) {
         />
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          <SchoolYearSelect disabled={props.loadingFilters} />
           <div>
             <FieldLabel>Estado</FieldLabel>
             <Select value={props.estado} onValueChange={props.onEstadoChange}>

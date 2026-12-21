@@ -33,6 +33,9 @@ import { ptBR } from "date-fns/locale";
 import { Calendar } from "@/components/ui/calendar";
 import { EvaluationResultsApiService } from "@/services/evaluation/evaluationResultsApi";
 import { EvaluationInstrumentPicker } from "@/components/filters";
+import { SchoolYearSelect } from "@/components/filters/SchoolYearSelect";
+import { formatCycleTitle } from "@/lib/applicationCycle";
+import { useSchoolYear } from "@/hooks/useSchoolYear";
 import {
   appendAvaliacaoQuery,
   hasEvaluationSelection,
@@ -396,6 +399,7 @@ interface ResultsFilterOptionsResponse {
     title?: string;
     type?: string;
     tipo?: string;
+    year?: number;
   }>;
   escolas?: Array<{ id: string; nome?: string; name?: string }>;
   series?: Array<{ id: string; nome?: string; name?: string }>;
@@ -460,7 +464,7 @@ function resultsFilterEvaluationsForDropdown(
     })
     .map((e) => ({
       id: e.id,
-      titulo: e.titulo ?? e.title ?? "Sem título",
+      titulo: formatCycleTitle(e.titulo ?? e.title ?? "Sem título", e.year),
     }));
 }
 
@@ -625,6 +629,7 @@ export default function Results({ hidePageHeading = false }: ResultsProps = {}) 
   const [selectedGrade, setSelectedGrade] = useState<string>('all');
   const [selectedClass, setSelectedClass] = useState<string>('all');
   const [selectedAlunos, setSelectedAlunos] = useState<string>(RESULTADOS_ALUNOS_FILTRO_PADRAO);
+  const [schoolYear] = useSchoolYear();
 
   const normalizedSelectedPeriod = useMemo(
     () => (selectedPeriod === 'all' ? 'all' : normalizeResultsPeriodYm(selectedPeriod)),
@@ -1107,7 +1112,7 @@ export default function Results({ hidePageHeading = false }: ResultsProps = {}) 
     };
 
     loadEvaluations();
-  }, [selectedMunicipality, selectedState, resetAfterEvaluation, periodoApi, toastFilterOptionsError]);
+  }, [selectedMunicipality, selectedState, resetAfterEvaluation, periodoApi, toastFilterOptionsError, schoolYear]);
 
   // Carregar escolas quando avaliação for selecionada
   useEffect(() => {
@@ -1151,7 +1156,7 @@ export default function Results({ hidePageHeading = false }: ResultsProps = {}) 
     };
 
     loadSchools();
-  }, [selectedEvaluation, selectedState, selectedMunicipality, selectedAreaType, resetAfterSchool, periodoApi, toastFilterOptionsError]);
+  }, [selectedEvaluation, selectedState, selectedMunicipality, selectedAreaType, resetAfterSchool, periodoApi, toastFilterOptionsError, schoolYear]);
 
   // Carregar séries quando escola for selecionada
   useEffect(() => {
@@ -1193,7 +1198,7 @@ export default function Results({ hidePageHeading = false }: ResultsProps = {}) 
     };
 
     loadGrades();
-  }, [selectedSchool, selectedState, selectedMunicipality, selectedEvaluation, resetAfterGrade, periodoApi, toastFilterOptionsError]);
+  }, [selectedSchool, selectedState, selectedMunicipality, selectedEvaluation, resetAfterGrade, periodoApi, toastFilterOptionsError, schoolYear]);
 
   // Carregar turmas quando série for selecionada
   useEffect(() => {
@@ -1237,7 +1242,7 @@ export default function Results({ hidePageHeading = false }: ResultsProps = {}) 
     };
 
     loadClasses();
-  }, [selectedGrade, selectedState, selectedMunicipality, selectedEvaluation, selectedSchool, periodoApi, toastFilterOptionsError]);
+  }, [selectedGrade, selectedState, selectedMunicipality, selectedEvaluation, selectedSchool, periodoApi, toastFilterOptionsError, schoolYear]);
 
   // ✅ NOVO: Refs para debounce
   const loadAllDataTimeoutRef = useRef<NodeJS.Timeout | null>(null);
@@ -1386,7 +1391,8 @@ export default function Results({ hidePageHeading = false }: ResultsProps = {}) 
     toast,
     currentPage,
     perPage,
-    toastFilterOptionsError
+    toastFilterOptionsError,
+    schoolYear,
   ]);
 
   // Usuários com restrição: obrigatório selecionar Escola. Admin e tecadmin usam o mesmo fluxo (Estado, Município, Avaliação).
@@ -1482,7 +1488,7 @@ export default function Results({ hidePageHeading = false }: ResultsProps = {}) 
       loadAllDataAbortRef.current?.abort();
       loadAllDataAbortRef.current = null;
     };
-  }, [loadAllData, selectedState, selectedMunicipality, selectedEvaluation, selectedSchool, selectedPeriod, isRestrictedUser]);
+  }, [loadAllData, selectedState, selectedMunicipality, selectedEvaluation, selectedSchool, selectedPeriod, isRestrictedUser, schoolYear]);
 
   useEffect(() => {
     return () => {
@@ -2454,6 +2460,8 @@ export default function Results({ hidePageHeading = false }: ResultsProps = {}) 
                 </SelectContent>
               </Select>
             </div>
+
+            <SchoolYearSelect disabled={isLoadingFilters} />
 
             {/* Município */}
             <div className="space-y-2">

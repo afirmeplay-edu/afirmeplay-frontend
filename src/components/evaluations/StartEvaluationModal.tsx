@@ -29,6 +29,17 @@ import { api } from "@/lib/api";
 import { convertDateTimeLocalToISO } from "@/utils/date";
 import { Evaluation, Subject, getEvaluationSubjects } from "@/types/evaluation-types";
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Label } from "@/components/ui/label";
+import { currentSchoolYear, schoolYearOptions } from "@/lib/applicationCycle";
+import { ApplicationCycleApiService } from "@/services/applicationCycleApi";
+import type { TestApplicationCycle } from "@/lib/applicationCycle";
+import {
   isNotAvailableToMunicipalityError,
   municipalityAvailabilityErrorMessage,
   NOT_AVAILABLE_TO_MUNICIPALITY_MESSAGE,
@@ -120,7 +131,7 @@ interface EvaluationClass {
 interface StartEvaluationModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onConfirm: (startDateTime: string, endDateTime: string, classIds: string[]) => Promise<void>;
+  onConfirm: (startDateTime: string, endDateTime: string, classIds: string[], year: number) => Promise<void>;
   evaluation: Evaluation | null;
 }
 
@@ -134,6 +145,8 @@ export default function StartEvaluationModal({
   const [isLoadingClasses, setIsLoadingClasses] = useState(false);
   const [evaluationClasses, setEvaluationClasses] = useState<EvaluationClass[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [applyYear, setApplyYear] = useState(() => currentSchoolYear());
+  const [existingCycles, setExistingCycles] = useState<TestApplicationCycle[]>([]);
   const { toast } = useToast();
 
   // Refs para abrir o seletor nativo de data/hora via botão
@@ -162,12 +175,28 @@ export default function StartEvaluationModal({
       });
       setError(null);
       setEvaluationClasses([]);
-      
-      // Buscar turmas que receberão esta avaliação
-      fetchEvaluationClasses();
+      setApplyYear(currentSchoolYear());
+      setExistingCycles([]);
+
+      void ApplicationCycleApiService.listTestApplications(evaluation.id)
+        .then((data) => {
+          const suggested = data.suggested_year || currentSchoolYear();
+          setApplyYear(suggested);
+          setExistingCycles(data.applications ?? []);
+        })
+        .catch(() => {
+          setExistingCycles([]);
+        });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, evaluation]);
+
+  useEffect(() => {
+    if (isOpen && evaluation) {
+      void fetchEvaluationClasses();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, evaluation, applyYear]);
 
   const fetchEvaluationClasses = async () => {
     if (!evaluation) return;
@@ -212,7 +241,7 @@ export default function StartEvaluationModal({
         return;
       }
       
-      const response = await api.get(`/test/${evaluation.id}/classes`);
+      const response = await api.get(`/test/${evaluation.id}/classes`, { params: { ano: applyYear } });
 
       if (response.data && Array.isArray(response.data) && response.data.length > 0) {
         // Mapear dados do backend para o formato esperado pelo componente
@@ -313,7 +342,7 @@ export default function StartEvaluationModal({
 
       // Aplicar para todas as turmas configuradas
       const classIds = evaluationClasses.map(c => c.id);
-      await onConfirm(startDateTimeISO, endDateTimeISO, classIds);
+      await onConfirm(startDateTimeISO, endDateTimeISO, classIds, applyYear);
       
       toast({
         title: SUCCESS_MESSAGES.EVALUATION_APPLIED,
@@ -413,6 +442,31 @@ export default function StartEvaluationModal({
                   </div>
                 </div>
               </div>
+            </div>
+
+            <div className="space-y-2">
+              <Label className="text-sm font-medium">Ano do ciclo</Label>
+              <Select value={String(applyYear)} onValueChange={(value) => setApplyYear(Number(value))}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Selecione o ano" />
+                </SelectTrigger>
+                <SelectContent>
+                  {schoolYearOptions(applyYear).map((year) => (
+                    <SelectItem key={year} value={String(year)}>
+                      {year}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {existingCycles.some((cycle) => cycle.year === applyYear) ? (
+                <p className="text-xs text-muted-foreground">
+                  Já existe um ciclo em {applyYear}. Reaplicar reutiliza esse ano.
+                </p>
+              ) : (
+                <p className="text-xs text-muted-foreground">
+                  A aplicação cria o ciclo de {applyYear}. Outros anos permanecem disponíveis.
+                </p>
+              )}
             </div>
 
             {/* Informações das Turmas */}

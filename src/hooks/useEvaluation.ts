@@ -3,6 +3,7 @@ import { EvaluationApiService, SessionGone410Response } from '@/services/evaluat
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/context/authContext';
 import { TestData, TestSession, StudentAnswer, TestResults, EvaluationState, SubmitTestResponse } from '@/types/evaluation-types';
+import { readStudentApplication, rememberStudentApplication } from '@/lib/applicationCycle';
 
 interface UseEvaluationProps {
     testId: string;
@@ -30,6 +31,8 @@ function processSavedAnswersIntoState(
 }
 
 export function useEvaluation({ testId }: UseEvaluationProps) {
+    const applicationId = readStudentApplication(testId);
+    if (applicationId) rememberStudentApplication(testId, applicationId);
     // Estados principais
     const [evaluationState, setEvaluationState] = useState<EvaluationState>('loading');
     const [testData, setTestData] = useState<TestData | null>(null);
@@ -72,7 +75,7 @@ export function useEvaluation({ testId }: UseEvaluationProps) {
     // ✅ NOVO: Verificar se há sessão ativa (retorna active e sessionId para carregar respostas ao retomar)
     const checkActiveSession = useCallback(async (): Promise<{ active: boolean; sessionId?: string }> => {
         try {
-            const sessionInfo = await EvaluationApiService.getTestSessionInfo(testId);
+            const sessionInfo = await EvaluationApiService.getTestSessionInfo(testId, applicationId);
 
             if (sessionInfo.session_exists && sessionInfo.status === 'em_andamento') {
                 // ✅ NOVO: Validar se a sessão pertence ao teste atual
@@ -199,7 +202,7 @@ export function useEvaluation({ testId }: UseEvaluationProps) {
             const evaluationDuration = testData.duration ?? testData.duration_minutes ?? 60;
 
             // Iniciar nova sessão com a duração da avaliação
-            const sessionData = await EvaluationApiService.startSession(testId, evaluationDuration);
+            const sessionData = await EvaluationApiService.startSession(testId, evaluationDuration, applicationId);
 
             // ✅ NOVO: Validar se a sessão retornada pertence ao teste atual
             if (sessionData.test_id && sessionData.test_id !== testId) {
@@ -223,7 +226,7 @@ export function useEvaluation({ testId }: UseEvaluationProps) {
                 // Tentar novamente após um pequeno delay
                 setTimeout(async () => {
                     try {
-                        const retrySessionData = await EvaluationApiService.startSession(testId);
+                        const retrySessionData = await EvaluationApiService.startSession(testId, 60, applicationId);
                         if (retrySessionData.test_id && retrySessionData.test_id !== testId) {
                             throw new Error('Sessão ainda pertence a outro teste após retry');
                         }
@@ -579,7 +582,7 @@ export function useEvaluation({ testId }: UseEvaluationProps) {
 
         // ✅ NOVO: Validar sessão e sincronizar timer com backend antes de submeter
         try {
-            const sessionInfo = await EvaluationApiService.getTestSessionInfo(testId);
+            const sessionInfo = await EvaluationApiService.getTestSessionInfo(testId, applicationId);
             
             console.log('🔍 Validação de sessão antes de submeter:', {
                 sessionExists: sessionInfo.session_exists,
@@ -735,6 +738,7 @@ export function useEvaluation({ testId }: UseEvaluationProps) {
             results = await EvaluationApiService.submitTest({
                 session_id: session.session_id,
                 test_id: testId, // ✅ Incluir test_id para o backend identificar o tipo
+                application_id: applicationId,
                 answers: answersArray
             });
 
@@ -1094,7 +1098,7 @@ export function useEvaluation({ testId }: UseEvaluationProps) {
                 // Carregar em paralelo: dados da prova + sessão com respostas (uma round-trip a menos ao reabrir)
                 const [data, activeSessionWithAnswers] = await Promise.all([
                     EvaluationApiService.getTestData(testId),
-                    EvaluationApiService.getActiveSessionWithAnswers(testId).catch(() => null)
+                    EvaluationApiService.getActiveSessionWithAnswers(testId, applicationId).catch(() => null)
                 ]);
 
                 if (!isMounted) return;

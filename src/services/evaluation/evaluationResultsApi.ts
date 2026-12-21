@@ -1,5 +1,6 @@
 import { isResultadosAlunosFiltro } from '@/constants/resultadosAlunosFiltro';
 import { api, apiWithRetry, apiWithTimeout } from '@/lib/api';
+import { formatCycleTitle } from '@/lib/applicationCycle';
 import { EvaluationResultsData, StudentProficiency, ResultsFilters, calculateProficiency, RelatorioCompleto } from '@/types/evaluation-results';
 import { normalizeApiList } from '@/utils/normalizeApiList';
 import { normalizeResultsPeriodYm } from '@/utils/resultsPeriod';
@@ -184,6 +185,9 @@ export type FilterEvaluationItem = {
   disciplinas?: string[];
   grade_id?: string;
   grade_nome?: string;
+  year?: number;
+  application_id?: string;
+  test_id?: string;
 };
 
 interface OpcoesProximosFiltros {
@@ -2447,6 +2451,9 @@ export class EvaluationResultsApiService {
     grade_nome?: string;
     grade_name?: string;
     gradeNome?: string;
+    year?: number;
+    application_id?: string;
+    test_id?: string;
   }): FilterEvaluationItem | null {
     const id = String(evaluation.id ?? evaluation.gabarito_id ?? "").trim();
     if (!id) return null;
@@ -2463,11 +2470,14 @@ export class EvaluationResultsApiService {
     ).trim();
     return {
       id,
-      titulo: titulo || "Sem título",
+      titulo: formatCycleTitle(titulo || "Sem título", evaluation.year),
       disciplina,
       disciplinas: disciplinas.length > 0 ? disciplinas : disciplina ? [disciplina] : undefined,
       grade_id,
       grade_nome,
+      year: evaluation.year,
+      application_id: evaluation.application_id,
+      test_id: evaluation.test_id,
     };
   }
 
