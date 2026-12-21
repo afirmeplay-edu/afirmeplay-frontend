@@ -462,8 +462,21 @@ export class RankingApiService {
           .filter(Boolean)
       )
     );
-    if (evaluationIds.length === 0) {
-      throw new Error("Selecione ao menos uma avaliação para consultar o ranking geral.");
+    const answerSheetIds = Array.from(
+      new Set(
+        (filters.answer_sheet_ids?.length
+          ? filters.answer_sheet_ids
+          : [filters.answer_sheet_id]
+        )
+          .map((id) => String(id || "").trim())
+          .filter(Boolean)
+      )
+    );
+    if (evaluationIds.length === 0 && answerSheetIds.length === 0) {
+      throw new Error("Selecione ao menos uma avaliação ou cartão-resposta para consultar o ranking geral.");
+    }
+    if (evaluationIds.length > 0 && answerSheetIds.length > 0) {
+      throw new Error("Selecione apenas avaliações ou apenas cartões-resposta para consultar o ranking geral.");
     }
     if (scope === "municipio" && !String(filters.municipio || "").trim()) {
       throw new Error("Selecione o município para consultar o ranking geral.");
@@ -474,11 +487,16 @@ export class RankingApiService {
 
     const params: Record<string, string | number> = {
       scope,
-      evaluation_id: evaluationIds[0],
-      evaluation_ids: evaluationIds.join(","),
       page,
       per_page: perPage,
     };
+    if (answerSheetIds.length > 0) {
+      params.answer_sheet_id = answerSheetIds[0];
+      params.answer_sheet_ids = answerSheetIds.join(",");
+    } else {
+      params.evaluation_id = evaluationIds[0];
+      params.evaluation_ids = evaluationIds.join(",");
+    }
 
     const optionalKeys: Array<keyof ClassPeerRankingFilters> = [
       "municipio",
@@ -571,8 +589,10 @@ export type ClassPeerScope = "municipio" | "escola";
 
 export interface ClassPeerRankingFilters {
   scope: ClassPeerScope;
-  evaluation_id: string;
+  evaluation_id?: string;
   evaluation_ids?: string[];
+  answer_sheet_id?: string;
+  answer_sheet_ids?: string[];
   municipio?: string;
   escola?: string;
   serie?: string;
