@@ -1468,6 +1468,7 @@ export default function AnswerSheetResults({ hidePageHeading = false }: AnswerSh
         </CardHeader>
         <CardContent className="overflow-visible">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-4 w-full min-w-0">
+            <SchoolYearSelect disabled={isLoadingFilters} />
             <div className="space-y-2">
               <label className="text-sm font-medium">Estado</label>
               <Select value={estado} onValueChange={setEstadoAndReset} disabled={isLoadingFilters}>
@@ -1484,7 +1485,6 @@ export default function AnswerSheetResults({ hidePageHeading = false }: AnswerSh
                 </SelectContent>
               </Select>
             </div>
-            <SchoolYearSelect disabled={isLoadingFilters} />
             <div className="space-y-2">
               <label className="text-sm font-medium">Município</label>
               <Select value={municipio} onValueChange={setMunicipioAndReset} disabled={isLoadingFilters || estado === 'all'}>
@@ -1760,7 +1760,7 @@ export default function AnswerSheetResults({ hidePageHeading = false }: AnswerSh
             />
             <div className="mt-4 p-3 rounded-lg bg-muted/50 border border-border col-span-full">
               <p className="text-sm text-muted-foreground">
-                <strong>Ordem dos filtros:</strong> Estado → Ano letivo → Município → Período (opcional) → Cartão resposta → Escola → Série → Turma → Alunos
+                <strong>Ordem dos filtros:</strong> Ano letivo → Estado → Município → Período (opcional) → Cartão resposta → Escola → Série → Turma → Alunos
               </p>
             </div>
           </div>

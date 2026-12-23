@@ -1,4 +1,5 @@
 import { api } from '@/lib/api';
+import { getSelectedSchoolYear } from '@/lib/applicationCycle';
 import { REPORT_ENTITY_TYPE_ANSWER_SHEET } from '@/services/evaluation/evaluationResultsApi';
 import { getClassShiftLabel, hasClassShift } from '@/lib/classShift';
 import { normalizeBoletimAlunoBoletins } from '@/utils/reports/boletimAlunoHelpers';
@@ -46,6 +47,7 @@ function buildQuery(params: BoletimAlunoOpcoesFiltrosParams | BoletimAlunoResumo
   if ('q' in params) setOptionalParam(q, 'q', params.q);
   if (params.page != null) q.set('page', String(params.page));
   if (params.per_page != null) q.set('per_page', String(params.per_page));
+  q.set('ano', String(getSelectedSchoolYear()));
   const s = q.toString();
   return s ? `?${s}` : '';
 }

@@ -1,4 +1,5 @@
 import { api } from '@/lib/api';
+import { getSelectedSchoolYear } from '@/lib/applicationCycle';
 
 /** Resposta bruta da API GET /forms/results/inse-avaliacao/filter-options */
 interface RawInseAvaliacaoFilterOptionsResponse {
@@ -110,6 +111,7 @@ export class InseAvaliacaoFiltersApiService {
         queryParams.append('serie_filtro', params.serie_filtro);
       }
       if (params.nome?.trim()) queryParams.append('nome', params.nome.trim());
+      queryParams.append('ano', String(getSelectedSchoolYear()));
 
       const url = `/forms/results/inse-avaliacao/filter-options${queryParams.toString() ? `?${queryParams.toString()}` : ''}`;
       const requestConfig =

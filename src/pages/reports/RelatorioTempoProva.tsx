@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
@@ -49,6 +49,8 @@ import { RelatorioConsolidadoItensPicker } from '@/components/reports/relatorio-
 import type { RelatorioConsolidadoItemOption } from '@/components/reports/relatorio-geral/RelatorioConsolidadoItensModal';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/context/authContext';
+import { SchoolYearSelect } from '@/components/filters/SchoolYearSelect';
+import { useSchoolYear } from '@/hooks/useSchoolYear';
 import {
   getUserHierarchyContext,
   getRestrictionMessage,
@@ -91,6 +93,7 @@ export default function RelatorioTempoProva() {
   const navigate = useNavigate();
   const { toast } = useToast();
   const { user } = useAuth();
+  const [schoolYear] = useSchoolYear();
 
   const normalizedRole = (user?.role ?? '').toLowerCase();
   const roleRequiresSpecificSchool = ['diretor', 'coordenador', 'professor'].includes(normalizedRole);
@@ -127,6 +130,18 @@ export default function RelatorioTempoProva() {
   const [exportingPdf, setExportingPdf] = useState(false);
 
   const canGenerate = selectedEstado !== 'all' && selectedMunicipio !== 'all';
+
+  const prevSchoolYearRef = useRef(schoolYear);
+  useEffect(() => {
+    if (prevSchoolYearRef.current === schoolYear) return;
+    prevSchoolYearRef.current = schoolYear;
+    setSelectedAvaliacoes([]);
+    setSelectedEscolas([]);
+    setSelectedSeries([]);
+    setSelectedTurmas([]);
+    setSelectedAlunos([]);
+    setReport(null);
+  }, [schoolYear]);
 
   const escolaOptions = useMemo(
     () => escolas.map((e) => ({ id: e.id, name: e.nome })),
@@ -227,7 +242,7 @@ export default function RelatorioTempoProva() {
       }
     };
     void loadHierarchy();
-  }, [user?.id, user?.role, toast]);
+  }, [user?.id, user?.role, toast, schoolYear]);
 
   useEffect(() => {
     let cancelled = false;
@@ -245,7 +260,7 @@ export default function RelatorioTempoProva() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [schoolYear]);
 
   useEffect(() => {
     if (selectedEstado === 'all') {
@@ -267,7 +282,7 @@ export default function RelatorioTempoProva() {
     return () => {
       cancelled = true;
     };
-  }, [selectedEstado]);
+  }, [selectedEstado, schoolYear]);
 
   useEffect(() => {
     if (selectedEstado === 'all' || selectedMunicipio === 'all') {
@@ -300,7 +315,7 @@ export default function RelatorioTempoProva() {
     return () => {
       cancelled = true;
     };
-  }, [selectedEstado, selectedMunicipio]);
+  }, [selectedEstado, selectedMunicipio, schoolYear]);
 
   useEffect(() => {
     if (selectedEstado === 'all' || selectedMunicipio === 'all' || selectedAvaliacoes.length === 0) {
@@ -347,6 +362,7 @@ export default function RelatorioTempoProva() {
     selectedAvaliacoes,
     roleRequiresSpecificSchool,
     userHierarchyContext?.school?.id,
+    schoolYear,
   ]);
 
   useEffect(() => {
@@ -381,7 +397,7 @@ export default function RelatorioTempoProva() {
     return () => {
       cancelled = true;
     };
-  }, [selectedEstado, selectedMunicipio, selectedAvaliacoes, selectedEscolas, selectedSeries]);
+  }, [selectedEstado, selectedMunicipio, selectedAvaliacoes, selectedEscolas, selectedSeries, schoolYear]);
 
   useEffect(() => {
     if (selectedAvaliacoes.length === 0) {
@@ -420,6 +436,7 @@ export default function RelatorioTempoProva() {
     selectedEscolas,
     selectedSeries,
     selectedTurmas,
+    schoolYear,
   ]);
 
   const handleEstadoChange = (value: string) => {
@@ -564,12 +581,13 @@ export default function RelatorioTempoProva() {
             Filtros
           </CardTitle>
           <CardDescription>
-            Estado e município são obrigatórios. Avaliação, escola, série, turma e aluno são
+            Ano letivo, estado e município são obrigatórios. Avaliação, escola, série, turma e aluno são
             opcionais.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <SchoolYearSelect disabled={loadingEstados} />
             <div className="space-y-2">
               <label className="text-sm font-medium">Estado</label>
               <Select value={selectedEstado} onValueChange={handleEstadoChange} disabled={loadingEstados}>

@@ -1,4 +1,5 @@
 import { api } from '@/lib/api';
+import { getSelectedSchoolYear } from '@/lib/applicationCycle';
 
 /** Resposta bruta da API GET /forms/results/filter-options */
 interface RawFilterOptionsResponse {
@@ -100,6 +101,7 @@ export class FormResultsFiltersApiService {
       if (params.escola && params.escola !== 'all') queryParams.append('escola', params.escola);
       if (params.serie && params.serie !== 'all') queryParams.append('serie', params.serie);
       if (params.turma && params.turma !== 'all') queryParams.append('turma', params.turma);
+      queryParams.append('ano', String(getSelectedSchoolYear()));
 
       const url = `/forms/results/filter-options${queryParams.toString() ? `?${queryParams.toString()}` : ''}`;
       const requestConfig =

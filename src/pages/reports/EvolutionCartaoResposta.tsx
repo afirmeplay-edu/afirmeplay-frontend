@@ -10,6 +10,8 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { TrendingUp, Users, Filter, RefreshCw, Download, X, Check, AlertCircle, Search, Calendar, List, Table } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/context/authContext';
+import { SchoolYearSelect } from '@/components/filters/SchoolYearSelect';
+import { useSchoolYear } from '@/hooks/useSchoolYear';
 import { AREA_TYPE_FILTER_OPTIONS, areaTypeFilterLabel, canFilterByAreaType } from '@/lib/schoolAreaType';
 import { AnswerSheetComparisonApiService } from '@/services/answer-sheet/answerSheetComparisonApi';
 import type { ComparisonResponse } from '@/services/evaluation/evaluationComparisonApi';
@@ -78,6 +80,7 @@ type EvolutionCartaoRespostaProps = { hidePageHeading?: boolean };
 export default function EvolutionCartaoResposta({ hidePageHeading = false }: EvolutionCartaoRespostaProps) {
   const { autoLogin, user } = useAuth();
   const { toast } = useToast();
+  const [schoolYear] = useSchoolYear();
 
   const [selectedState, setSelectedState] = useState<string>('all');
   const [selectedMunicipality, setSelectedMunicipality] = useState<string>('all');
@@ -130,6 +133,7 @@ export default function EvolutionCartaoResposta({ hidePageHeading = false }: Evo
     try {
       setIsLoadingFilters(true);
       const response = await AnswerSheetComparisonApiService.getEvolucaoOpcoesFiltros({});
+      void schoolYear;
       const list = response.estados ?? [];
       setStates(
         list.map((s) => ({
@@ -148,7 +152,15 @@ export default function EvolutionCartaoResposta({ hidePageHeading = false }: Evo
       setIsLoadingFilters(false);
       setIsLoading(false);
     }
-  }, [toast]);
+  }, [toast, schoolYear]);
+
+  const prevSchoolYearRef = useRef(schoolYear);
+  useEffect(() => {
+    if (prevSchoolYearRef.current === schoolYear) return;
+    prevSchoolYearRef.current = schoolYear;
+    setSelectedGabaritosForComparison([]);
+    setComparisonData(null);
+  }, [schoolYear]);
 
   useEffect(() => {
     const ensureAuth = async () => {
@@ -219,7 +231,7 @@ export default function EvolutionCartaoResposta({ hidePageHeading = false }: Evo
     loadMunicipalities();
     // selectedMunicipality é lido só para validar a opção atual; incluí-lo reexecutava o efeito ao limpar o município.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedState, toast]);
+  }, [selectedState, toast, schoolYear]);
 
   useEffect(() => {
     if (prevMunicipalityRef.current !== selectedMunicipality) {
@@ -279,7 +291,7 @@ export default function EvolutionCartaoResposta({ hidePageHeading = false }: Evo
     };
 
     loadSchools();
-  }, [selectedState, selectedMunicipality, selectedAreaType]);
+  }, [selectedState, selectedMunicipality, selectedAreaType, schoolYear]);
 
   useEffect(() => {
     const loadGrades = async () => {
@@ -310,7 +322,7 @@ export default function EvolutionCartaoResposta({ hidePageHeading = false }: Evo
     };
 
     loadGrades();
-  }, [selectedState, selectedMunicipality, selectedSchool]);
+  }, [selectedState, selectedMunicipality, selectedSchool, schoolYear]);
 
   useEffect(() => {
     const loadClasses = async () => {
@@ -348,7 +360,7 @@ export default function EvolutionCartaoResposta({ hidePageHeading = false }: Evo
     };
 
     loadClasses();
-  }, [selectedState, selectedMunicipality, selectedSchool, selectedGrade]);
+  }, [selectedState, selectedMunicipality, selectedSchool, selectedGrade, schoolYear]);
 
   useEffect(() => {
     const loadGabaritos = async () => {
@@ -414,6 +426,7 @@ export default function EvolutionCartaoResposta({ hidePageHeading = false }: Evo
     periodEnd,
     gabaritoSearch,
     toast,
+    schoolYear,
   ]);
 
   const filteredGabaritos = useMemo(() => {
@@ -867,6 +880,7 @@ export default function EvolutionCartaoResposta({ hidePageHeading = false }: Evo
         </CardHeader>
         <CardContent>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
+            <SchoolYearSelect disabled={isLoadingFilters} />
             <div className="space-y-2">
               <label className="text-sm font-medium">Estado</label>
               <Select value={selectedState} onValueChange={setSelectedState} disabled={isLoadingFilters}>

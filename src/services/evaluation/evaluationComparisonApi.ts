@@ -1,5 +1,6 @@
 import { isResultadosAlunosFiltro } from '@/constants/resultadosAlunosFiltro';
 import { api } from '@/lib/api';
+import { getSelectedSchoolYear } from '@/lib/applicationCycle';
 
 // Interfaces baseadas no retorno do backend (evaluation_comparison_service.py)
 export interface EvolutionMetrics {
@@ -414,6 +415,7 @@ export class EvaluationComparisonApiService {
         turma: scopeFilters?.turma ?? null,
         tipo_area: scopeFilters?.tipo_area && scopeFilters.tipo_area !== 'all' ? scopeFilters.tipo_area : null,
         ...(isResultadosAlunosFiltro(scopeFilters?.alunos) ? { alunos: scopeFilters.alunos } : {}),
+        ano: getSelectedSchoolYear(),
       };
 
       const requestConfig = scopeFilters?.municipio
@@ -453,6 +455,7 @@ export class EvaluationComparisonApiService {
       turma: scopeFilters?.turma ?? null,
       tipo_area: scopeFilters?.tipo_area && scopeFilters.tipo_area !== 'all' ? scopeFilters.tipo_area : null,
       ...(isResultadosAlunosFiltro(scopeFilters?.alunos) ? { alunos: scopeFilters.alunos } : {}),
+      ano: getSelectedSchoolYear(),
     };
 
     const requestConfig = scopeFilters?.municipio

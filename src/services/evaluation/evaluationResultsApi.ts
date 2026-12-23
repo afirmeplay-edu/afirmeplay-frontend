@@ -1,6 +1,6 @@
 import { isResultadosAlunosFiltro } from '@/constants/resultadosAlunosFiltro';
 import { api, apiWithRetry, apiWithTimeout } from '@/lib/api';
-import { formatCycleTitle } from '@/lib/applicationCycle';
+import { formatCycleTitle, getSelectedSchoolYear } from '@/lib/applicationCycle';
 import { EvaluationResultsData, StudentProficiency, ResultsFilters, calculateProficiency, RelatorioCompleto } from '@/types/evaluation-results';
 import { normalizeApiList } from '@/utils/normalizeApiList';
 import { normalizeResultsPeriodYm } from '@/utils/resultsPeriod';
@@ -865,6 +865,7 @@ export class EvaluationResultsApiService {
     if (params.escola != null && params.escola !== '') search.set('escola', params.escola);
     if (params.serie != null && params.serie !== '') search.set('serie', params.serie);
     if (params.tipo_area && params.tipo_area !== 'all') search.set('tipo_area', params.tipo_area);
+    search.set('ano', String(getSelectedSchoolYear()));
     const query = search.toString();
     const url = `/evaluation-results/evolucao/opcoes-filtros${query ? `?${query}` : ''}`;
     const requestConfig = params.municipio ? { meta: { cityId: params.municipio } } : {};
@@ -895,6 +896,7 @@ export class EvaluationResultsApiService {
     if (filters.nome_aluno?.trim()) params.append('nome_aluno', filters.nome_aluno.trim());
     if (filters.data_inicio) params.append('data_inicio', filters.data_inicio);
     if (filters.data_fim) params.append('data_fim', filters.data_fim);
+    params.append('ano', String(getSelectedSchoolYear()));
 
     const requestConfig = { meta: { cityId: filters.municipio } } as const;
     const response = await api.get(`/evaluation-results/evolucao/alunos?${params}`, requestConfig);
@@ -934,6 +936,7 @@ export class EvaluationResultsApiService {
       if (filters.data_inicio) params.append('data_inicio', filters.data_inicio);
       if (filters.data_fim) params.append('data_fim', filters.data_fim);
       if (filters.nome?.trim()) params.append('nome', filters.nome.trim());
+      params.append('ano', String(getSelectedSchoolYear()));
 
       const requestConfig = { meta: { cityId: filters.municipio } } as const;
       const response = await api.get(`/evaluation-results/evolucao/avaliacoes?${params}`, requestConfig);

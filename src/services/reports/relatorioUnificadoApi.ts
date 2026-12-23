@@ -1,4 +1,5 @@
 import { api } from '@/lib/api';
+import { getSelectedSchoolYear } from '@/lib/applicationCycle';
 import { REPORT_ENTITY_TYPE_ANSWER_SHEET } from '@/services/evaluation/evaluationResultsApi';
 import { getClassShiftLabel, hasClassShift } from '@/lib/classShift';
 import type {
@@ -53,6 +54,7 @@ function buildQuery(
   if ('edicao' in params) {
     setOptionalParam(q, 'edicao', params.edicao);
   }
+  q.set('ano_letivo', String(getSelectedSchoolYear()));
   const s = q.toString();
   return s ? `?${s}` : '';
 }

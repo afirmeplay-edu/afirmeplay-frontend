@@ -23,6 +23,8 @@ import {
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/context/authContext';
+import { SchoolYearSelect } from '@/components/filters/SchoolYearSelect';
+import { useSchoolYear } from '@/hooks/useSchoolYear';
 import {
   EvaluationResultsApiService,
   resolveEvolucaoAlunosPagination,
@@ -157,6 +159,7 @@ function EvolutionBadge({
 export default function EvolutionPorAluno() {
   const { autoLogin } = useAuth();
   const { toast } = useToast();
+  const [schoolYear] = useSchoolYear();
 
   const [sourceMode, setSourceMode] = useState<SourceMode>('avaliacao');
   const [selectedState, setSelectedState] = useState('all');
@@ -206,6 +209,7 @@ export default function EvolutionPorAluno() {
     try {
       setIsLoadingFilters(true);
       const response = await fetchOpcoesFiltros({});
+      void schoolYear;
       const list = response.estados ?? [];
       setStates(
         list.map((s) => ({
@@ -224,7 +228,17 @@ export default function EvolutionPorAluno() {
     } finally {
       setIsLoadingFilters(false);
     }
-  }, [fetchOpcoesFiltros, toast]);
+  }, [fetchOpcoesFiltros, toast, schoolYear]);
+
+  const prevSchoolYearRef = useRef(schoolYear);
+  useEffect(() => {
+    if (prevSchoolYearRef.current === schoolYear) return;
+    prevSchoolYearRef.current = schoolYear;
+    setStudents([]);
+    setHasSearched(false);
+    setSelectedStudentKey(null);
+    setSelectedEvaluationIds([]);
+  }, [schoolYear]);
 
   useEffect(() => {
     const initialize = async () => {
@@ -311,7 +325,7 @@ export default function EvolutionPorAluno() {
       }
     };
     void loadMunicipalities();
-  }, [selectedState, fetchOpcoesFiltros, toast]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [selectedState, fetchOpcoesFiltros, toast, schoolYear]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (prevMunicipalityRef.current !== selectedMunicipality) {
@@ -363,7 +377,7 @@ export default function EvolutionPorAluno() {
       }
     };
     void loadSchools();
-  }, [selectedState, selectedMunicipality, fetchOpcoesFiltros]);
+  }, [selectedState, selectedMunicipality, fetchOpcoesFiltros, schoolYear]);
 
   useEffect(() => {
     const loadGrades = async () => {
@@ -394,7 +408,7 @@ export default function EvolutionPorAluno() {
       }
     };
     void loadGrades();
-  }, [selectedState, selectedMunicipality, selectedSchool, fetchOpcoesFiltros]);
+  }, [selectedState, selectedMunicipality, selectedSchool, fetchOpcoesFiltros, schoolYear]);
 
   useEffect(() => {
     const loadClasses = async () => {
@@ -431,7 +445,7 @@ export default function EvolutionPorAluno() {
       }
     };
     void loadClasses();
-  }, [selectedState, selectedMunicipality, selectedSchool, selectedGrade, fetchOpcoesFiltros]);
+  }, [selectedState, selectedMunicipality, selectedSchool, selectedGrade, fetchOpcoesFiltros, schoolYear]);
 
   const canSearch =
     selectedState !== 'all' && selectedMunicipality !== 'all' && selectedSchool !== 'all';
@@ -469,6 +483,7 @@ export default function EvolutionPorAluno() {
           page: pageToLoad,
           per_page: perPage,
         };
+        void schoolYear;
 
         const response =
           sourceMode === 'cartao'
@@ -518,6 +533,7 @@ export default function EvolutionPorAluno() {
       perPage,
       sourceMode,
       toast,
+      schoolYear,
     ]
   );
 
@@ -552,6 +568,7 @@ export default function EvolutionPorAluno() {
     periodStart,
     periodEnd,
     sourceMode,
+    schoolYear,
   ]);
 
   const selectedStudent = useMemo(() => {
@@ -751,6 +768,7 @@ export default function EvolutionPorAluno() {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
+            <SchoolYearSelect disabled={isLoadingFilters} />
             <div className="space-y-2">
               <label className="text-sm font-medium">Estado</label>
               <Select value={selectedState} onValueChange={setSelectedState} disabled={isLoadingFilters}>

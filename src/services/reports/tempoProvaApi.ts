@@ -1,4 +1,5 @@
 import { api } from '@/lib/api';
+import { getSelectedSchoolYear } from '@/lib/applicationCycle';
 import type {
   TempoProvaFilterAvaliacao,
   TempoProvaFilterEntity,
@@ -27,6 +28,7 @@ function buildQuery(params: TempoProvaOpcoesFiltrosParams | TempoProvaResumoPara
   setCsvParam(q, 'series', params.series);
   setCsvParam(q, 'turmas', params.turmas);
   setCsvParam(q, 'alunos', params.alunos);
+  q.set('ano', String(getSelectedSchoolYear()));
   const s = q.toString();
   return s ? `?${s}` : '';
 }

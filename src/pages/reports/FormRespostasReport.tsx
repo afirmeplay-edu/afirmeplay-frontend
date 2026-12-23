@@ -25,6 +25,8 @@ import {
 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useToast } from '@/hooks/use-toast';
+import { SchoolYearSelect } from '@/components/filters/SchoolYearSelect';
+import { useSchoolYear } from '@/hooks/useSchoolYear';
 import { FormResultsFiltersApiService } from '@/services/formResultsFiltersApi';
 import { FormFiltersApiService } from '@/services/formFiltersApi';
 import { FormMultiSelect } from '@/components/ui/form-multi-select';
@@ -156,6 +158,7 @@ interface UserFormResponse {
 
 const FormRespostasReport = () => {
   const { toast } = useToast();
+  const [schoolYear] = useSchoolYear();
 
   const [selectedState, setSelectedState] = useState<string>('all');
   const [selectedMunicipality, setSelectedMunicipality] = useState<string>('all');
@@ -210,7 +213,18 @@ const FormRespostasReport = () => {
       }
     };
     load();
-  }, [toast]);
+  }, [toast, schoolYear]);
+
+  const prevSchoolYearRef = React.useRef(schoolYear);
+  useEffect(() => {
+    if (prevSchoolYearRef.current === schoolYear) return;
+    prevSchoolYearRef.current = schoolYear;
+    setSelectedForm('');
+    setSelectedSchools([]);
+    setSelectedGrades([]);
+    setSelectedClasses([]);
+    setReportData(null);
+  }, [schoolYear]);
 
   useEffect(() => {
     if (selectedState !== 'all') {
@@ -267,7 +281,7 @@ const FormRespostasReport = () => {
       setSelectedForm('');
       setSchools([]);
     }
-  }, [selectedState, selectedMunicipality]);
+  }, [selectedState, selectedMunicipality, schoolYear]);
 
   useEffect(() => {
     const loadSchools = async () => {
@@ -307,7 +321,7 @@ const FormRespostasReport = () => {
       }
     };
     void loadSchools();
-  }, [selectedState, selectedMunicipality, selectedForm, forms]);
+  }, [selectedState, selectedMunicipality, selectedForm, forms, schoolYear]);
 
   useEffect(() => {
     const selected = forms.find((form) => form.id === selectedForm);
@@ -372,7 +386,7 @@ const FormRespostasReport = () => {
       }
     };
     void loadGrades();
-  }, [selectedState, selectedMunicipality, selectedForm, selectedSchools, forms]);
+  }, [selectedState, selectedMunicipality, selectedForm, selectedSchools, forms, schoolYear]);
 
   useEffect(() => {
     const loadClasses = async () => {
@@ -435,7 +449,7 @@ const FormRespostasReport = () => {
       }
     };
     void loadClasses();
-  }, [selectedState, selectedMunicipality, selectedForm, selectedSchools, selectedGrades, forms]);
+  }, [selectedState, selectedMunicipality, selectedForm, selectedSchools, selectedGrades, forms, schoolYear]);
 
   const startPollingRespostas = useCallback(
     (basePath: string, requestConfig: { params: Record<string, string | number>; meta?: { cityId: string } }) => {
@@ -477,6 +491,7 @@ const FormRespostasReport = () => {
       municipio: selectedMunicipality,
       page: 1,
       limit: 20,
+      ano: schoolYear,
     };
     if (selectedSchools.length > 0) params.escola = selectedSchools.join(',');
     if (selectedGrades.length > 0) params.serie = selectedGrades.join(',');
@@ -522,6 +537,7 @@ const FormRespostasReport = () => {
     selectedClasses,
     toast,
     startPollingRespostas,
+    schoolYear,
   ]);
 
   useEffect(() => {
@@ -1228,6 +1244,7 @@ const FormRespostasReport = () => {
         </CardHeader>
         <CardContent>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-4">
+            <SchoolYearSelect disabled={isLoadingFilters} />
             <div className="space-y-2">
               <label className="text-sm font-medium">Estado *</label>
               <Select value={selectedState} onValueChange={setSelectedState} disabled={isLoadingFilters}>

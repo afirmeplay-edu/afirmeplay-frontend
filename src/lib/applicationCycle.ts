@@ -91,24 +91,37 @@ function requestPath(url: string): string {
   return withoutQuery.replace(/^https?:\/\/[^/]+/i, "");
 }
 
-function hasAnoParam(config: AxiosLikeConfig): boolean {
+function hasNamedParam(config: AxiosLikeConfig, names: string[]): boolean {
   const params = config.params;
   if (params && typeof params === "object") {
     const record = params as Record<string, unknown>;
-    if (record.ano != null || record.year != null || record.application_id != null) return true;
+    if (names.some((name) => record[name] != null)) return true;
   }
   const url = String(config.url || "");
-  return /(?:\?|&)(?:ano|year|application_id)=/.test(url);
+  return names.some((name) => new RegExp(`(?:\\?|&)${name}=`).test(url));
+}
+
+function hasAnoParam(config: AxiosLikeConfig): boolean {
+  return hasNamedParam(config, ["ano", "year", "application_id", "ano_letivo", "anoLetivo"]);
+}
+
+function isUnifiedReportPath(path: string): boolean {
+  return path.includes("/unified-report");
 }
 
 function shouldAttachSchoolYear(url: string): boolean {
   const path = requestPath(url);
+  if (isUnifiedReportPath(path)) return false;
   if (path.includes("/evaluation-results")) return true;
   if (path.includes("/ranking/")) return true;
   if (path.includes("/participation-report")) return true;
   if (path.includes("/relatorio-consolidado") || path.includes("/reports/consolidado") || path.includes("/relatorio-geral")) return true;
   if (path.includes("/niveis-proficiencia")) return true;
   if (path.includes("/skills-map") || path.includes("/mapa-habilidades") || path.includes("/mapa-questoes")) return true;
+  if (path.includes("/boletim-aluno")) return true;
+  if (path.includes("/tempo-prova")) return true;
+  if (path.includes("/comparative-report")) return true;
+  if (path.includes("/forms/") || path === "/forms") return true;
   if (path.includes("/answer-sheets/opcoes-filtros-results")) return true;
   if (path.includes("/answer-sheets/resultados")) return true;
   if (path.includes("/answer-sheets/opcoes-filtros")) return true;
@@ -225,10 +238,20 @@ export function applyApplicationCycleToRequest(config: AxiosLikeConfig): void {
   const method = String(config.method || "get").toLowerCase();
   const url = String(config.url || "");
 
-  if (shouldAttachSchoolYear(url) && !hasAnoParam(config)) {
-    const year = getSelectedSchoolYear();
+  const path = requestPath(url);
+  const year = getSelectedSchoolYear();
+
+  if (isUnifiedReportPath(path) && !hasNamedParam(config, ["ano_letivo", "anoLetivo"])) {
+    mergeParams(config, { ano_letivo: year });
+  } else if (shouldAttachSchoolYear(url) && !hasAnoParam(config)) {
     mergeParams(config, { ano: year });
-    if (method === "post" && requestPath(url).includes("/answer-sheets/generate")) {
+    if (
+      method === "post" &&
+      (path.includes("/answer-sheets/generate") ||
+        path.includes("/test/compare") ||
+        path.includes("/test/evolution") ||
+        path.includes("/comparative-report"))
+    ) {
       mergeBodyField(config, { ano: year, year });
     }
   }
