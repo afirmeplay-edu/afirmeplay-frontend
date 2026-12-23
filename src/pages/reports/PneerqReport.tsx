@@ -27,6 +27,8 @@ import {
   Cell,
 } from 'recharts';
 import { useToast } from '@/hooks/use-toast';
+import { SchoolYearSelect } from '@/components/filters/SchoolYearSelect';
+import { useSchoolYear } from '@/hooks/useSchoolYear';
 import { InseAvaliacaoFiltersApiService } from '@/services/inseAvaliacaoFiltersApi';
 import { InseEvaluationPicker } from '@/components/filters';
 import { FormMultiSelect } from '@/components/ui/form-multi-select';
@@ -66,6 +68,7 @@ const MAX_WAIT_MS = 6 * 60 * 1000;
 
 export default function PneerqReport() {
   const { toast } = useToast();
+  const [schoolYear] = useSchoolYear();
   const abortRef = useRef<AbortController | null>(null);
 
   const [reportMode, setReportMode] = useState<ReportMode>('form');
@@ -110,7 +113,20 @@ export default function PneerqReport() {
       }
     };
     load();
-  }, [toast]);
+  }, [toast, schoolYear]);
+
+  const prevSchoolYearRef = useRef(schoolYear);
+  useEffect(() => {
+    if (prevSchoolYearRef.current === schoolYear) return;
+    prevSchoolYearRef.current = schoolYear;
+    setSelectedForm('');
+    setSelectedAvaliacao('');
+    setSelectedSchools([]);
+    setSelectedGrades([]);
+    setSelectedClasses([]);
+    setFormPayload(null);
+    setAggregatedPayload(null);
+  }, [schoolYear]);
 
   useEffect(() => {
     if (selectedState !== 'all') {
@@ -181,7 +197,7 @@ export default function PneerqReport() {
       setSelectedAvaliacao('');
       setSchools([]);
     }
-  }, [selectedState, selectedMunicipality]);
+  }, [selectedState, selectedMunicipality, schoolYear]);
 
   useEffect(() => {
     if (
@@ -217,7 +233,7 @@ export default function PneerqReport() {
       setGrades([]);
       setClasses([]);
     }
-  }, [selectedState, selectedMunicipality, selectedForm, selectedAvaliacao, forms]);
+  }, [selectedState, selectedMunicipality, selectedForm, selectedAvaliacao, forms, schoolYear]);
 
   useEffect(() => {
     if (
@@ -262,7 +278,7 @@ export default function PneerqReport() {
     } else {
       setGrades([]);
     }
-  }, [selectedState, selectedMunicipality, selectedForm, selectedAvaliacao, selectedSchools, forms]);
+  }, [selectedState, selectedMunicipality, selectedForm, selectedAvaliacao, selectedSchools, forms, schoolYear]);
 
   useEffect(() => {
     if (
@@ -312,7 +328,7 @@ export default function PneerqReport() {
     } else {
       setClasses([]);
     }
-  }, [selectedState, selectedMunicipality, selectedForm, selectedAvaliacao, selectedSchools, selectedGrades, forms]);
+  }, [selectedState, selectedMunicipality, selectedForm, selectedAvaliacao, selectedSchools, selectedGrades, forms, schoolYear]);
 
   const requestConfigForCity = useMemo(
     () =>
@@ -351,6 +367,7 @@ export default function PneerqReport() {
       serieCsv: selectedGrades.length > 0 ? selectedGrades.join(',') : undefined,
       turmaCsv: selectedClasses.length > 0 ? selectedClasses.join(',') : undefined,
     });
+    params.ano = schoolYear;
 
     const req = {
       params,
@@ -438,6 +455,7 @@ export default function PneerqReport() {
     requestConfigForCity,
     reportMode,
     toast,
+    schoolYear,
   ]);
 
   useEffect(() => {
@@ -509,7 +527,7 @@ export default function PneerqReport() {
                 Filtros
               </CardTitle>
               <CardDescription>
-                Mesmo fluxo do INSE x Avaliação: estado, município, formulário, avaliação e ao menos uma escola
+                Mesmo fluxo do INSE x Avaliação: ano letivo, estado, município, formulário, avaliação e ao menos uma escola
               </CardDescription>
             </div>
             <Tabs
@@ -526,6 +544,7 @@ export default function PneerqReport() {
         </CardHeader>
         <CardContent>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7 gap-4">
+            <SchoolYearSelect disabled={isLoadingFilters} />
             <div className="space-y-2 xl:col-span-1">
               <Label>Estado *</Label>
               <Select value={selectedState} onValueChange={setSelectedState} disabled={isLoadingFilters}>

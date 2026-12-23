@@ -1,4 +1,5 @@
 import { api } from '@/lib/api';
+import { getSelectedSchoolYear } from '@/lib/applicationCycle';
 
 /** Métricas numéricas comuns nos indicadores PNEERQ */
 export interface PneerqMetricas {
@@ -125,6 +126,7 @@ export function buildPneerqQueryParams(input: BuildPneerqParamsInput): Record<st
   if (input.ageDistortionDelta !== undefined && input.ageDistortionDelta !== null) {
     p.ageDistortionDelta = input.ageDistortionDelta;
   }
+  p.ano = getSelectedSchoolYear();
   return p;
 }
 

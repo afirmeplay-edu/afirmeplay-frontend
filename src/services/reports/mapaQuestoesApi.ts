@@ -1,4 +1,5 @@
 import { api } from '@/lib/api';
+import { getSelectedSchoolYear } from '@/lib/applicationCycle';
 import { REPORT_ENTITY_TYPE_ANSWER_SHEET } from '@/services/evaluation/evaluationResultsApi';
 import { getClassShiftLabel, hasClassShift } from '@/lib/classShift';
 import type { Question } from '@/components/evaluations/types';
@@ -42,6 +43,7 @@ function buildQuery(params: MapaQuestoesOpcoesFiltrosParams | MapaQuestoesResumo
   setOptionalParam(q, 'escola', params.escola);
   setOptionalParam(q, 'serie', params.serie);
   setOptionalParam(q, 'turma', params.turma);
+  q.set('ano', String(getSelectedSchoolYear()));
   const s = q.toString();
   return s ? `?${s}` : '';
 }

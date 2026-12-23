@@ -108,7 +108,7 @@ interface EvolutionPoint {
 }
 
 function compareIdOf(item: Evaluation): string {
-  return String(item.testId || item.id || "").trim();
+  return String(item.id || item.testId || "").trim();
 }
 
 function pointCompareIds(point: EvolutionPoint): string[] {
@@ -1430,6 +1430,7 @@ export default function Evolution({ hidePageHeading = false, includeGroupsTab = 
                         serie: selectedGrade !== 'all' ? selectedGrade : null,
                         turma: selectedClass !== 'all' ? selectedClass : null,
                         tipo_area: selectedAreaType !== 'all' ? selectedAreaType : null,
+                        ano: schoolYear,
                       };
 
                       // Fazer requisição POST para o backend

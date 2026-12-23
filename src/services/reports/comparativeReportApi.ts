@@ -1,4 +1,5 @@
 import { api } from '@/lib/api';
+import { getSelectedSchoolYear } from '@/lib/applicationCycle';
 import type { ComparativeIndicador } from '@/constants/comparativeReport';
 import { toUserFacingErrorMessage } from '@/utils/userFacingError';
 
@@ -147,6 +148,7 @@ export const ComparativeReportApiService = {
     if (params.evaluation_ids?.length) {
       q.set('evaluation_ids', params.evaluation_ids.join(','));
     }
+    q.set('ano', String(getSelectedSchoolYear()));
     const qs = q.toString();
     const response = await api.get(
       `/comparative-report/opcoes-filtros${qs ? `?${qs}` : ''}`,
@@ -170,6 +172,7 @@ export const ComparativeReportApiService = {
       '/comparative-report/resumo',
       {
         ...payload,
+        ano: getSelectedSchoolYear(),
         report_entity_type: payload.report_entity_type || 'evaluation',
       },
       withCityMeta(payload.municipio)

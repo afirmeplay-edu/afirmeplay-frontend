@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   Download,
@@ -21,6 +21,8 @@ import {
 import { FormMultiSelect } from '@/components/ui/form-multi-select';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/context/authContext';
+import { SchoolYearSelect } from '@/components/filters/SchoolYearSelect';
+import { useSchoolYear } from '@/hooks/useSchoolYear';
 import {
   COMPARATIVE_ALUNOS_OPCOES,
   COMPARATIVE_ALUNOS_PADRAO,
@@ -45,6 +47,7 @@ const ALL = 'all';
 export default function RelatorioComparativo() {
   const { toast } = useToast();
   const { user } = useAuth();
+  const [schoolYear] = useSchoolYear();
 
   const [estados, setEstados] = useState<ComparativeFilterEntity[]>([]);
   const [municipios, setMunicipios] = useState<ComparativeFilterEntity[]>([]);
@@ -111,10 +114,22 @@ export default function RelatorioComparativo() {
     });
   };
 
+  const prevSchoolYearRef = useRef(schoolYear);
+  useEffect(() => {
+    if (prevSchoolYearRef.current === schoolYear) return;
+    prevSchoolYearRef.current = schoolYear;
+    setSelectedAvaliacoes([]);
+    setEscola(ALL);
+    setSerie(ALL);
+    setTurma(ALL);
+    setReport(null);
+  }, [schoolYear]);
+
   const loadEstados = useCallback(async () => {
     setLoadingBoot(true);
     try {
       const data = await ComparativeReportApiService.getOpcoesFiltros({});
+      void schoolYear;
       setEstados(data.estados);
       if (data.estados.length === 1) {
         setEstado(data.estados[0].id);
@@ -128,7 +143,7 @@ export default function RelatorioComparativo() {
     } finally {
       setLoadingBoot(false);
     }
-  }, [toast]);
+  }, [toast, schoolYear]);
 
   useEffect(() => {
     void loadEstados();
@@ -167,7 +182,7 @@ export default function RelatorioComparativo() {
     return () => {
       cancelled = true;
     };
-  }, [estado, toast]);
+  }, [estado, toast, schoolYear]);
 
   useEffect(() => {
     if (municipio === ALL) {
@@ -214,7 +229,7 @@ export default function RelatorioComparativo() {
     return () => {
       cancelled = true;
     };
-  }, [estado, municipio, toast]);
+  }, [estado, municipio, toast, schoolYear]);
 
   useEffect(() => {
     if (municipio === ALL || selectedAvaliacoes.length === 0) {
@@ -253,7 +268,7 @@ export default function RelatorioComparativo() {
     return () => {
       cancelled = true;
     };
-  }, [estado, municipio, selectedAvaliacoes, escola, serie, toast]);
+  }, [estado, municipio, selectedAvaliacoes, escola, serie, toast, schoolYear]);
 
   const handleGenerate = async () => {
     if (!canGenerate) return;
@@ -347,11 +362,12 @@ export default function RelatorioComparativo() {
         <CardHeader>
           <CardTitle>Filtros</CardTitle>
           <CardDescription>
-            Selecione o município, ao menos duas avaliações, os filtros opcionais e os indicadores.
+            Selecione o ano letivo, o município, ao menos duas avaliações, os filtros opcionais e os indicadores.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            <SchoolYearSelect disabled={loadingBoot} />
             <div className="space-y-2">
               <Label>Estado</Label>
               <Select value={estado} onValueChange={setEstado} disabled={loadingBoot}>

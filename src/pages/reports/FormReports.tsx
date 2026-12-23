@@ -23,6 +23,8 @@ import {
 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useToast } from '@/hooks/use-toast';
+import { SchoolYearSelect } from '@/components/filters/SchoolYearSelect';
+import { useSchoolYear } from '@/hooks/useSchoolYear';
 import { FormResultsFiltersApiService } from '@/services/formResultsFiltersApi';
 import { FormFiltersApiService } from '@/services/formFiltersApi';
 import { FormMultiSelect } from '@/components/ui/form-multi-select';
@@ -150,6 +152,7 @@ const INDEX_TYPE_TITLES: Record<string, { title: string; icon: typeof AlertTrian
 
 const FormReports = () => {
   const { toast } = useToast();
+  const [schoolYear] = useSchoolYear();
 
   // Estados dos filtros (formulário é obrigatório: 'all' = agregado ou UUID do formulário)
   const [selectedState, setSelectedState] = useState<string>('all');
@@ -213,7 +216,19 @@ const FormReports = () => {
     };
 
     loadInitialFilters();
-  }, [toast]);
+  }, [toast, schoolYear]);
+
+  const prevSchoolYearRef = React.useRef(schoolYear);
+  useEffect(() => {
+    if (prevSchoolYearRef.current === schoolYear) return;
+    prevSchoolYearRef.current = schoolYear;
+    setSelectedForm('');
+    setSelectedSchools([]);
+    setSelectedGrades([]);
+    setSelectedClasses([]);
+    setIndicesData(null);
+    setProfilesData(null);
+  }, [schoolYear]);
 
   // Carregar municípios quando estado for selecionado
   useEffect(() => {
@@ -282,7 +297,7 @@ const FormReports = () => {
     };
 
     loadForms();
-  }, [selectedState, selectedMunicipality]);
+  }, [selectedState, selectedMunicipality, schoolYear]);
 
   // Carregar escolas quando formulário for selecionado (obrigatório)
   useEffect(() => {
@@ -344,7 +359,7 @@ const FormReports = () => {
     };
 
     loadSchools();
-  }, [selectedState, selectedMunicipality, selectedForm, forms]);
+  }, [selectedState, selectedMunicipality, selectedForm, forms, schoolYear]);
 
   useEffect(() => {
     const selected = forms.find((form) => form.id === selectedForm);
@@ -427,7 +442,7 @@ const FormReports = () => {
     };
 
     loadGrades();
-  }, [selectedSchools, selectedState, selectedMunicipality, selectedForm, forms]);
+  }, [selectedSchools, selectedState, selectedMunicipality, selectedForm, forms, schoolYear]);
 
   // Carregar turmas quando série(s) for(em) selecionada(s)
   useEffect(() => {
@@ -516,7 +531,7 @@ const FormReports = () => {
     };
 
     loadClasses();
-  }, [selectedGrades, selectedSchools, selectedState, selectedMunicipality, selectedForm]);
+  }, [selectedGrades, selectedSchools, selectedState, selectedMunicipality, selectedForm, schoolYear]);
 
   // Polling via endpoint de status (apenas relatório agregado)
   const startPollingStatus = useCallback(
@@ -620,6 +635,7 @@ const FormReports = () => {
       municipio: selectedMunicipality,
       page: 1,
       limit: 20,
+      ano: schoolYear,
     };
     if (selectedSchools.length > 0) params.escola = selectedSchools.join(',');
     if (selectedGrades.length > 0) params.serie = selectedGrades.join(',');
@@ -691,6 +707,7 @@ const FormReports = () => {
     toast,
     startPollingStatus,
     startPollingSameGet,
+    schoolYear,
   ]);
 
   // Buscar relatório automaticamente quando filtros mínimos forem preenchidos (formulário obrigatório)
@@ -1063,6 +1080,7 @@ const FormReports = () => {
         </CardHeader>
         <CardContent>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-4">
+            <SchoolYearSelect disabled={isLoadingFilters} />
             {/* Estado */}
             <div className="space-y-2">
               <label className="text-sm font-medium">Estado *</label>

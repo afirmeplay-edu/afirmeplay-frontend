@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
@@ -27,6 +27,8 @@ import {
 } from '@/components/filters/instrumentPickerHelpers';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/context/authContext';
+import { SchoolYearSelect } from '@/components/filters/SchoolYearSelect';
+import { useSchoolYear } from '@/hooks/useSchoolYear';
 import {
   getUserHierarchyContext,
   getRestrictionMessage,
@@ -135,6 +137,7 @@ export default function RelatorioUnificado({
   const navigate = useNavigate();
   const { toast } = useToast();
   const { user } = useAuth();
+  const [schoolYear] = useSchoolYear();
 
   const isCartao = flow === 'cartao';
   const instrumentLabel = isCartao ? 'Cartão-resposta' : 'Avaliação';
@@ -191,6 +194,17 @@ export default function RelatorioUnificado({
   const lockedSchoolId = roleRequiresSpecificSchool
     ? userHierarchyContext?.school?.id
     : undefined;
+
+  const prevSchoolYearRef = useRef(schoolYear);
+  useEffect(() => {
+    if (prevSchoolYearRef.current === schoolYear) return;
+    prevSchoolYearRef.current = schoolYear;
+    setSelectedAvaliacao('all');
+    setSelectedSerie('all');
+    setSelectedTurma('all');
+    setSelectedLeituraAvaliacao('all');
+    setReport(null);
+  }, [schoolYear]);
 
   const canGenerate =
     selectedEstado !== 'all' &&
@@ -282,7 +296,7 @@ export default function RelatorioUnificado({
       }
     };
     void loadHierarchy();
-  }, [user?.id, user?.role, toast, reportEntityType]);
+  }, [user?.id, user?.role, toast, reportEntityType, schoolYear]);
 
   useEffect(() => {
     let cancelled = false;
@@ -300,7 +314,7 @@ export default function RelatorioUnificado({
     return () => {
       cancelled = true;
     };
-  }, [reportEntityType]);
+  }, [reportEntityType, schoolYear]);
 
   useEffect(() => {
     if (selectedEstado === 'all') {
@@ -325,7 +339,7 @@ export default function RelatorioUnificado({
     return () => {
       cancelled = true;
     };
-  }, [selectedEstado, reportEntityType]);
+  }, [selectedEstado, reportEntityType, schoolYear]);
 
   useEffect(() => {
     if (selectedEstado === 'all' || selectedMunicipio === 'all') {
@@ -366,7 +380,7 @@ export default function RelatorioUnificado({
     return () => {
       cancelled = true;
     };
-  }, [selectedEstado, selectedMunicipio, reportEntityType]);
+  }, [selectedEstado, selectedMunicipio, reportEntityType, schoolYear]);
 
   useEffect(() => {
     if (selectedEstado === 'all' || selectedMunicipio === 'all' || selectedAvaliacao === 'all') {
@@ -402,7 +416,7 @@ export default function RelatorioUnificado({
     return () => {
       cancelled = true;
     };
-  }, [selectedEstado, selectedMunicipio, selectedAvaliacao, reportEntityType, lockedSchoolId]);
+  }, [selectedEstado, selectedMunicipio, selectedAvaliacao, reportEntityType, lockedSchoolId, schoolYear]);
 
   useEffect(() => {
     if (
@@ -440,7 +454,7 @@ export default function RelatorioUnificado({
     return () => {
       cancelled = true;
     };
-  }, [selectedEstado, selectedMunicipio, selectedAvaliacao, selectedEscola, reportEntityType]);
+  }, [selectedEstado, selectedMunicipio, selectedAvaliacao, selectedEscola, reportEntityType, schoolYear]);
 
   useEffect(() => {
     if (
@@ -486,6 +500,7 @@ export default function RelatorioUnificado({
     selectedEscola,
     selectedSerie,
     reportEntityType,
+    schoolYear,
   ]);
 
   useEffect(() => {
@@ -565,6 +580,7 @@ export default function RelatorioUnificado({
         serie: selectedSerie !== 'all' ? selectedSerie : undefined,
         turma: selectedTurma !== 'all' ? selectedTurma : undefined,
       });
+      void schoolYear;
       setReport(data);
     } catch (error) {
       setReport(null);
@@ -592,6 +608,7 @@ export default function RelatorioUnificado({
     selectedEscola,
     selectedSerie,
     selectedTurma,
+    schoolYear,
     toast,
   ]);
 
@@ -682,7 +699,7 @@ export default function RelatorioUnificado({
             Filtros
           </CardTitle>
           <CardDescription>
-            Selecione estado, município, {instrumentSingular}, avaliação de leitura e ao menos
+            Selecione ano letivo, estado, município, {instrumentSingular}, avaliação de leitura e ao menos
             escola ou turma.
           </CardDescription>
           {hidePageHeading && user?.role && (
@@ -693,6 +710,7 @@ export default function RelatorioUnificado({
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <SchoolYearSelect disabled={loadingEstados} />
             <div className="space-y-2">
               <label className="text-sm font-medium">Estado</label>
               <Select
@@ -867,7 +885,7 @@ export default function RelatorioUnificado({
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               <div className="space-y-2">
                 <label className="text-sm font-medium">
-                  Ano{modoLeitura === 'edicao' ? ' *' : ''}
+                  Ano da leitura{modoLeitura === 'edicao' ? ' *' : ''}
                 </label>
                 <Select
                   value={selectedLeituraAno}

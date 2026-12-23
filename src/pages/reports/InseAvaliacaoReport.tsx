@@ -45,6 +45,8 @@ import {
 } from 'recharts';
 import { api } from '@/lib/api';
 import { useToast } from '@/hooks/use-toast';
+import { SchoolYearSelect } from '@/components/filters/SchoolYearSelect';
+import { useSchoolYear } from '@/hooks/useSchoolYear';
 import { InseAvaliacaoFiltersApiService } from '@/services/inseAvaliacaoFiltersApi';
 import { AlunosFiltroSelect, InseEvaluationPicker, ResultsPeriodMonthYearPicker } from '@/components/filters';
 import {
@@ -541,6 +543,7 @@ function fitNivelBadgeLabel(
 
 const InseAvaliacaoReport = () => {
   const { toast } = useToast();
+  const [schoolYear] = useSchoolYear();
 
   const [selectedState, setSelectedState] = useState<string>('all');
   const [selectedMunicipality, setSelectedMunicipality] = useState<string>('all');
@@ -610,7 +613,19 @@ const InseAvaliacaoReport = () => {
       }
     };
     load();
-  }, [toast]);
+  }, [toast, schoolYear]);
+
+  const prevSchoolYearRef = useRef(schoolYear);
+  useEffect(() => {
+    if (prevSchoolYearRef.current === schoolYear) return;
+    prevSchoolYearRef.current = schoolYear;
+    setSelectedForm('');
+    setSelectedAvaliacao('all');
+    setSelectedSchools([]);
+    setSelectedGrades([]);
+    setSelectedClasses([]);
+    setReportData(null);
+  }, [schoolYear]);
 
   // Estado → municípios, limpar resto
   useEffect(() => {
@@ -688,7 +703,7 @@ const InseAvaliacaoReport = () => {
       setSelectedAvaliacao('all');
       setSchools([]);
     }
-  }, [selectedState, selectedMunicipality]);
+  }, [selectedState, selectedMunicipality, schoolYear]);
 
   // Formulário + Avaliação → escolas (avaliacao=all usa escolas do formulário)
   useEffect(() => {
@@ -725,7 +740,7 @@ const InseAvaliacaoReport = () => {
       setGrades([]);
       setClasses([]);
     }
-  }, [selectedState, selectedMunicipality, selectedForm, selectedAvaliacao, forms]);
+  }, [selectedState, selectedMunicipality, selectedForm, selectedAvaliacao, forms, schoolYear]);
 
   // Escola(s) → séries
   useEffect(() => {
@@ -770,7 +785,7 @@ const InseAvaliacaoReport = () => {
     } else {
       setGrades([]);
     }
-  }, [selectedState, selectedMunicipality, selectedForm, selectedAvaliacao, selectedSchools, forms]);
+  }, [selectedState, selectedMunicipality, selectedForm, selectedAvaliacao, selectedSchools, forms, schoolYear]);
 
   // Série(s) → turmas
   useEffect(() => {
@@ -820,7 +835,7 @@ const InseAvaliacaoReport = () => {
     } else {
       setClasses([]);
     }
-  }, [selectedState, selectedMunicipality, selectedForm, selectedAvaliacao, selectedSchools, selectedGrades, forms]);
+  }, [selectedState, selectedMunicipality, selectedForm, selectedAvaliacao, selectedSchools, selectedGrades, forms, schoolYear]);
 
   useEffect(() => {
     const selected = forms.find((form) => form.id === selectedForm);
@@ -854,6 +869,7 @@ const InseAvaliacaoReport = () => {
       alunos: selectedAlunos,
       page,
       limit,
+      ano: schoolYear,
     };
     if (selectedSchools.length > 0) params.escola = selectedSchools.join(',');
     if (selectedGrades.length > 0) params.serie = selectedGrades.join(',');
@@ -900,6 +916,7 @@ const InseAvaliacaoReport = () => {
     periodoInicio,
     periodoFim,
     toast,
+    schoolYear,
   ]);
 
   useEffect(() => {
@@ -2547,11 +2564,12 @@ const InseAvaliacaoReport = () => {
             Filtros
           </CardTitle>
           <CardDescription>
-            Selecione estado, município, formulário, avaliação e ao menos uma escola para gerar o relatório
+            Selecione ano letivo, estado, município, formulário, avaliação e ao menos uma escola para gerar o relatório
           </CardDescription>
         </CardHeader>
         <CardContent>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 xl:grid-cols-9 gap-4">
+            <SchoolYearSelect disabled={isLoadingFilters} />
             <div className="space-y-2">
               <label className="text-sm font-medium">Estado *</label>
               <Select value={selectedState} onValueChange={setSelectedState} disabled={isLoadingFilters}>

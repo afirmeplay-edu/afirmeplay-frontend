@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
@@ -46,6 +46,8 @@ import {
 } from '@/components/filters/instrumentPickerHelpers';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/context/authContext';
+import { SchoolYearSelect } from '@/components/filters/SchoolYearSelect';
+import { useSchoolYear } from '@/hooks/useSchoolYear';
 import {
   getUserHierarchyContext,
   getRestrictionMessage,
@@ -260,6 +262,7 @@ export default function RelatorioMapaQuestoes({
   const navigate = useNavigate();
   const { toast } = useToast();
   const { user } = useAuth();
+  const [schoolYear] = useSchoolYear();
 
   const isCartao = flow === 'cartao';
   const instrumentLabel = isCartao ? 'Cartão-resposta' : 'Avaliação';
@@ -306,6 +309,16 @@ export default function RelatorioMapaQuestoes({
     selectedEstado !== 'all' && selectedMunicipio !== 'all' && selectedAvaliacao !== 'all';
 
   const lockedSchoolId = roleRequiresSpecificSchool ? userHierarchyContext?.school?.id : undefined;
+
+  const prevSchoolYearRef = useRef(schoolYear);
+  useEffect(() => {
+    if (prevSchoolYearRef.current === schoolYear) return;
+    prevSchoolYearRef.current = schoolYear;
+    setSelectedAvaliacao('all');
+    setSelectedSerie('all');
+    setSelectedTurma('all');
+    setReport(null);
+  }, [schoolYear]);
 
   const avaliacaoPickerItems = useMemo(
     () => toInstrumentPickerItems(avaliacoesOpcoes),
@@ -377,7 +390,7 @@ export default function RelatorioMapaQuestoes({
       }
     };
     void loadHierarchy();
-  }, [user?.id, user?.role, toast, reportEntityType]);
+  }, [user?.id, user?.role, toast, reportEntityType, schoolYear]);
 
   useEffect(() => {
     let cancelled = false;
@@ -396,7 +409,7 @@ export default function RelatorioMapaQuestoes({
     return () => {
       cancelled = true;
     };
-  }, [reportEntityType]);
+  }, [reportEntityType, schoolYear]);
 
   useEffect(() => {
     if (selectedEstado === 'all') {
@@ -422,7 +435,7 @@ export default function RelatorioMapaQuestoes({
     return () => {
       cancelled = true;
     };
-  }, [selectedEstado, reportEntityType]);
+  }, [selectedEstado, reportEntityType, schoolYear]);
 
   useEffect(() => {
     if (selectedEstado === 'all' || selectedMunicipio === 'all') {
@@ -449,7 +462,7 @@ export default function RelatorioMapaQuestoes({
     return () => {
       cancelled = true;
     };
-  }, [selectedEstado, selectedMunicipio, reportEntityType]);
+  }, [selectedEstado, selectedMunicipio, reportEntityType, schoolYear]);
 
   useEffect(() => {
     if (selectedEstado === 'all' || selectedMunicipio === 'all' || selectedAvaliacao === 'all') {
@@ -491,6 +504,7 @@ export default function RelatorioMapaQuestoes({
     selectedAvaliacao,
     reportEntityType,
     lockedSchoolId,
+    schoolYear,
   ]);
 
   useEffect(() => {
@@ -524,7 +538,7 @@ export default function RelatorioMapaQuestoes({
     return () => {
       cancelled = true;
     };
-  }, [selectedEstado, selectedMunicipio, selectedAvaliacao, selectedEscola, reportEntityType]);
+  }, [selectedEstado, selectedMunicipio, selectedAvaliacao, selectedEscola, reportEntityType, schoolYear]);
 
   useEffect(() => {
     if (
@@ -570,6 +584,7 @@ export default function RelatorioMapaQuestoes({
     selectedEscola,
     selectedSerie,
     reportEntityType,
+    schoolYear,
   ]);
 
   const handleEstadoChange = useCallback(
@@ -831,7 +846,7 @@ export default function RelatorioMapaQuestoes({
             Filtros
           </CardTitle>
           <CardDescription>
-            Estado, município e {instrumentSingular} são obrigatórios. Escola, série e turma são
+            Ano letivo, estado, município e {instrumentSingular} são obrigatórios. Escola, série e turma são
             opcionais (Todas = agregado do escopo).
           </CardDescription>
           {hidePageHeading && user?.role && (
@@ -840,6 +855,7 @@ export default function RelatorioMapaQuestoes({
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <SchoolYearSelect disabled={loadingEstados} />
             <div className="space-y-2">
               <label className="text-sm font-medium">Estado</label>
               <Select

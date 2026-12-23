@@ -1,4 +1,5 @@
 import { api } from '@/lib/api';
+import { getSelectedSchoolYear } from '@/lib/applicationCycle';
 import { isResultadosAlunosFiltro } from '@/constants/resultadosAlunosFiltro';
 import type {
   ComparisonResponse,
@@ -129,6 +130,7 @@ export class AnswerSheetComparisonApiService {
     if (params.escola) search.set('escola', params.escola);
     if (params.serie) search.set('serie', params.serie);
     if (params.tipo_area && params.tipo_area !== 'all') search.set('tipo_area', params.tipo_area);
+    search.set('ano', String(getSelectedSchoolYear()));
     const query = search.toString();
     const url = `/answer-sheets/evolucao/opcoes-filtros${query ? `?${query}` : ''}`;
     const requestConfig = params.municipio ? { meta: { cityId: params.municipio } } : {};
@@ -155,6 +157,7 @@ export class AnswerSheetComparisonApiService {
     if (filters.nome_aluno?.trim()) params.set('nome_aluno', filters.nome_aluno.trim());
     if (filters.data_inicio) params.set('data_inicio', filters.data_inicio);
     if (filters.data_fim) params.set('data_fim', filters.data_fim);
+    params.set('ano', String(getSelectedSchoolYear()));
 
     const requestConfig = { meta: { cityId: filters.municipio } };
     const response = await api.get<AnswerSheetEvolucaoAlunosResponse>(
@@ -182,6 +185,7 @@ export class AnswerSheetComparisonApiService {
     if (filters.nome?.trim()) params.set('nome', filters.nome.trim());
     if (filters.data_inicio) params.set('data_inicio', filters.data_inicio);
     if (filters.data_fim) params.set('data_fim', filters.data_fim);
+    params.set('ano', String(getSelectedSchoolYear()));
 
     const requestConfig = { meta: { cityId: filters.municipio } };
     const response = await api.get<AnswerSheetEvolucaoGabaritosResponse>(

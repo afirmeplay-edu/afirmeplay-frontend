@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
@@ -50,6 +50,8 @@ import {
 } from '@/components/filters/instrumentPickerHelpers';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/context/authContext';
+import { SchoolYearSelect } from '@/components/filters/SchoolYearSelect';
+import { useSchoolYear } from '@/hooks/useSchoolYear';
 import {
   getUserHierarchyContext,
   getRestrictionMessage,
@@ -297,6 +299,7 @@ export default function RelatorioBoletimAluno({
   const navigate = useNavigate();
   const { toast } = useToast();
   const { user } = useAuth();
+  const [schoolYear] = useSchoolYear();
 
   const isCartao = flow === 'cartao';
   const instrumentLabel = isCartao ? 'Cartão-resposta' : 'Avaliação';
@@ -352,6 +355,18 @@ export default function RelatorioBoletimAluno({
     selectedEstado !== 'all' && selectedMunicipio !== 'all' && selectedAvaliacao !== 'all';
 
   const lockedSchoolId = roleRequiresSpecificSchool ? userHierarchyContext?.school?.id : undefined;
+
+  const prevSchoolYearRef = useRef(schoolYear);
+  useEffect(() => {
+    if (prevSchoolYearRef.current === schoolYear) return;
+    prevSchoolYearRef.current = schoolYear;
+    setSelectedAvaliacao('all');
+    setSelectedSerie('all');
+    setSelectedTurma('all');
+    setSelectedAluno('all');
+    setSelectedAlunoMeta(null);
+    setReport(null);
+  }, [schoolYear]);
 
   const avaliacaoPickerItems = useMemo(
     () => toInstrumentPickerItems(avaliacoesOpcoes),
@@ -436,7 +451,7 @@ export default function RelatorioBoletimAluno({
       }
     };
     void loadHierarchy();
-  }, [user?.id, user?.role, toast, reportEntityType]);
+  }, [user?.id, user?.role, toast, reportEntityType, schoolYear]);
 
   useEffect(() => {
     let cancelled = false;
@@ -454,7 +469,7 @@ export default function RelatorioBoletimAluno({
     return () => {
       cancelled = true;
     };
-  }, [reportEntityType]);
+  }, [reportEntityType, schoolYear]);
 
   useEffect(() => {
     if (selectedEstado === 'all') {
@@ -479,7 +494,7 @@ export default function RelatorioBoletimAluno({
     return () => {
       cancelled = true;
     };
-  }, [selectedEstado, reportEntityType]);
+  }, [selectedEstado, reportEntityType, schoolYear]);
 
   useEffect(() => {
     if (selectedEstado === 'all' || selectedMunicipio === 'all') {
@@ -505,7 +520,7 @@ export default function RelatorioBoletimAluno({
     return () => {
       cancelled = true;
     };
-  }, [selectedEstado, selectedMunicipio, reportEntityType]);
+  }, [selectedEstado, selectedMunicipio, reportEntityType, schoolYear]);
 
   useEffect(() => {
     if (selectedEstado === 'all' || selectedMunicipio === 'all' || selectedAvaliacao === 'all') {
@@ -539,7 +554,7 @@ export default function RelatorioBoletimAluno({
     return () => {
       cancelled = true;
     };
-  }, [selectedEstado, selectedMunicipio, selectedAvaliacao, reportEntityType, lockedSchoolId]);
+  }, [selectedEstado, selectedMunicipio, selectedAvaliacao, reportEntityType, lockedSchoolId, schoolYear]);
 
   useEffect(() => {
     if (selectedEstado === 'all' || selectedMunicipio === 'all' || selectedAvaliacao === 'all') {
@@ -572,7 +587,7 @@ export default function RelatorioBoletimAluno({
     return () => {
       cancelled = true;
     };
-  }, [selectedEstado, selectedMunicipio, selectedAvaliacao, selectedEscola, reportEntityType]);
+  }, [selectedEstado, selectedMunicipio, selectedAvaliacao, selectedEscola, reportEntityType, schoolYear]);
 
   useEffect(() => {
     if (
@@ -618,6 +633,7 @@ export default function RelatorioBoletimAluno({
     selectedEscola,
     selectedSerie,
     reportEntityType,
+    schoolYear,
   ]);
 
   const fetchAlunos = useCallback(
@@ -628,6 +644,7 @@ export default function RelatorioBoletimAluno({
       }
       setLoadingAlunos(true);
       try {
+        void schoolYear;
         const data = await BoletimAlunoApiService.getOpcoesFiltros({
           estado: selectedEstado,
           municipio: selectedMunicipio,
@@ -658,6 +675,7 @@ export default function RelatorioBoletimAluno({
       selectedTurma,
       alunoSearchDebounced,
       reportEntityType,
+      schoolYear,
     ]
   );
 
@@ -920,7 +938,7 @@ export default function RelatorioBoletimAluno({
             Filtros
           </CardTitle>
           <CardDescription>
-            Estado, município e {instrumentSingular} são obrigatórios. Aluno pode ser um específico ou
+            Ano letivo, estado, município e {instrumentSingular} são obrigatórios. Aluno pode ser um específico ou
             todos os que realizaram a prova.
           </CardDescription>
           {hidePageHeading && user?.role && (
@@ -929,6 +947,7 @@ export default function RelatorioBoletimAluno({
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <SchoolYearSelect disabled={loadingEstados} />
             <div className="space-y-2">
               <label className="text-sm font-medium">Estado</label>
               <Select value={selectedEstado} onValueChange={handleEstadoChange} disabled={loadingEstados}>

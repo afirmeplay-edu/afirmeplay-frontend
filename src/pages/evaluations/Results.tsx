@@ -2439,6 +2439,8 @@ export default function Results({ hidePageHeading = false }: ResultsProps = {}) 
         </CardHeader>
         <CardContent className="overflow-visible">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-4 w-full min-w-0">
+            <SchoolYearSelect disabled={isLoadingFilters} />
+
             {/* Estado */}
             <div className="space-y-2">
               <label className="text-sm font-medium">Estado</label>
@@ -2460,8 +2462,6 @@ export default function Results({ hidePageHeading = false }: ResultsProps = {}) 
                 </SelectContent>
               </Select>
             </div>
-
-            <SchoolYearSelect disabled={isLoadingFilters} />
 
             {/* Município */}
             <div className="space-y-2">
