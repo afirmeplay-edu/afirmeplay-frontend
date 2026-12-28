@@ -8,10 +8,11 @@ export const OFFLINE_PACK_MAX_REDEMPTIONS_MIN = 1;
 export const OFFLINE_PACK_MAX_REDEMPTIONS_MAX = 10000;
 export const OFFLINE_PACK_MAX_REDEMPTIONS_DEFAULT = 50;
 
-export type OfflinePackScopeMunicipality = { type: 'municipality' };
+export type OfflinePackScopeMunicipality = { type: 'municipality'; ano?: number };
 
 export type OfflinePackScopeCustom = {
   type: 'custom';
+  ano?: number;
   school_ids?: string[];
   test_ids?: string[];
   gabarito_ids?: string[];
@@ -23,9 +24,10 @@ export type OfflinePackScopeCustom = {
 export type OfflinePackScope = OfflinePackScopeMunicipality | OfflinePackScopeCustom;
 
 export type OfflinePackScopePayload =
-  | { type: 'municipality' }
+  | { type: 'municipality'; ano: number }
   | {
       type: 'custom';
+      ano: number;
       school_ids: string[];
       test_ids: string[];
       gabarito_ids: string[];
@@ -210,14 +212,16 @@ export function buildScopePayload(
     formIds: Set<string>;
     classIds: Set<string>;
     studentIds: Set<string>;
-  }
+  },
+  ano: number
 ): OfflinePackScopePayload {
   if (scopeMode === 'municipality') {
-    return { type: 'municipality' };
+    return { type: 'municipality', ano };
   }
   const studentIds = [...selections.studentIds];
   return {
     type: 'custom',
+    ano,
     school_ids: [...selections.schoolIds],
     test_ids: [...selections.testIds],
     gabarito_ids: [...selections.gabaritoIds],

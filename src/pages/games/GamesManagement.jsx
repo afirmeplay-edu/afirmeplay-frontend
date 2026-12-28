@@ -21,7 +21,8 @@ import {
     Globe,
     Search,
     School,
-    BookOpen
+    BookOpen,
+    Radio
 } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { useAuth } from '@/context/authContext';
@@ -572,6 +573,25 @@ const GamesManagement = () => {
                     </div>
                 )}
             </div>
+
+            {canCreateGames && (
+                <Card className="border-primary/40 bg-primary/5">
+                    <CardContent className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
+                        <div className="flex items-start gap-3">
+                            <Radio className="w-6 h-6 mt-0.5 text-primary shrink-0" />
+                            <div className="space-y-1">
+                                <h3 className="text-lg font-semibold">Desafio ao Vivo</h3>
+                                <p className="text-sm text-muted-foreground">
+                                    Jogue com a turma toda pelo celular, com placar na hora. Funciona sem internet na escola.
+                                </p>
+                            </div>
+                        </div>
+                        <Button onClick={() => navigate('/app/jogos/ao-vivo')} className="shrink-0">
+                            Montar desafio
+                        </Button>
+                    </CardContent>
+                </Card>
+            )}
 
             {/* Abas para alternar entre Meus Jogos e Todos os Jogos */}
             {canCreateGames && (

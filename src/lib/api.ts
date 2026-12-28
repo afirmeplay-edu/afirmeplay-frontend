@@ -127,6 +127,7 @@ api.interceptors.response.use(
                 '/student-answers/save-partial',
                 '/answer-sheets/correct-new',
                 '/school',
+                '/ao-vivo/',
             ];
             
             // Se o erro tem uma mensagem específica no campo 'error', preservar o erro original

@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '@/context/authContext';
 import { api } from '@/lib/api';
 import { useToast } from '@/hooks/use-toast';
+import { useSchoolYear } from '@/hooks/useSchoolYear';
+import { parseSchoolYear } from '@/lib/applicationCycle';
 import { getUserHierarchyContext, cityIdQueryParamForAdmin } from '@/utils/userHierarchy';
 import { EvaluationResultsApiService } from '@/services/evaluation/evaluationResultsApi';
 import type { OfflinePackScope, OfflinePackContentType } from '@/services/mobile/offlinePackApi';
@@ -65,6 +67,7 @@ export function useOfflinePackForm(options: UseOfflinePackFormOptions = {}) {
   } = options;
   const { user } = useAuth();
   const { toast } = useToast();
+  const [schoolYear, setSchoolYear] = useSchoolYear();
   const scopeInitialSyncDoneRef = useRef(false);
   const packScopeRef = useRef(initialScope ? normalizePackScope(initialScope) : null);
   const locationHydratedRef = useRef(false);
@@ -383,15 +386,17 @@ export function useOfflinePackForm(options: UseOfflinePackFormOptions = {}) {
         }));
         setTests(normalized);
 
+        const allowed = new Set(normalized.map((t) => t.id));
         const scopeTestIds = scopeTestIdsFromPack(packScopeRef.current);
-        if (scopeTestIds.length > 0) {
-          const allowed = new Set(normalized.map((t) => t.id));
+        if (scopeTestIds.length > 0 && !scopeInitialSyncDoneRef.current) {
           setSelectedTestIds(new Set(scopeTestIds.filter((id) => allowed.has(id))));
+          return;
         }
+        setSelectedTestIds((prev) => new Set([...prev].filter((id) => allowed.has(id))));
       })
       .catch(() => setTests([]))
       .finally(() => setLoadingTests(false));
-  }, [selectedStateId, selectedCityId, adminCityIdQuery]);
+  }, [selectedStateId, selectedCityId, adminCityIdQuery, schoolYear]);
 
   useEffect(() => {
     if (selectedCityId === OFFLINE_SELECT_NONE) {
@@ -403,7 +408,7 @@ export function useOfflinePackForm(options: UseOfflinePackFormOptions = {}) {
     api
       .get<{ gabaritos?: Array<{ id: string; title: string; num_questions?: number }> }>(
         '/answer-sheets/gabaritos',
-        req
+        { params: { page: 1, per_page: 500, ano: schoolYear }, ...req }
       )
       .then((res) => {
         const rows = Array.isArray(res.data?.gabaritos) ? res.data.gabaritos : [];
@@ -414,15 +419,17 @@ export function useOfflinePackForm(options: UseOfflinePackFormOptions = {}) {
         }));
         setGabaritos(normalized);
 
+        const allowed = new Set(normalized.map((g) => g.id));
         const scopeGabaritoIds = scopeGabaritoIdsFromPack(packScopeRef.current);
-        if (scopeGabaritoIds.length > 0) {
-          const allowed = new Set(normalized.map((g) => g.id));
+        if (scopeGabaritoIds.length > 0 && !scopeInitialSyncDoneRef.current) {
           setSelectedGabaritoIds(new Set(scopeGabaritoIds.filter((id) => allowed.has(id))));
+          return;
         }
+        setSelectedGabaritoIds((prev) => new Set([...prev].filter((id) => allowed.has(id))));
       })
       .catch(() => setGabaritos([]))
       .finally(() => setLoadingGabaritos(false));
-  }, [selectedCityId]);
+  }, [selectedCityId, schoolYear]);
 
   useEffect(() => {
     if (selectedCityId === OFFLINE_SELECT_NONE) {
@@ -440,7 +447,7 @@ export function useOfflinePackForm(options: UseOfflinePackFormOptions = {}) {
           recipientsCount?: number;
           sentAt?: string;
         }>;
-      }>('/forms', { params: { page: 1, limit: 500, isActive: true }, ...req })
+      }>('/forms', { params: { page: 1, limit: 500, isActive: true, ano: schoolYear }, ...req })
       .then((res) => {
         const rows = Array.isArray(res.data?.data) ? res.data.data : [];
         const sent = rows.filter((f) => (f.recipientsCount ?? 0) > 0 || Boolean(f.sentAt));
@@ -452,15 +459,17 @@ export function useOfflinePackForm(options: UseOfflinePackFormOptions = {}) {
         }));
         setSocioeconomicForms(normalized);
 
+        const allowed = new Set(normalized.map((f) => f.id));
         const scopeFormIds = scopeFormIdsFromPack(packScopeRef.current);
-        if (scopeFormIds.length > 0) {
-          const allowed = new Set(normalized.map((f) => f.id));
+        if (scopeFormIds.length > 0 && !scopeInitialSyncDoneRef.current) {
           setSelectedFormIds(new Set(scopeFormIds.filter((id) => allowed.has(id))));
+          return;
         }
+        setSelectedFormIds((prev) => new Set([...prev].filter((id) => allowed.has(id))));
       })
       .catch(() => setSocioeconomicForms([]))
       .finally(() => setLoadingForms(false));
-  }, [selectedCityId]);
+  }, [selectedCityId, schoolYear]);
 
   useEffect(() => {
     if (!singleClassIdForStudents || selectedCityId === OFFLINE_SELECT_NONE) {
@@ -521,6 +530,14 @@ export function useOfflinePackForm(options: UseOfflinePackFormOptions = {}) {
     if (initialScope) return;
     scopeInitialSyncDoneRef.current = true;
   }, [initialScope]);
+
+  /** Edição: o ano gravado no pacote passa a ser o recorte das listas. */
+  useEffect(() => {
+    const parsed = parseSchoolYear(
+      initialScope && typeof initialScope === 'object' ? initialScope.ano : null
+    );
+    if (parsed != null) setSchoolYear(parsed);
+  }, [initialScope, setSchoolYear]);
 
   /** Após hidratação: turmas fora das escolas selecionadas saem do escopo. */
   useEffect(() => {
@@ -735,6 +752,8 @@ export function useOfflinePackForm(options: UseOfflinePackFormOptions = {}) {
   return {
     user,
     isAdmin,
+    schoolYear,
+    setSchoolYear,
     hasCityContext,
     cityIdForAdminHeader,
     effectiveCityIdForQuery,
