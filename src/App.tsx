@@ -113,6 +113,8 @@ const CompetitionRankingPage = React.lazy(() => import("@/pages/competitions/Com
 const GamesManagement = React.lazy(() => import("@/pages/games/GamesManagement"));
 const AddGame = React.lazy(() => import("@/pages/games/AddGame"));
 const StudentGames = React.lazy(() => import("@/pages/games/StudentGames"));
+const AoVivo = React.lazy(() => import("@/pages/games/AoVivo"));
+const AoVivoPartida = React.lazy(() => import("@/pages/games/AoVivoPartida"));
 const GameView = React.lazy(() => import("./components/games/GameView"));
 
 // store
@@ -353,6 +355,8 @@ const App = () => {
               <Route path="/app/agenda" element={<PrivateRoute><AdminAgenda /></PrivateRoute>} />
               <Route path="/app/jogos" element={<PrivateRoute><GamesManagement /></PrivateRoute>} />
               <Route path="/app/jogos/adicionar" element={<PrivateRoute><AddGame /></PrivateRoute>} />
+              <Route path="/app/jogos/ao-vivo" element={<PrivateRoute><RoleRoute allowed={['admin', 'tecadm', 'diretor', 'coordenador', 'professor']}><AoVivo /></RoleRoute></PrivateRoute>} />
+              <Route path="/app/jogos/ao-vivo/partidas/:id" element={<PrivateRoute><RoleRoute allowed={['admin', 'tecadm', 'diretor', 'coordenador', 'professor']}><AoVivoPartida /></RoleRoute></PrivateRoute>} />
               <Route path="/app/jogos/:id" element={<PrivateRoute><GameView /></PrivateRoute>} />
               <Route path="/app/play-tv" element={<PrivateRoute><PlayTvManagement /></PrivateRoute>} />
               <Route path="/app/play-tv/:id" element={<PrivateRoute><PlayTvVideoView /></PrivateRoute>} />
