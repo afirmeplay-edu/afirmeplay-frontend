@@ -682,7 +682,7 @@ export default function RelatorioUnificado({
             Relatório Unificado
           </h1>
           <p className="text-muted-foreground text-sm sm:text-base">
-            Junta por aluno os resultados da avaliação com o nível de leitura (Afirme Ler).
+            Junta por aluno os resultados da avaliação com o nível de leitura (Afirme Alfabetização).
           </p>
           {user?.role && (
             <p className="text-sm text-blue-600 dark:text-blue-400">
@@ -852,7 +852,7 @@ export default function RelatorioUnificado({
           <div className="rounded-md border bg-muted/30 p-4 space-y-3">
             <p className="text-sm font-medium flex items-center gap-2">
               <BookOpen className="h-4 w-4" />
-              Avaliação de leitura (Afirme Ler)
+              Avaliação de leitura (Afirme Alfabetização)
             </p>
             <div className="space-y-2 max-w-md">
               <label className="text-sm font-medium">Leitura</label>
