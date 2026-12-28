@@ -118,9 +118,13 @@ export function formatExpiresAt(iso: string): string {
 }
 
 export function scopeSummary(scope: OfflinePackScope): string {
-  if (scope.type === 'municipality') return 'Município inteiro';
+  const year = typeof scope.ano === 'number' ? String(scope.ano) : null;
+  if (scope.type === 'municipality') {
+    return year ? `Município inteiro · ${year}` : 'Município inteiro';
+  }
   const parts: string[] = [];
   const n = (arr?: string[]) => arr?.length ?? 0;
+  if (year) parts.push(year);
   if (n(scope.school_ids)) parts.push(`${n(scope.school_ids)} escola(s)`);
   if (n(scope.class_ids)) parts.push(`${n(scope.class_ids)} turma(s)`);
   if (n(scope.test_ids)) parts.push(`${n(scope.test_ids)} prova(s)`);
@@ -145,6 +149,7 @@ export function normalizePackScope(scope: OfflinePackScope): OfflinePackScope {
   if (hasCustomIds) {
     return {
       type: 'custom',
+      ano: typeof raw.ano === 'number' ? raw.ano : undefined,
       school_ids: Array.isArray(raw.school_ids) ? raw.school_ids.map(String) : [],
       class_ids: Array.isArray(raw.class_ids) ? raw.class_ids.map(String) : [],
       test_ids: Array.isArray(raw.test_ids) ? raw.test_ids.map(String) : [],

@@ -10,7 +10,7 @@ export default function RelatoriosUnificadoHub() {
       defaultTab="avaliacao"
       title="Relatório Unificado"
       titleIcon={Combine}
-      description="Junta por aluno os resultados da avaliação (online ou cartão-resposta) com o nível de leitura do Afirme Ler."
+      description="Junta por aluno os resultados da avaliação (online ou cartão-resposta) com o nível de leitura do Afirme Alfabetização."
       avaliacao={<RelatorioUnificado flow="digital" hidePageHeading />}
       cartao={<RelatorioUnificado flow="cartao" hidePageHeading />}
     />

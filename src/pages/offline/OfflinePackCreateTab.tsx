@@ -60,7 +60,7 @@ export function OfflinePackCreateTab({ form, onCreated }: OfflinePackCreateTabPr
     setSubmitting(true);
     setResult(null);
     try {
-      const scope = buildScopePayload(scopeMode, selections);
+      const scope = buildScopePayload(scopeMode, selections, form.schoolYear);
       const data = await registerOfflinePack(
         {
           scope,

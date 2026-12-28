@@ -130,6 +130,7 @@ function shouldAttachSchoolYear(url: string): boolean {
   if (path.includes("/answer-sheets/relatorio")) return true;
   if (path.includes("/answer-sheets/generate")) return true;
   if (path.includes("/answer-sheets/gabarito/") && path.includes("/download")) return true;
+  if (path === "/answer-sheets/gabaritos" || path === "/answer-sheets/gabaritos/") return true;
   if (path.includes("/test/compare")) return true;
   if (path.includes("/test/evolution")) return true;
   if (/\/test\/[^/]+\/classes\/?$/.test(path)) return true;

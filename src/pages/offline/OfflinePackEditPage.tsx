@@ -155,7 +155,7 @@ function OfflinePackEditForm({
     setSaving(true);
     try {
       const body = {
-        scope: buildScopePayload(form.scopeMode, form.selections),
+        scope: buildScopePayload(form.scopeMode, form.selections, form.schoolYear),
         expires_at: datetimeLocalToUtcIsoZ(form.expiresAtLocal),
         max_redemptions: form.maxRedemptions,
         content_type: {

@@ -8,6 +8,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { cn } from '@/lib/utils';
 import { toggleInSet, type ClassRow, type SchoolRow, type StudentRow, type TestRow, type GabaritoRow, type SocioeconomicFormRow } from './offlinePackShared';
 import type { useOfflinePackForm } from './useOfflinePackForm';
+import { SchoolYearSelect } from '@/components/filters/SchoolYearSelect';
 
 type FormSlice = Pick<
   ReturnType<typeof useOfflinePackForm>,
@@ -105,6 +106,18 @@ export function OfflinePackScopeForm({
 
   return (
     <>
+      <Card className="border-border/80 shadow-sm">
+        <CardHeader className="pb-4">
+          <CardTitle className="text-lg">Ano letivo</CardTitle>
+          <CardDescription>
+            O pacote leva só as avaliações, cartões e formulários deste ano, o mesmo recorte usado no restante do sistema.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="max-w-xs">
+          <SchoolYearSelect disabled={readOnly} />
+        </CardContent>
+      </Card>
+
       <Card className="border-border/80 shadow-sm">
         <CardHeader className="pb-4">
           <CardTitle className="text-lg">Tipo de Conteúdo</CardTitle>
