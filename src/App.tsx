@@ -13,6 +13,7 @@ import FullscreenLayout from "./components/layout/FullscreenLayout";
 import { AppThemeStyles } from "./components/layout/AppThemeStyles";
 import { PrivateRoute } from "./components/PrivateRoute";
 import { RoleRoute } from "./components/layout/RoleRoute";
+import { rotaDaSalaGuardada } from "./lib/linkDaSala";
 
 // Lazy loading para reduzir o tamanho dos chunks
 
@@ -110,12 +111,10 @@ const CompetitionTest = React.lazy(() => import("@/pages/competitions/Competitio
 const CompetitionRankingPage = React.lazy(() => import("@/pages/competitions/CompetitionRanking"));
 
 // games
-const GamesManagement = React.lazy(() => import("@/pages/games/GamesManagement"));
-const AddGame = React.lazy(() => import("@/pages/games/AddGame"));
-const StudentGames = React.lazy(() => import("@/pages/games/StudentGames"));
+const JogosProfessor = React.lazy(() => import("@/pages/games/JogosProfessor"));
+const JogosAluno = React.lazy(() => import("@/pages/games/JogosAluno"));
 const AoVivo = React.lazy(() => import("@/pages/games/AoVivo"));
 const AoVivoPartida = React.lazy(() => import("@/pages/games/AoVivoPartida"));
-const GameView = React.lazy(() => import("./components/games/GameView"));
 
 // store
 const Loja = React.lazy(() => import("@/pages/store/Loja"));
@@ -220,7 +219,7 @@ const App = () => {
   // Função para determinar a rota baseada no papel do usuário
   const getBaseRoute = () => {
     if (!user.id) return '/';
-    return user.role === 'aluno' ? '/aluno' : '/app';
+    return user.role === 'aluno' ? rotaDaSalaGuardada() || '/aluno' : '/app';
   };
 
   return (
@@ -279,8 +278,8 @@ const App = () => {
               <Route path="/aluno/avaliacao/:id/resultado" element={<PrivateRoute><StudentResult /></PrivateRoute>} />
               <Route path="/aluno/agenda" element={<PrivateRoute><StudentAgenda /></PrivateRoute>} />
               <Route path="/aluno/editar-atalhos" element={<PrivateRoute><EditQuickLinks /></PrivateRoute>} />
-              <Route path="/aluno/jogos" element={<PrivateRoute><StudentGames /></PrivateRoute>} />
-              <Route path="/aluno/jogos/:id" element={<PrivateRoute><GameView /></PrivateRoute>} />
+              <Route path="/aluno/jogos" element={<PrivateRoute><JogosAluno /></PrivateRoute>} />
+              <Route path="/aluno/jogos/:id" element={<Navigate to="/aluno/jogos" replace />} />
               <Route path="/aluno/play-tv" element={<PrivateRoute><PlayTvStudent /></PrivateRoute>} />
               <Route path="/aluno/play-tv/:id" element={<PrivateRoute><PlayTvVideoView /></PrivateRoute>} />
               <Route path="/aluno/plantao-online" element={<PrivateRoute><PlantaoOnlineStudent /></PrivateRoute>} />
@@ -353,11 +352,10 @@ const App = () => {
               <Route path="/app/calculadora-saeb" element={<PrivateRoute><IdebCalculatorPage /></PrivateRoute>} />
               <Route path="/app/calculo-metas" element={<PrivateRoute><IdebMetaCalculatorPage /></PrivateRoute>} />
               <Route path="/app/agenda" element={<PrivateRoute><AdminAgenda /></PrivateRoute>} />
-              <Route path="/app/jogos" element={<PrivateRoute><GamesManagement /></PrivateRoute>} />
-              <Route path="/app/jogos/adicionar" element={<PrivateRoute><AddGame /></PrivateRoute>} />
+              <Route path="/app/jogos" element={<PrivateRoute><RoleRoute allowed={['admin', 'tecadm', 'diretor', 'coordenador', 'professor']}><JogosProfessor /></RoleRoute></PrivateRoute>} />
               <Route path="/app/jogos/ao-vivo" element={<PrivateRoute><RoleRoute allowed={['admin', 'tecadm', 'diretor', 'coordenador', 'professor']}><AoVivo /></RoleRoute></PrivateRoute>} />
               <Route path="/app/jogos/ao-vivo/partidas/:id" element={<PrivateRoute><RoleRoute allowed={['admin', 'tecadm', 'diretor', 'coordenador', 'professor']}><AoVivoPartida /></RoleRoute></PrivateRoute>} />
-              <Route path="/app/jogos/:id" element={<PrivateRoute><GameView /></PrivateRoute>} />
+              <Route path="/app/jogos/:id" element={<Navigate to="/app/jogos" replace />} />
               <Route path="/app/play-tv" element={<PrivateRoute><PlayTvManagement /></PrivateRoute>} />
               <Route path="/app/play-tv/:id" element={<PrivateRoute><PlayTvVideoView /></PrivateRoute>} />
               <Route path="/app/plantao" element={<PrivateRoute><PlantaoOnline /></PrivateRoute>} />

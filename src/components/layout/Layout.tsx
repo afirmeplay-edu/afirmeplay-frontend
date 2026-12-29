@@ -14,9 +14,13 @@ type LayoutProps = {
   children: ReactNode;
 };
 
+/** Os jogos usam isto para ocupar a altura da tela ao lado do menu, sem rolagem na página. */
+export type LayoutContexto = { ocuparTela: (ocupar: boolean) => void };
+
 export default function Layout() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
+  const [telaOcupada, ocuparTela] = useState(false);
   const { user, needsOnboarding, onboardingProfile } = useAuth();
   const globalThemeStyles = useGlobalThemeStyles();
 
@@ -55,7 +59,7 @@ export default function Layout() {
   }, [isMobileMenuOpen]);
 
   return (
-    <div className="flex min-h-screen min-h-[100dvh] bg-background" style={Object.keys(globalThemeStyles).length > 0 ? globalThemeStyles : undefined}>
+    <div className={`flex bg-background ${telaOcupada ? "fixed inset-0 overflow-hidden" : "min-h-screen min-h-[100dvh]"}`} style={Object.keys(globalThemeStyles).length > 0 ? globalThemeStyles : undefined}>
       {showOnboarding && (
         <OnboardingModal
           open={true}
@@ -131,12 +135,13 @@ export default function Layout() {
       <main className={cn(
         "flex-1 min-h-0 overflow-y-auto overflow-x-hidden relative",
         "pt-16 md:pt-0",
-        "bg-background min-h-screen min-h-[100dvh]"
+        "bg-background",
+        telaOcupada ? "overflow-hidden" : "min-h-screen min-h-[100dvh]"
       )}>
         {/* Content Container - padding-bottom extra no mobile para nada ficar cortado */}
         <div className="px-4 py-4 pb-10 md:pb-6 md:p-6">
           <div className="max-w-7xl mx-auto min-w-0">
-            <Outlet />
+            <Outlet context={{ ocuparTela } satisfies LayoutContexto} />
           </div>
         </div>
       </main>
