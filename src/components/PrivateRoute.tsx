@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/context/authContext';
+import { esquecerLinkDaSala, guardarLinkDaSala } from '@/lib/linkDaSala';
 import { hasRestrictedStaffAccess, isAplicadorRole } from '@/utils/restrictedStaffAccess';
 
 interface PrivateRouteProps {
@@ -20,7 +21,10 @@ export function PrivateRoute({ children }: PrivateRouteProps) {
     const checkAuth = async () => {
       try {
         const isValid = await persistUser();
-        if (!isValid) {
+        if (isValid) {
+          esquecerLinkDaSala();
+        } else {
+          guardarLinkDaSala();
           navigate('/');
         }
       } catch (error) {

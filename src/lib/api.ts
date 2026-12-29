@@ -2,6 +2,7 @@ import axios from 'axios'
 import { toast } from 'react-toastify'
 import { getStoredReferenceCityId } from '@/lib/planReferenceStorage'
 import { applyApplicationCycleToRequest } from '@/lib/applicationCycle'
+import { guardarLinkDaSala } from '@/lib/linkDaSala'
 import { notifyRosterChanged, requestAffectsRoster } from '@/lib/rosterEvents'
 import { isPlanInsufficientError } from '@/types/entitlements'
 
@@ -96,6 +97,7 @@ api.interceptors.response.use(
                 return Promise.reject(error)
             }
             localStorage.removeItem('token')
+            guardarLinkDaSala()
             window.location.href = '/'
             return Promise.reject(error)
         } else if (error.code === 'ERR_NETWORK') {

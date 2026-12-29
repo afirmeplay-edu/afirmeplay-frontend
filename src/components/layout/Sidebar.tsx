@@ -71,7 +71,6 @@ import {
 } from "@/utils/restrictedStaffAccess";
 import { useStudentPreferences } from "@/context/StudentPreferencesContext";
 import { Button } from "@/components/ui/button";
-import { useGamesCount } from "@/hooks/useGamesCount";
 import { useOpenCompetitionsCount } from "@/hooks/useOpenCompetitionsCount";
 import { DashboardApiService } from "@/services/dashboardApi";
 import { AVISOS_UPDATE_EVENT } from "@/hooks/useUnreadAvisos";
@@ -158,7 +157,6 @@ export default function Sidebar({ onMobileMenuClose, isMobileOpen = false }: Sid
   }, [user?.role]);
 
   const themeStyles = getSidebarThemeStyles(sidebarThemeId, isDarkMode);
-  useGamesCount();
   const openCompetitionsCount = useOpenCompetitionsCount();
 
   useEffect(() => {

@@ -196,7 +196,7 @@ export function EscolherQuestoes({ anoDaTurma, escolhidas, mudar }: Props) {
           )}
         </div>
       </div>
-      {cheia && <p className="text-sm font-medium">Você chegou ao limite de {MAX_QUESTOES} questões por arquivo.</p>}
+      {cheia && <p className="text-sm font-medium">Você chegou ao limite de {MAX_QUESTOES} questões.</p>}
 
       {!soEscolhidas && consulta.isError ? (
         <AvisoDeErro erro={consulta.error} titulo="Não foi possível carregar as questões" tentar={() => consulta.refetch()} />
