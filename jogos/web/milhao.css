@@ -1,0 +1,33 @@
+/* Milhão • pontuação individual, turnos e relatório */
+.m6ajuste{display:flex;align-items:center;gap:18px;padding:15px 18px;background:#f3f1ff;border-radius:16px;margin-bottom:16px}
+.m6ajuste label{flex:none;margin:0}.m6ajuste p{color:#443767;margin:0;font-size:16px}
+.m6nomes{max-height:268px;overflow:auto;padding:4px}
+.m6faixa{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:14px 0 18px;padding:15px 20px;border-radius:18px;background:linear-gradient(112deg,#231b4b,#3b2a88);color:white;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.m6faixa div{display:grid;gap:2px}.m6faixa .fbtn{flex-shrink:0}
+.jogo14 .m6faixa small,.jogo14 .m6faixa h3{color:#fff}
+.jogo14 .m6faixa strong{font-size:clamp(19px,2.05vw,26px);line-height:1.2;color:#ffe47c}
+.jogo14 .m6faixa b{font-size:18px;line-height:1.25;color:#fff}
+.m6faixa.m6sobe{background:linear-gradient(112deg,#09493e,#056457)}
+.m6faixa.m6volta{background:linear-gradient(112deg,#351f59,#813c59)}
+.jogo14 .fmilhao small,.jogo14 .fmilhao strong{display:block}
+.jogo14 .fmilhao small+small{margin-top:6px}
+.jogo14 .fmilhao{background:radial-gradient(ellipse at 10% 0,#4d327a,#251e4a 66%);font-variant-numeric:tabular-nums}
+.jogo14 .fdegraus .alvo{box-shadow:0 1px 12px #ffd54a50}
+.m6historico details{margin-top:10px;border:1px solid #e1dff0;border-radius:13px;overflow:hidden;break-inside:avoid}
+.m6historico summary{cursor:pointer;font-weight:750;background:#f3f1fd;padding:12px}
+.m6historico details>div{display:grid;grid-template-columns:1fr 1.4fr 1fr;gap:6px;text-align:right;padding:6px 10px;font-variant-numeric:tabular-nums;font-size:15px}
+.m6historico details>div:nth-child(odd){background:#fafafd}.m6historico details>div>:first-child{text-align:left}
+.m6historico span+b{color:#006b52}.m6historico b.m6perda{color:#a32846}
+@media(prefers-reduced-motion:no-preference){
+ .jogo14 .m6sobe strong,.jogo14 .m6volta strong{animation:m6entrada .45s ease-out}
+ @keyframes m6entrada{0%{opacity:.2;transform:translateY(4px)}55%{transform:scale(1.06)}}
+}
+@media(max-width:790px){
+ .m6ajuste{flex-wrap:wrap;gap:8px}
+ .m6faixa{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:13px;margin:12px 0}
+ .m6faixa div:nth-child(3):last-child{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:6px}
+ .jogo14 .m6faixa strong,.jogo14 .m6faixa h3{font-size:17px}
+ .jogo14 .m6faixa b{font-size:15px}
+ .jogo14 .m6faixa .fbtn{font-size:14px;line-height:1.2;padding:9px}
+ .m6historico details>div{font-size:13px;padding:6px}
+}

@@ -44,3 +44,10 @@ dialog::backdrop{background:#000a}
 .relFinal th{background:var(--ap-secondary);color:var(--cor)}
 .relFinal td,.relFinal th,.relFinal tr{border-color:var(--borda)}
 .relFinal td:before{color:var(--cor)}
+.festival,.f5campo,.f5check{color:var(--tinta)}
+.fpainel,.fpergunta,.fopt,.fme,.fmemo,.b7prof .fopt,.b7explica{background:var(--ap-card);color:var(--tinta);border-color:var(--borda)}
+.fbtn.clara{background:var(--ap-secondary);color:var(--cor);box-shadow:none}
+.f5casa{background:var(--ap-secondary);color:var(--tinta)}
+.f5casa.ocupada{background:#5a4314;color:#ffe7a8}
+.b7passos i,.m6historico details,.m6historico summary{background:var(--ap-card);color:var(--tinta);border-color:var(--borda)}
+.m6historico details>div:nth-child(odd){background:var(--ap-secondary)}

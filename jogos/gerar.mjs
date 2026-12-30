@@ -1,5 +1,5 @@
 // Monta as duas páginas dos jogos, cada uma em um único arquivo:
-//   jogos.txt  catálogo dos 11 jogos (equipes e individual)
+//   jogos.txt  catálogo dos 16 jogos (equipes e individual)
 //   sala.txt   sala online (professor e aluno)
 // O Vite chama gerarJogos() ao iniciar e no build. As páginas saem em src/assets/jogos,
 // fora do Git, e são abertas em um iframe isolado por src/components/games/QuadroJogo.tsx.
@@ -11,6 +11,7 @@ const SAIDA=new URL('../src/assets/jogos/',import.meta.url)
 const ler=f=>readFileSync(new URL('fontes/'+f,raiz),'utf8').replaceAll('\r\n','\n')
 const lerWeb=f=>readFileSync(new URL('web/'+f,raiz),'utf8').replaceAll('\r\n','\n')
 const base64=f=>readFileSync(new URL(f,raiz)).toString('base64')
+const festaCss=()=>lerWeb('festival.css').replaceAll('/novidades.webp','data:image/webp;base64,'+base64('web/novidades.webp'))
 const montar=fs=>fs.map(ler).join('\n')
 function trocar(texto,trecho,novo){
  const partes=texto.split(trecho)
@@ -23,12 +24,12 @@ const desde=(s,b)=>{if(!s.includes(b))throw Error('Confira '+b);return s.slice(s
 const sons=()=>JSON.stringify(Object.fromEntries(['engine','rocket','shot','splash','explosion','cheer'].map(k=>[k,base64('fontes/sons/'+k+'.wav')])))
 
 function catalogo(){
- const js=preencher(montar(['compacto.js','word.js','ponte.js','interface.js','aovivo.js','aluno.js','audio.js','banco.js','cenas.js','par.js','dupla.js','setup.js','partida.js','safari.js','desafios.js','resultados.js','acoes.js']),
+ const js=preencher(lerWeb('trilhas.js')+'\n'+lerWeb('modalidades.js')+'\n'+lerWeb('festival.js')+'\n'+montar(['compacto.js','word.js','ponte.js','interface.js','aovivo.js','aluno.js','audio.js','banco.js','cenas.js','par.js','dupla.js','setup.js','partida.js','safari.js','desafios.js','resultados.js','novas.js','acoes.js']),
   {marca:base64('fontes/arte/logo.png'),sons:sons()})
  // O campo @@data@@ continua na página: quem abre o iframe preenche.
  return preencher(ler('layout.html'),{
   reg:base64('fontes/arte/Nunito_400Regular.ttf'),bold:base64('fontes/arte/Nunito_700Bold.ttf'),
-  css:montar(['layout.css','partida.css','mobile.css','aovivo.css','modernizar.css','cenas.css','par.css','dupla.css']),
+  css:montar(['layout.css','partida.css','mobile.css','aovivo.css','modernizar.css','cenas.css','par.css','dupla.css'])+festaCss()+lerWeb('milhao.css')+lerWeb('trilhas.css'),
   penCss:ler('penalti.css'),escuro:ler('escuro.css'),tema:ler('tema.js'),pen:ler('penalti.js'),
   art:base64('fontes/arte/capas.webp'),novos:base64('fontes/arte/novos.webp'),js,ofl:ler('arte/OFL.txt')
  })
@@ -82,11 +83,11 @@ return {
 
 function sala(){
  return preencher(lerWeb('index.html'),{
-  css:preencher(lerWeb('estilo.css'),{reg:base64('fontes/arte/Nunito_400Regular.ttf'),bold:base64('fontes/arte/Nunito_700Bold.ttf')}),
+  css:preencher(lerWeb('estilo.css'),{reg:base64('fontes/arte/Nunito_400Regular.ttf'),bold:base64('fontes/arte/Nunito_700Bold.ttf')})+festaCss()+lerWeb('milhao.css'),
   escuro:lerWeb('escuro.css'),tema:ler('tema.js'),
   logo:base64('fontes/arte/logo.png'),raio:base64('web/raio.svg'),
   capas:base64('fontes/arte/capas.webp'),novos:base64('fontes/arte/novos.webp'),torcida:base64('fontes/sons/cheer.wav'),
-  arena:arena(),efeitos:efeitos(),app:ler('ponte.js')+lerWeb('app.js'),ofl:ler('arte/OFL.txt')
+  arena:arena(),efeitos:efeitos(),app:ler('ponte.js')+lerWeb('festival.js')+lerWeb('app.js'),ofl:ler('arte/OFL.txt')
  })
 }
 

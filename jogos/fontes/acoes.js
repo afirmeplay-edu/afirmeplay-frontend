@@ -98,6 +98,6 @@ document.addEventListener('keydown',ev=>{
  if(ev.key==='Escape'){ev.preventDefault();pause();return}
  if(m.fase==='ask'){let i=ABC.indexOf(ev.key.toUpperCase());if(i>=0&&i<m.qs[m.turn.idx].alternativas.length)mark(i)}
 });
-window.addEventListener('pagehide',()=>{calar();if(m){stopClock();persist()}});
+window.addEventListener('pagehide',()=>{calar();clearInterval(turnTimer);if(m){stopClock();persist()}});
 window.addEventListener('pageshow',ev=>{if(ev.persisted&&page==='play'&&!paused)runClock()});
 home();

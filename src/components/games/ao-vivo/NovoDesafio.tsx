@@ -25,9 +25,13 @@ const nomeDeArquivo = (turma: string) =>
 const LIMITE_ONLINE = 40;
 const QUIZ = -1;
 const GINCANA = 6;
+const BINGO = 11;
+const QUESTOES_BINGO = 9;
 // A posição na lista é o número do jogo no serviço da sala.
 const JOGOS = ['Copa do Conhecimento', 'Natal do Conhecimento', 'Corrida do Saber', 'Missão Espacial', 'Ilha do Tesouro', 'Safári da Memória', 'Gincana Escolar', 'Roleta do Saber', 'Tiro ao Alvo', 'Batalha Naval', 'Campo Minado'];
+const JOGOS_NOVOS = ['Bingo dos Descritores', 'Quiz Relâmpago', 'Duelo de Saberes', 'Rumo ao Milhão', 'Expedição do Saber'];
 const entre = (v: string, min: number, max: number) => /^\d+$/.test(v) && Number(v) >= min && Number(v) <= max;
+const quatroAlternativas = (q: AoVivoQuestao) => q.previa?.alternativas.length === 4;
 
 interface Props {
   online: 'verificando' | 'pronta' | 'indisponivel';
@@ -77,7 +81,7 @@ export function NovoDesafio({ online, verificar, aoCriar }: Props) {
     }
   };
 
-  const semJogada = Number(jogo) === QUIZ || Number(jogo) === GINCANA;
+  const semJogada = Number(jogo) === QUIZ || Number(jogo) === GINCANA || Number(jogo) >= 11;
   const criar = async (ids: string[]) => {
     if (!turma) return;
     setConferencia(null);
@@ -131,11 +135,27 @@ export function NovoDesafio({ online, verificar, aoCriar }: Props) {
   const recusadas = new Set(conferencia?.recusadas.map((r) => r.question_id));
   const aceitas = [...escolhidas.keys()].filter((i) => !recusadas.has(i));
   const resumo = (id: string) => escolhidas.get(id)?.resumo || 'Questão com imagem';
+  const bingo = Number(jogo) === BINGO;
+  const semQuatro = [...escolhidas.values()].filter((q) => !quatroAlternativas(q)).length;
   const falta = !turma ? 'Escolha a turma.' : !escolhidas.size ? 'Escolha pelo menos uma questão.' : '';
   const sobra = escolhidas.size - LIMITE_ONLINE;
+  const faltaBingo = !bingo
+    ? ''
+    : escolhidas.size !== QUESTOES_BINGO
+      ? `O bingo usa exatamente ${QUESTOES_BINGO} questões.${
+          escolhidas.size < QUESTOES_BINGO
+            ? QUESTOES_BINGO - escolhidas.size === 1
+              ? ' Falta 1.'
+              : ` Faltam ${QUESTOES_BINGO - escolhidas.size}.`
+            : ` Desmarque ${escolhidas.size - QUESTOES_BINGO}.`
+        }`
+      : semQuatro
+        ? `${semQuatro === 1 ? '1 questão não tem' : `${semQuatro} questões não têm`} quatro alternativas.`
+        : '';
   const faltaOnline =
     falta ||
     (sobra > 0 ? `A sala usa até ${LIMITE_ONLINE} questões. Desmarque ${sobra}.` : '') ||
+    faltaBingo ||
     (!entre(segundos, 5, 300) ? 'O tempo de resposta vai de 5 a 300 segundos.' : '') ||
     (!semJogada && !entre(duracao, 10, 120) ? 'O tempo da jogada vai de 10 a 120 segundos.' : '');
   const seguir = modo === 'online' ? criar : baixar;
@@ -200,7 +220,11 @@ export function NovoDesafio({ online, verificar, aoCriar }: Props) {
           <CardHeader>
             <CardTitle className="text-lg">2. Questões</CardTitle>
             <CardDescription>
-              {modo === 'online' ? `Escolha até ${LIMITE_ONLINE}. Todas entram na partida.` : 'Escolha quantas quiser levar, até 100. Na hora do jogo, cada partida usa até 40.'}
+              {modo === 'online'
+                ? bingo
+                  ? `O bingo usa exatamente ${QUESTOES_BINGO} questões, cada uma com quatro alternativas.`
+                  : `Escolha até ${LIMITE_ONLINE}. Todas entram na partida.`
+                : 'Escolha quantas quiser levar, até 100. Na hora do jogo, cada partida usa até 40.'}
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -250,6 +274,9 @@ export function NovoDesafio({ online, verificar, aoCriar }: Props) {
                     <SelectContent>
                       {JOGOS.map((nome, i) => (
                         <SelectItem key={nome} value={String(i)}>{nome}</SelectItem>
+                      ))}
+                      {JOGOS_NOVOS.map((nome, i) => (
+                        <SelectItem key={nome} value={String(11 + i)}>{nome}</SelectItem>
                       ))}
                       <SelectItem value={String(QUIZ)}>Só perguntas</SelectItem>
                     </SelectContent>

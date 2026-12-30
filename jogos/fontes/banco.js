@@ -59,7 +59,7 @@ function saveHTML(qs,g=null,config=null){
  clone.querySelector('title').textContent=g===null?'AfirmePlay • Jogos do Conhecimento':games[g][0]+' • AfirmePlay';
  download('<!doctype html>\n'+clone.outerHTML,nome+'.html','text/html;charset=utf-8');close();toast('HTML pronto. Abra o arquivo salvo para jogar offline.')
 }
-function years(qs){return uniq(qs.map(q=>q.ano)).sort((a,b)=>a-b)}
+function years(qs){return uniq(qs.map(q=>q.ano).concat(qs.some(Festa.pack)?[4]:[])).sort((a,b)=>a-b)}
 const yearOptions=(a,v)=>a.map(n=>opt(n,n+'º ano',v)).join('');
 const discOptions=(v,all='Ambos')=>opt('',all,v)+[LP,MAT].map(d=>opt(d,d,v)).join('');
 // D1, por exemplo, pode ter sentidos diferentes conforme o componente e a matriz.
@@ -98,7 +98,7 @@ function bankScreen(reset=true){
  '<div id="listing"></div></section><p class="note">A seleção vale para qualquer jogo. Sem seleção manual, todas as questões do banco ficam disponíveis. As edições afetam somente a cópia local. Exporte o JSON para guardar as alterações.</p>','bank');refreshBankMatrix();listBank();
 }
 function bancoBase(){
- return bank.filter(q=>porNivel(q,bf.nivel)&&(!bf.ano||q.ano==bf.ano)&&(!bf.disc||q.disciplina===bf.disc)&&(!bf.origem||(q.origem||source)===bf.origem))
+ return bank.filter(q=>porNivel(q,bf.nivel)&&(!bf.ano||Festa.anoOK(q,bf.ano))&&(!bf.disc||q.disciplina===bf.disc)&&(!bf.origem||(q.origem||source)===bf.origem))
 }
 function porHabilidade(q,lista){return !lista.length||lista.includes(q.habilidade)}
 function refreshBankMatrix(){

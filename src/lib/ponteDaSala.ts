@@ -3,7 +3,7 @@ import type { AcessoSala } from '@/services/jogosApi';
 
 const ROTAS = {
   professor: { ler: ['acompanhamento', 'relatorio'], enviar: ['controle'] },
-  aluno: { ler: ['acompanhamento'], enviar: ['responder', 'jogar'] },
+  aluno: { ler: ['acompanhamento'], enviar: ['responder', 'jogar', 'ajuda'] },
 };
 
 interface Chamada {

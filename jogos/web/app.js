@@ -107,7 +107,7 @@ const rotulo='<div class="kicker">'+ic('raio',17)+' AFIRMEPLAY &nbsp; AO VIVO</d
 const dicas='<div class="dicas"><div>'+ic('sinal')+'<span>Cada um no próprio aparelho</span></div><div>'+ic('tempo')+'<span>Uma resposta por questão</span></div><div>'+ic('trofeu')+'<span>Até 1.000 pelo acerto + bônus do jogo</span></div></div>';
 const faixas=[[1,3],[0,3],[0,2],[1,3],[1,4],[1,3],[1,1],[1,5],[1,5],[1,5],[1,3]]
 function avisoBonus(v){
- if(v.jogo<0)return ''
+ if(v.jogo<0||v.jogo>=11)return ''
  const [a,b]=faixas[v.jogo]
  return '<div class="rotuloBonus"><b>★ × '+v.valorEstrela+' pts</b><span>'+(a===b?'+'+v.valorEstrela:'Até +'+v.valorEstrela*b)+' na jogada</span></div>'
 }
@@ -189,6 +189,18 @@ function enderecoImagem(s){
  const id=String(s).match(/\/ao-vivo\/sala\/api\/imagem\/([^/?#]+)$/)?.[1];
  return id?SALA.url+'/api/imagem/'+id:new URL(s,SALA.url+'/').href
 }
+function imagensDaSala(q){
+ if(!q||typeof q!=='object')return q
+ const conv=s=>typeof s==='string'&&s?enderecoImagem(s):s
+ return {...q,imagens:(q.imagens||[]).map(conv),imagensAlternativas:(q.imagensAlternativas||[]).map(conv)}
+}
+function visaoFesta(v){
+ const x={...v}
+ if(v.questao)x.questao=imagensDaSala(v.questao)
+ if(v.revisao)x.revisao=v.revisao.map(r=>({...r,questao:imagensDaSala(r.questao)}))
+ if(v.correcaoBola)x.correcaoBola={...v.correcaoBola,imagem:v.correcaoBola.imagem?enderecoImagem(v.correcaoBola.imagem):v.correcaoBola.imagem}
+ return x
+}
 function imagem(s,alt){
  return '<button data-acao="foto" class="foto"><img src="'+html(enderecoImagem(s))+'" alt="'+html(alt)+'"><b>Ampliar</b></button>'
 }
@@ -223,7 +235,7 @@ function marcarTempo(){
  $('tempoRestante').textContent=s+' s';
  $('tempoUI').classList.toggle('alerta',s<=5);
  $('progresso').style.width=Math.min(100,100*faltam/((estado.fase==='jogo'?estado.duracaoJogo:estado.segundos)*1000))+'%';
- if(!faltam){clearInterval(relogio);document.querySelectorAll('[data-acao="votar"]').forEach(el=>el.disabled=true)}
+ if(!faltam){clearInterval(relogio);document.querySelectorAll('[data-acao="votar"],[data-f5="voto"],[data-f5="ajuda"],[data-f5="rota"]').forEach(el=>el.disabled=true)}
 }
 function rodada(){
  const v=estado,cor=v.fase==='correcao',ultima=v.indice+1===v.total;
@@ -261,7 +273,7 @@ function resultado(){
 // O palco do professor reproduz jogadas concluídas. Uma atualização do ranking
 // não reinicia o marcador, as cartas ou o alvo nos aparelhos da turma.
 let aguardaEnvio=false,projetada=-1,tempoProjecao=0
-const miniCapa=v=>v.jogo<0?'':'<span class="miniCapa">'+Arena.capa(v.jogo)+'</span>'
+const miniCapa=v=>v.jogo<0?'':'<span class="miniCapa">'+(v.jogo>=11?Festa.capas(v.jogo):Arena.capa(v.jogo))+'</span>'
 const faixaJogo=v=>'<div class="nomeJogo">'+miniCapa(v)+'<div><small>'+html(v.titulo)+' · PIN '+codigo+'</small><h2>'+html(v.nomeJogo)+'</h2></div></div>'
 function depois(v){
  const fim=v.indice+1===v.total
@@ -373,12 +385,84 @@ function etapaJogo(nova){
  }
 }
 
+let rotaEscolhida='segura',chaveRota='',sorteioLiberadoEm=0
+document.addEventListener('keydown',ev=>{
+ if(!prof||estado?.jogo!==11||estado.fase!=='pergunta'||$('modal').open||ev.altKey||ev.ctrlKey||ev.repeat)return
+ if(['PageDown','ArrowRight'].includes(ev.key)){ev.preventDefault();$('fechar')?.click()}
+})
+function trocarRota(rota){
+ rotaEscolhida=rota==='ousada'?'ousada':'segura'
+ document.querySelectorAll('.frotas button[data-rota]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.rota===rotaEscolhida)))
+}
+function desenharFesta(){
+ const v=visaoFesta(estado)
+ mostrar(Festa.desenhar(v,prof))
+ if(v.fase==='pergunta'){
+   if(v.jogo===15&&v.eu){
+     const chave=v.codigo+'/'+v.indice
+     trocarRota(v.eu.rota||(chaveRota===chave?rotaEscolhida:'segura'))
+     chaveRota=chave
+   }
+   fim=performance.now()+Math.max(0,v.prazo-v.agora)
+   if(v.jogo===11&&v.tempoEsgotado)fim=performance.now()
+   marcarTempo();if(!v.tempoEsgotado)relogio=setInterval(marcarTempo,80);contador()
+ }
+ if(v.fase==='final'&&$('ffinal')){
+   $('ffinal').classList.add('row','finalbotoes')
+   $('ffinal').innerHTML=prof?btn('csv','Baixar relatório CSV','baixar','azul')+btn('imprimir','Imprimir classificação')+btn('descartar','Nova sala','prox')+btn('catalogo','Voltar aos jogos','voltar','discreto'):btn('sair','Entrar em outra sala','voltar')
+   if(prof&&v.balanco?.length)$('app').insertAdjacentHTML('beforeend',relatorioFinal(v))
+ }
+}
+async function acaoFesta(b){
+ const a=b.dataset.f5,v=estado
+ if(!v||v.jogo<11)return
+ if(a==='foto'){
+   const img=b.querySelector('img')
+   if(img)popup('<img class="grande" alt="'+html(img.alt||'Imagem ampliada')+'" src="'+html(img.src)+'">')
+   return
+ }
+ if(prof){
+   if(v.jogo===11&&v.fase==='pergunta'&&a==='maisTempo'&&v.tempoEsgotado)return controle('maisTempo')
+   if(a==='fechar'&&v.fase==='pergunta'){
+     if(v.jogo===14)return confirmar('fechar','Encerrar o tempo agora?','A questão ficará sem resposta. O participante voltará ao último prêmio protegido.','Mostrar correção')
+     if(v.jogo===11||v.respondidas===v.quantidade)return controle('fechar')
+     else confirmar('fechar','Encerrar o tempo agora?','Ainda há participantes sem resposta nesta questão.','Mostrar correção')
+   }
+   if(a==='proxima'&&v.fase==='correcao')return controle('avancar')
+   if(a==='sortear'&&v.jogo===11&&v.fase==='sorteio'){
+     const n=Number(b.dataset.n)
+     if(ocupado||n!==v.sorteados.length||performance.now()<sorteioLiberadoEm)return
+     sorteioLiberadoEm=performance.now()+500
+     if(await controle('sortear',{n}))avisoSonoro(370,980,.36)
+   }
+   return
+ }
+ if(v.fase!=='pergunta'||bloqueado||v.eu?.resposta||performance.now()>=fim)return
+ if(v.jogo===14&&!v.turno.minha)return
+ if(a==='rota'&&v.jogo===15){trocarRota(b.dataset.rota);return}
+ if(a!=='voto'&&a!=='ajuda')return
+ if(a==='ajuda'&&!(v.jogo===14&&v.eu?.ajudaDisponivel))return
+ const controles=[...document.querySelectorAll('[data-f5="voto"]:not(:disabled),[data-f5="rota"]:not(:disabled),[data-f5="ajuda"]:not(:disabled)')]
+ bloqueado=true
+ controles.forEach(x=>x.disabled=true)
+ try{
+   if(a==='ajuda')await api('ajuda',{codigo,indice:v.indice})
+   else await api('responder',{codigo,indice:v.indice,letra:b.dataset.letra,...(v.jogo===15?{rota:rotaEscolhida}:{})})
+ }catch(err){
+   if(estado===v){
+     bloqueado=false
+     if(performance.now()<fim)controles.forEach(x=>x.disabled=false)
+     aviso(err.message)
+   }
+ }
+}
 function renderizar(){
  clearTimeout(tempoProjecao);tempoProjecao=0;window.Efeitos?.parar()
 
  somEtapa();
  clearInterval(relogio);
  if(estado.fase==='espera')espera();
+ else if(estado.jogo>=11)desenharFesta();
  else if(estado.fase==='final')resultado();
  else if(estado.fase==='jogo')etapaJogo(true);
  else rodada()
@@ -386,7 +470,7 @@ function renderizar(){
 async function controle(acao,extra={}){
  if(ocupado)return;
  ocupado=true;
- try{await api('controle',{codigo,acao,indice:estado.indice,fase:estado.fase,...extra})}
+ try{return await api('controle',{codigo,acao,indice:estado.indice,fase:estado.fase,...extra})}
  catch(err){aviso(err.message)}finally{ocupado=false}
 }
 const confirmar=(acao,titulo,exp,rotulo,extra={})=>{
@@ -394,9 +478,10 @@ const confirmar=(acao,titulo,exp,rotulo,extra={})=>{
  popup('<h2>'+html(titulo)+'</h2><p>'+html(exp)+'</p><div class="row">'+btn('cancelar','Voltar')+btn('sim',rotulo,'','azul')+'</div>')
 }
 document.addEventListener('click',async ev=>{
- const b=ev.target.closest('button[data-acao]');if(!b||b.disabled)return;
+ const b=ev.target.closest('button[data-acao],button[data-f5]');if(!b||b.disabled)return;
  const a=b.dataset.acao;
  try{
+  if(b.dataset.f5){await acaoFesta(b);return}
   if(a==='jogo'){await controle('jogo');return}
   if(a==='pular'){confirmar('avancar','Continuar sem jogar?','Os acertos e os pontos por rapidez serão mantidos. Esta questão não valerá estrelas.','Continuar');return}
   if(a==='parar'){confirmar('encerrarJogo','Encerrar as jogadas?','Quem não terminou ficará sem estrelas nesta questão. Os pontos pela resposta estão garantidos.','Encerrar');return}

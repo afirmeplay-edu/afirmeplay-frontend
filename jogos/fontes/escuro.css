@@ -66,3 +66,12 @@ details{background:var(--ap-secondary)}
 
 th{background:var(--ap-secondary);color:var(--muted)}
 .progress{background:color-mix(in srgb,var(--ap-secondary),white 9%)}
+.festival,.f5campo,.f5check,.fsetup{color:var(--ink)}
+.f5campo input,.f5campo select,.festival input,.festival select{background:var(--ap-background);border-color:var(--campo);color:var(--ink)}
+.f5modes,.fpainel,.fpergunta,.fopt,.fme,.fmemo{background:var(--ap-card);color:var(--ink);border-color:var(--line)}
+.fbtn.clara{background:var(--ap-secondary);color:var(--destaque);box-shadow:none}
+.f5casa{background:var(--ap-secondary);color:var(--ink)}
+.f5casa.ocupada{background:#5a4314;color:#ffe7a8}
+.bsetup7 .f5acoes{background:var(--ap-card);border-color:var(--line)}
+.b7passos i,.b7prof .fopt,.b7explica,.m6historico details,.m6historico summary{background:var(--ap-card);color:var(--ink);border-color:var(--line)}
+.m6historico details>div:nth-child(odd){background:var(--ap-secondary)}

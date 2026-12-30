@@ -57,7 +57,7 @@ main.shell{padding-top:28px;padding-bottom:40px}
 .shelf{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}
 .gamecard{position:relative;min-width:0}
 .cardplay{width:100%;text-align:left;display:block;background:white;overflow:hidden;border-radius:21px;box-shadow:0 4px 13px #1637790d,0 1px 3px #16377912;outline:1px solid #14296a08;height:100%}
-.cover{aspect-ratio:1.93;overflow:hidden}
+.cover{position:relative;aspect-ratio:1.93;overflow:hidden}
 .cover .art{transition:transform .35s}
 .cardplay:hover .art{transform:scale(1.043)}
 .cardplay:hover{box-shadow:0 10px 24px #16377920}

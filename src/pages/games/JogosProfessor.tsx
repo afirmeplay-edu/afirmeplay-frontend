@@ -63,7 +63,7 @@ export default function JogosProfessor() {
         <DialogContent className="m-0 flex max-h-[90dvh] w-[calc(100%-2rem)] max-w-4xl flex-col gap-0 rounded-lg p-0 sm:p-0">
           <DialogHeader className="border-b p-6 pb-4">
             <DialogTitle>Escolha as questões</DialogTitle>
-            <DialogDescription>Marque até 100. Cada partida sorteia entre elas, sem repetir.</DialogDescription>
+            <DialogDescription>Marque até 100. Cada partida sorteia entre elas, sem repetir. O bingo usa nove questões com quatro alternativas.</DialogDescription>
           </DialogHeader>
           <div className="custom-scrollbar min-h-0 flex-1 overflow-y-auto p-6">
             <EscolherQuestoes anoDaTurma={null} escolhidas={escolhidas} mudar={setEscolhidas} />

@@ -3,7 +3,14 @@ let cfg={},pool=[],chosenSkills=[],chosenDesc='',bankPreset=null,saveMode=false,
 const numfield=(label,id,v,min,max)=>'<label class="field">'+label+'<input type="number" id="'+id+'" min="'+min+'" max="'+max+'" value="'+e(v)+'"></label>';
 function names(n,values){return range(n).map(i=>'<label class="field">Equipe '+(i+1)+'<input id="tm'+i+'" maxlength="30" style="border-left:5px solid '+colors[i]+'" value="'+e(values?.[i]||baseNames[i])+'"></label>').join('')}
 function setup(g,save=false,preset=null){
- if(aluno)return setupAluno(g,preset);
+ if(aluno){
+  if(g>=11)return pop(games[g][0],'<p>Este jogo entra pela sala do professor. Toque em <b>Entrar na sala</b> e use o código ou o QR Code.</p><div class="row actions">'+btn('close','Voltar')+btn('av-abrir','Entrar na sala','play','blue')+'</div>');
+  return setupAluno(g,preset)
+ }
+ if(g>=11){
+  if(!bank.length){returnSetup=[g,save];if(embutido)syncDialog();else bankScreen();return}
+  return prepararNova(g,save)
+ }
  if(!bank.length){returnSetup=[g,save];if(embutido)syncDialog();else bankScreen();return}
  returnSetup=null;
  bankPreset=page==='bank'&&!selected.size?{...bf}:null;
