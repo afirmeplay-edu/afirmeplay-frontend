@@ -2,6 +2,7 @@ import React, { useState, useEffect, Suspense } from "react";
 import { useNavigate, Navigate } from "react-router-dom";
 import { useAuth } from "@/context/authContext";
 import { api } from "@/lib/api";
+import { rotaDaSalaGuardada } from "@/lib/linkDaSala";
 import { getSubdomainFromHost } from "@/utils/subdomain";
 
 const Login = React.lazy(() => import("@/pages/auth/Login"));
@@ -45,7 +46,7 @@ export default function SubdomainCheck() {
     check();
   }, [user.id]);
 
-  const baseRoute = user.role === "aluno" ? "/aluno" : "/app";
+  const baseRoute = user.role === "aluno" ? rotaDaSalaGuardada() || "/aluno" : "/app";
   if (user.id) return <Navigate to={baseRoute} replace />;
 
   if (status === "loading") return <LoadingSpinner />;

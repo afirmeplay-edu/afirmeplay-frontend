@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Desafio ao Vivo • AfirmePlay</title>
+<style>@@css@@</style>
+<style id="escuro" media="not all">
+@@escuro@@</style>
+<script type="application/json" id="data">@@data@@</script>
+<script>
+@@tema@@</script>
+</head>
+<body>
+<header class="dentro"><div class="shell row between">
+  <div class="marca"><img alt="Afirme Play" src="data:image/png;base64,@@logo@@"></div>
+  <div class="row tools" id="ferramentas"></div>
+</div></header>
+<main class="shell" id="app"><p class="esperando">Preparando a sala…</p></main>
+<div id="noticia" role="alert" hidden></div>
+<dialog id="modal"><button type="button" id="x" aria-label="Fechar" onclick="this.parentElement.close()">×</button><div id="mensagem"></div></dialog>
+<script>
+const SALA=JSON.parse(document.getElementById('data').textContent);
+const RECURSOS=(()=>{
+ const bytes=b=>Uint8Array.from(atob(b),c=>c.charCodeAt(0)),abrir=(tipo,b)=>URL.createObjectURL(new Blob([bytes(b)],{type:tipo}));
+ return {raio:abrir('image/svg+xml','@@raio@@'),capas:abrir('image/webp','@@capas@@'),novos:abrir('image/webp','@@novos@@'),torcida:bytes('@@torcida@@')}
+})();
+</script>
+<script>@@arena@@</script>
+<script>@@efeitos@@</script>
+<script>
+@@app@@
+</script>
+<!-- Nunito • Licença da fonte
+@@ofl@@
+-->
+</body></html>

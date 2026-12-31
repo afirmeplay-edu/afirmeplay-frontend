@@ -1,0 +1,77 @@
+/* Modo escuro do AfirmePlay. Vem depois das outras folhas e só vale na tela (ver tema.js).
+   As cenas dos bônus têm cores próprias e continuam iguais. Também é usada na arena da sala. */
+:root{color-scheme:dark;--ink:var(--ap-foreground);--muted:var(--ap-muted-foreground);--bg:var(--ap-background);--line:color-mix(in srgb,var(--ap-border),white 6%);--pale:var(--ap-accent);--ok:#4fd6a4;--bad:#ff8496;--sh:0 5px 17px #0005;--campo:color-mix(in srgb,var(--ap-border),white 18%);--destaque:color-mix(in srgb,var(--ap-primary),white 42%)}
+header{background:var(--ap-card);box-shadow:0 1px 0 var(--line)}
+.logo{color:var(--ink)}
+.marca-afirme{filter:brightness(1.4)}
+.playingname{color:var(--ink)}
+
+.btn{background:var(--ap-secondary);border-color:var(--campo);color:var(--ink)}
+.btn:hover:not(:disabled){background:var(--ap-accent);border-color:var(--destaque);color:var(--ink)}
+.btn.navbtn{color:var(--muted)}
+.navbtn:hover:not(:disabled){background:var(--ap-accent);color:var(--ink);box-shadow:none}
+header .tools .btn{background:var(--ap-secondary);border-color:var(--campo);color:var(--ink)}
+header .tools .btn:hover{background:var(--ap-accent);color:var(--ink)}
+.btn.link{color:var(--destaque)}
+.btn.danger{background:#b5263f}.btn.green{background:#087555}
+.float.btn{background:color-mix(in srgb,var(--ap-card) 92%,transparent)}
+.shelf .float.btn{color:var(--ink)}
+
+.cardplay{background:var(--ap-card);outline-color:var(--line)}
+.sectionhead h2 svg,.empty>svg{color:var(--destaque)}
+.panel,.resume,.empty,.board,.tracks,.setup .actions{background:var(--ap-card)}
+.board-v2{border-color:var(--line)}
+dialog{background:var(--ap-card);border:1px solid var(--line)}
+dialog::backdrop{background:#000a}
+.dlghead{background:var(--ap-card)}
+details{background:var(--ap-secondary)}
+#toast{background:color-mix(in srgb,var(--ap-secondary),white 9%);color:var(--ink);border:1px solid var(--campo)}
+
+.field{color:var(--ink)}
+.field input:not([type=checkbox]),select,textarea,.searchbox{background:var(--ap-background);border-color:var(--campo);color:var(--ink)}
+.qrow small{color:var(--destaque)}
+.qrow button:hover,.picker button:hover{color:var(--destaque)}
+.hint,.av-alertas{background:#33290f;color:#f3d58c}
+.mix-som,.matriz-info,.av-passo{background:var(--ap-accent);color:var(--destaque)}
+.tag{background:color-mix(in srgb,var(--ap-primary) 24%,var(--ap-card));color:var(--destaque)}
+.clock{background:#3b2f0f;color:#ffd77f}
+.clock.urgent{background:#4c1925;color:#ffa9b6}
+
+/* Cores das equipes e dos jogos, clareadas quando viram texto. */
+.team{color:color-mix(in srgb,var(--c),white 48%)}
+.score{background:var(--ap-card)}
+.playing .score.active{background:color-mix(in srgb,var(--c) 22%,var(--ap-card))}
+.question .qmeta,.stagehead h2,.numeracao h1{color:color-mix(in srgb,var(--theme),white 52%)}
+.board-v2 .number.used{background:var(--ap-secondary);color:var(--muted)}
+.board-v2 .number.used.done-ok{background:#0f3b2d;color:#7ee2bd}
+.board-v2 .number.used.done-no{background:#451a25;color:#ffa3b1}
+.road{background:repeating-linear-gradient(90deg,#435271 0 2px,#222b3d 2px var(--step));border-right-color:#8fa3cb}
+.kart .road{background-color:#222b3d}
+
+/* As imagens das questões podem ter traço escuro sobre fundo transparente. */
+.fig img,.zoomed{background:#fff;border-radius:8px}
+.fig svg{background:var(--ap-secondary)}
+.passage{background:var(--ap-secondary);border-color:var(--destaque)}
+.alternative{border-color:var(--campo)}
+.alt b{background:var(--ap-accent);color:var(--destaque)}
+.alternative:has(.alt:not(:disabled):hover),.alternative.picked{border-color:var(--destaque);background:var(--ap-accent)}
+.picked .alt b{background:var(--ap-primary);color:var(--ap-primary-foreground)}
+.correct{border-color:#1da67b;background:#0d3427;color:#b9f3dc}
+.correct b{background:#087c57;color:white}
+.wrong{border-color:#dd4a62;background:#401722;color:#ffc4cd}
+.wrong b{background:#bd2e4b;color:white}
+.right{background:#0d3427;color:#b9f3dc}
+.miss{background:#3b2a10;color:#ffd9a0}
+.vc-op:disabled:not(.vc-eu){background:var(--ap-secondary);box-shadow:0 3px 0 #0006;color:var(--muted)}
+
+th{background:var(--ap-secondary);color:var(--muted)}
+.progress{background:color-mix(in srgb,var(--ap-secondary),white 9%)}
+.festival,.f5campo,.f5check,.fsetup{color:var(--ink)}
+.f5campo input,.f5campo select,.festival input,.festival select{background:var(--ap-background);border-color:var(--campo);color:var(--ink)}
+.f5modes,.fpainel,.fpergunta,.fopt,.fme,.fmemo{background:var(--ap-card);color:var(--ink);border-color:var(--line)}
+.fbtn.clara{background:var(--ap-secondary);color:var(--destaque);box-shadow:none}
+.f5casa{background:var(--ap-secondary);color:var(--ink)}
+.f5casa.ocupada{background:#5a4314;color:#ffe7a8}
+.bsetup7 .f5acoes{background:var(--ap-card);border-color:var(--line)}
+.b7passos i,.b7prof .fopt,.b7explica,.m6historico details,.m6historico summary{background:var(--ap-card);color:var(--ink);border-color:var(--line)}
+.m6historico details>div:nth-child(odd){background:var(--ap-secondary)}

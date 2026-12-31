@@ -1,8 +1,22 @@
-import { defineConfig } from "vite";
+import { defineConfig, type ViteDevServer } from "vite";
 import react from "@vitejs/plugin-react-swc";
 import path from "path";
 import { componentTagger } from "lovable-tagger";
 import fs from 'fs';
+import { gerarJogos } from './jogos/gerar.mjs';
+
+// Monta as páginas dos jogos (pasta jogos/) antes do build e quando um arquivo delas muda.
+const jogos = () => ({
+  name: 'afirme-jogos',
+  buildStart: gerarJogos,
+  configureServer(server: ViteDevServer) {
+    const pasta = path.resolve(__dirname, 'jogos');
+    server.watcher.add(pasta);
+    server.watcher.on('change', (arquivo) => {
+      if (path.resolve(arquivo).startsWith(pasta + path.sep)) gerarJogos();
+    });
+  },
+});
 
 // https://vitejs.dev/config/
 export default defineConfig(({ mode }) => {
@@ -40,6 +54,7 @@ export default defineConfig(({ mode }) => {
     //   cert: fs.readFileSync('./certs/localhost.pem'),
     // },
     plugins: [
+      jogos(),
       react(),
     ],
     resolve: {

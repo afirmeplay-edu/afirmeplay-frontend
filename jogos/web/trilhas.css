@@ -1,0 +1,18 @@
+#tbox{display:grid;gap:11px;padding:14px 0 0;min-width:0}#tbox[hidden],#fmistura{display:none!important}#papel6{width:100%;min-width:0}
+.t6cols{display:grid;grid-template-columns:1fr 1.35fr;gap:10px;min-width:0}.t6row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-width:0}
+#tdesc{margin:0;color:#4d4272;background:#f3f1fa;border-radius:6px 13px 13px 6px;border-left:4px solid #7143d9;font-size:14px;line-height:1.4;padding:10px 13px}
+.t6row button{border-radius:11px;border:1px solid #d1cdeb;min-height:38px;color:#47328d;background:white;font:inherit;font-weight:750;font-size:14px;cursor:pointer;flex:1;padding:5px 10px}
+.t6row button:hover,.t6row .tdest{background:#5034b0;color:white}.t6row button:disabled{opacity:.5;cursor:default}
+#papel6 summary{color:#47288f;font-weight:800;font-size:16px;cursor:pointer;list-style:inside;padding:8px 0}
+#papel6 .t6row,#papel6 .t6cols{margin:10px 0}#fmodes #fexp{margin:0 0 4px;font-size:14px;line-height:1.35}#fmodes{background:linear-gradient(115deg,#efedff,#edf9ff);padding:13px 17px}
+.sorte6{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin:18px 0}.sorte6 span{background:#f1effb;border:2px dashed #c5bce4;display:grid;place-content:center;min-height:52px;color:#7067a4;border-radius:19px;font-size:26px;font-weight:900;font-variant-numeric:tabular-nums}
+.sorte6 .saiu{background:#d3fff1;border:2px solid #97e7cf;color:#086654}.sorte6 .ultimo{color:#352062;background:#ffd348;border:2px solid #f2b436;box-shadow:0 4px 0 #de8d20;animation:t6pop .38s ease-out}
+@keyframes t6pop{0%{transform:scale(.55)}70%{transform:scale(1.16)}}
+@media(max-width:610px){#tbox .t6cols{grid-template-columns:1fr 1.28fr}#tbox .f5campo select{font-size:14px;padding:6px 4px}.t6row button{padding:6px}.t6cols{gap:6px}.sorte6 span{font-size:22px;min-height:44px}}
+@media(max-width:405px){#tbox .t6cols{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){.sorte6 .ultimo{animation:none}}
+
+.mais6 summary{color:#59349d;font-weight:800;font-size:14px;cursor:pointer;padding:6px 0}
+.festival .mais6 p{font-size:14px;margin:4px 0 8px}
+#tbox select{overflow:hidden;text-overflow:ellipsis}#tbox label,.t6cols>*{min-width:0}
+.fleitura{white-space:pre-wrap;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}

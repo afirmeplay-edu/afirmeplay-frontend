@@ -1,0 +1,53 @@
+/* Modo escuro do AfirmePlay na sala. Só vale na tela (ver fontes/tema.js). */
+:root{color-scheme:dark;--tinta:var(--ap-foreground);--cinza:var(--ap-muted-foreground);--fundo:var(--ap-background);--borda:color-mix(in srgb,var(--ap-border),white 6%);--campo:color-mix(in srgb,var(--ap-border),white 18%);--cor:color-mix(in srgb,var(--ap-primary),white 42%);--sombra:0 5px 18px #0005}
+header{background:var(--ap-card)}
+.marca img{filter:brightness(1.4)}
+.btn{background:var(--ap-secondary);border-color:var(--campo);color:var(--tinta)}
+.btn.quadrado{background:var(--ap-secondary)}
+.btn:disabled{background:var(--ap-secondary);color:var(--cinza);box-shadow:none}
+.card{background:var(--ap-card)}
+label{color:var(--tinta)}
+input,select{background:var(--ap-background);border-color:var(--campo);color:var(--tinta)}
+#pin::placeholder{color:var(--cinza)}
+dialog{background:var(--ap-card);border:1px solid var(--borda)}
+dialog::backdrop{background:#000a}
+#noticia{background:color-mix(in srgb,var(--ap-secondary),white 9%);border:1px solid var(--campo)}
+
+.online,.retorno.acerto{background:#0f3b2d;color:#8ce8c6}
+.banco,.tag,.aguarde,#quantos,#tempoUI,#comoJogar,.legendaPista b,.pergunta .orienta{background:color-mix(in srgb,var(--ap-primary) 22%,var(--ap-card));color:var(--cor)}
+.login .dicas svg,.foto,.posicao>b,.posicao.destaque>div,.placar .posicao .parcialBonus{color:var(--cor)}
+#tempoUI.alerta{background:#4c1925;color:#ffa9b6}
+.pessoa,.reprise{background:var(--ap-secondary)}
+.pessoa:hover{background:#451a25}
+.pessoa span,.eu,.votos,.apoio summary,.palcoTopo strong{color:var(--cinza)}
+.progresso,.votos span,.painelvotos div,.barrinha{background:color-mix(in srgb,var(--ap-secondary),white 9%)}
+
+/* O QR Code e as imagens das questões precisam de fundo claro. */
+.acesso img,.foto img,.grande{background:#fff;border-radius:8px}
+.acesso img{padding:8px}
+.texto{background:var(--ap-secondary);border-color:var(--cor)}
+.alternativa{border-color:var(--campo)}
+.alternativa:has(.op:not(:disabled):hover),.alternativa.marcou{background:var(--ap-accent);border-color:color-mix(in srgb,var(--ac),white 35%)}
+.alternativa.certa{background:#0d3427;border-color:#1da67b}
+.alternativa.errada{background:#401722;border-color:#e35d72}
+.op svg{color:color-mix(in srgb,var(--ac),white 48%)}
+.feedback,.feedback p{background:#0d3427;color:#b9f3dc}
+.retorno,.feedback .retorno{background:#3b2a10;color:#ffd9a0}
+.posicao>strong{background:var(--ap-secondary);color:var(--cor)}
+
+.gradeJogos button{background:var(--ap-secondary);border-color:var(--campo)}
+.gradeJogos button[aria-pressed=true]{background:var(--ap-accent);color:var(--tinta)}
+.gradeJogos button[aria-pressed=true]:after{background:var(--ap-primary);color:var(--ap-primary-foreground)}
+.valorJogo,.rotuloBonus{background:#33290f;border-color:#5c4a1c;color:#f3d58c}
+.valorJogo label,.valorJogo small{color:#f3d58c}
+.valorJogo select{color:var(--tinta);border-color:#5c4a1c}
+.relFinal th{background:var(--ap-secondary);color:var(--cor)}
+.relFinal td,.relFinal th,.relFinal tr{border-color:var(--borda)}
+.relFinal td:before{color:var(--cor)}
+.festival,.f5campo,.f5check{color:var(--tinta)}
+.fpainel,.fpergunta,.fopt,.fme,.fmemo,.b7prof .fopt,.b7explica{background:var(--ap-card);color:var(--tinta);border-color:var(--borda)}
+.fbtn.clara{background:var(--ap-secondary);color:var(--cor);box-shadow:none}
+.f5casa{background:var(--ap-secondary);color:var(--tinta)}
+.f5casa.ocupada{background:#5a4314;color:#ffe7a8}
+.b7passos i,.m6historico details,.m6historico summary{background:var(--ap-card);color:var(--tinta);border-color:var(--borda)}
+.m6historico details>div:nth-child(odd){background:var(--ap-secondary)}

@@ -156,3 +156,6 @@ vite.config.ts.timestamp-*
 # Built Visual Studio Code Extensions
 *.vsix
 /innovaplay_backend
+
+# Páginas dos jogos, geradas de jogos/ pelo Vite
+/src/assets/jogos/
