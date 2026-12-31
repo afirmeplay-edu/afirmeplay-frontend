@@ -4,7 +4,7 @@ const numfield=(label,id,v,min,max)=>'<label class="field">'+label+'<input type=
 function names(n,values){return range(n).map(i=>'<label class="field">Equipe '+(i+1)+'<input id="tm'+i+'" maxlength="30" style="border-left:5px solid '+colors[i]+'" value="'+e(values?.[i]||baseNames[i])+'"></label>').join('')}
 function setup(g,save=false,preset=null){
  if(aluno){
-  if(g>=11)return pop(games[g][0],'<p>Este jogo entra pela sala do professor. Toque em <b>Entrar na sala</b> e use o código ou o QR Code.</p><div class="row actions">'+btn('close','Voltar')+btn('av-abrir','Entrar na sala','play','blue')+'</div>');
+  if(g>=11)return setupAlunoNovo(g)
   return setupAluno(g,preset)
  }
  if(g>=11){
@@ -78,7 +78,7 @@ function sample(qs,n){
  return shuffle([...semRepetirTextos(a,take),...semRepetirTextos(b,n-take)])
 }
 function startSetup(){
- if(aluno)return iniciarAluno();
+ if(aluno)return cfg.g>=11?iniciarAlunoNovo():iniciarAluno();
  if(!updateCount())return;
  const n=+$('teams').value, tnames=range(n).map(i=>$('tm'+i).value.trim());
  if(tnames.some(s=>!s)||uniq(tnames.map(normalize)).length!==n){$('problem').textContent='Use nomes diferentes e não deixe equipes sem nome.';return}

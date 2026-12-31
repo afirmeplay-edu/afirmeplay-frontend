@@ -53,10 +53,24 @@ export async function pedidoIndividual(tipo: string, dados: unknown): Promise<un
       return (await api.get('/ao-vivo/individual', ESPERA)).data;
     case 'iniciar':
       return (await api.post('/ao-vivo/individual', { disciplina: d.disciplina, quantidade: d.quantidade }, ESPERA)).data;
+    case 'iniciarModalidade':
+      return (await api.post('/ao-vivo/individual', {
+        jogo: d.jogo, disciplina: d.disciplina, quantidade: d.quantidade, segundos: d.segundos,
+      }, ESPERA)).data;
     case 'questao':
       return (await api.get(`${partidaUrl(String(d.partida))}/questoes/${Number(d.numero)}`, ESPERA)).data;
     case 'responder':
       return (await api.post(`${partidaUrl(String(d.partida))}/respostas`, { numero: d.numero, resposta: d.resposta }, ESPERA)).data;
+    case 'estadoModalidade':
+      return (await api.get(partidaUrl(String(d.partida)), ESPERA)).data;
+    case 'responderModalidade':
+      return (await api.post(`${partidaUrl(String(d.partida))}/respostas`, { indice: d.indice, letra: d.letra, rota: d.rota }, ESPERA)).data;
+    case 'ajudaModalidade':
+      return (await api.post(`${partidaUrl(String(d.partida))}/ajuda`, { indice: d.indice }, ESPERA)).data;
+    case 'avancarModalidade':
+      return (await api.post(`${partidaUrl(String(d.partida))}/avancar`, { indice: d.indice, fase: d.fase }, ESPERA)).data;
+    case 'sortearModalidade':
+      return (await api.post(`${partidaUrl(String(d.partida))}/sortear`, { n: d.n }, ESPERA)).data;
     default:
       throw new Error('Pedido desconhecido.');
   }

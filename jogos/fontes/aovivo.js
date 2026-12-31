@@ -18,7 +18,7 @@ function faixaSala(){
  return '<section class="av-faixa" aria-labelledby="av-titulo">'+arteSala()+'<div><h2 id="av-titulo">Desafio ao Vivo</h2><p>'+frase+'</p></div><div class="av-acoes">'+btn('av-abrir',rotulo,icone,'sun')+'</div></section>'
 }
 // Partida em andamento e relatório não baixado só existem nesta tela.
-const semSalvar=()=>!!m||!!novo||!aluno&&history.some(r=>!r.salvo);
+const semSalvar=()=>!!m||!!novo||!!partidaAluno||!aluno&&history.some(r=>!r.salvo);
 let destinoSaida='';
 function sairPara(destino){
  if(!semSalvar())return pedir(destino);

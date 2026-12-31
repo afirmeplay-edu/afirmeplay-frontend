@@ -24,7 +24,7 @@ const desde=(s,b)=>{if(!s.includes(b))throw Error('Confira '+b);return s.slice(s
 const sons=()=>JSON.stringify(Object.fromEntries(['engine','rocket','shot','splash','explosion','cheer'].map(k=>[k,base64('fontes/sons/'+k+'.wav')])))
 
 function catalogo(){
- const js=preencher(lerWeb('trilhas.js')+'\n'+lerWeb('modalidades.js')+'\n'+lerWeb('festival.js')+'\n'+montar(['compacto.js','word.js','ponte.js','interface.js','aovivo.js','aluno.js','audio.js','banco.js','cenas.js','par.js','dupla.js','setup.js','partida.js','safari.js','desafios.js','resultados.js','novas.js','acoes.js']),
+ const js=preencher(lerWeb('trilhas.js')+'\n'+lerWeb('modalidades.js')+'\n'+lerWeb('festival.js')+'\n'+montar(['compacto.js','word.js','ponte.js','interface.js','aovivo.js','aluno.js','audio.js','banco.js','cenas.js','par.js','dupla.js','setup.js','partida.js','safari.js','desafios.js','resultados.js','novas.js','alunoNovas.js','acoes.js']),
   {marca:base64('fontes/arte/logo.png'),sons:sons()})
  // O campo @@data@@ continua na página: quem abre o iframe preenche.
  return preencher(ler('layout.html'),{
